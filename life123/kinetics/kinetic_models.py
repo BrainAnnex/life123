@@ -243,8 +243,11 @@ class MassAction_Model:
         For example, if the reaction is aA + bB <-> pP + qQ,
         then this function returns:  kF [P]^p [Q]^q - kR [A]^a [B]^b
 
-        :param conc_dict:
-        :return:
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
         """
         reactant_terms = self.stoichiometry.get_reactant_list()
         product_terms  = self.stoichiometry.get_product_list()
@@ -452,8 +455,11 @@ class MichaelisMenten_Model:
         i.e. its "forward rate" minus its "reverse rate",
         at the current system state.
 
-        :param conc_dict:
-        :return:
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
         """
         E_tot = conc_dict[self.E]   # Note: self.E represents E_tot in this model
         V_max = self.kcat * E_tot
@@ -777,8 +783,11 @@ class Custom_Model:
         i.e. its "forward rate" minus its "reverse rate",
         at the current system state.
 
-        :param conc_dict:
-        :return:
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
         """
         function_to_call = self.rate_function
         assert function_to_call is not None, \

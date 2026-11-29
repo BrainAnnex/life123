@@ -26,10 +26,13 @@ class MassAction_Analysis:
         reach halfway to its final value.
 
         :param kF:  Forward reaction rate constant
-        :param kR:  Reverse reaction rate constant (use 0 if the reaction is irreversible)
+        :param kR:  Reverse reaction rate constant (use 0 or None if the reaction is irreversible)
         :return:    Reaction time taken for each species concentration
                         to proceed halfway to its asymptotic equilibrium value
         """
+        if kR is None:
+            kR = 0
+
         return 0.6931471805599 / (kF + kR)      # ln 2 / (kF + kR)
 
 
@@ -43,9 +46,12 @@ class MassAction_Analysis:
         This is the same as the half-time of relaxation, within a factor of ln 2
 
         :param kF:  Forward reaction rate constant
-        :param kR:  Reverse reaction rate constant (use 0 if the reaction is irreversible)
+        :param kR:  Reverse reaction rate constant (use 0 or None if the reaction is irreversible)
         :return:    The reaction's "relaxation time"
         """
+        if kR is None:
+            kR = 0
+
         return 1. / (kF + kR)
 
 
@@ -63,7 +69,7 @@ class MassAction_Analysis:
                In that case, this formula gives the half-time for an infinitesimal perturbation away from equilibrium.
 
         :param kF:  Forward reaction rate constant
-        :param kR:  Reverse reaction rate constant.  Use 0 for irreversible synthesis
+        :param kR:  Reverse reaction rate constant.  Use 0 or None for irreversible synthesis
         :param A0:  Initial concentration of the first reactant
         :param B0:  Initial concentration of the second reactant
         :param P0:  Initial concentration of the product.  Can simply use 0 for irreversible synthesis
@@ -71,6 +77,9 @@ class MassAction_Analysis:
         :return:    Reaction time taken for each species concentration
                         to proceed halfway to its asymptotic equilibrium value
         """
+        if kR is None:
+            kR = 0
+
         q = kF*(A0+B0) + kR
 
         s_squared = ( kF * (A0-B0) )**2 + 2*kF*kR*(A0+B0) + kR**2 + 4*kF*kR*P0
@@ -103,7 +112,7 @@ class MassAction_Analysis:
                In that case, this formula gives the half-time for an infinitesimal perturbation away from equilibrium.
 
         :param kF:  Forward reaction rate constant
-        :param kR:  Reverse reaction rate constant.  Use 0 for irreversible synthesis
+        :param kR:  Reverse reaction rate constant.  Use 0 or None for irreversible synthesis
         :param A0:  Initial concentration of the reactant
         :param P0:  Initial concentration of the product.  Can simply use 0 for irreversible synthesis
 
@@ -121,6 +130,9 @@ class MassAction_Analysis:
         That leads to a quadratic equation:
             d ξ / dt = 4 kF ξ^2 - (4 kF A0 + kR) ξ + (kF A02 - kR P0)
         """
+        if kR is None:
+            kR = 0
+
         q = 4*kF*A0 + kR        # Note that when kR=0 : q = 4*kF*A0
 
         s_squared = (

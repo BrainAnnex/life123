@@ -1,12 +1,11 @@
 from __future__ import annotations      # To facilitate type annotations
 import numpy as np
 import math
-from typing import Set, Tuple
+from typing import Set
 from typing import Literal
 from dataclasses import dataclass, field, asdict
 from life123.stoichiometry import Stoichiometry
 from life123.thermodynamics import ThermoDynamics
-from life123.analytic_reaction_solver import AnalyticReactionSolver
 from life123.species_registry import SpeciesRegistry
 from life123.kinetics.kinetic_models import MassAction_Model, MichaelisMenten_Model, Custom_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
@@ -138,6 +137,7 @@ class ReactionThermodynamics:
         self.delta_G = thermo_data["delta_G"]
 
         self.temp = temp
+
 
 
 
@@ -327,10 +327,83 @@ class SimulationReaction:
         :param conc_dict:   A dict mapping species id's to their concentrations,
                                 for all the chemicals involved in this reaction
                                 EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The differences between the reaction's forward and reverse rates
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
         """
         return self.model.rate(conc_dict=conc_dict)
 
+
+
+    def determine_half_time(self, conc_dict :dict) -> float|None:
+        """
+        Return the time taken for each of the species concentrations to reach halfway to its final value,
+        PROVIDED that an analytic expression is available.
+
+        :param conc_dict:   A dictionary of concentrations for all the species involved
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+
+        :return:            The time taken for each of the species concentrations to
+                                reach halfway to its final value.
+                                If no analytic expression is available, return None
+        """
+        if self.model.name != "mass action":
+            return None         # Not currently supported
+
+        stoic = self.stoichiometry
+        reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))
+        products = list(stoic.get_product_ids(exclude_catalysts=True))
+
+        kF = self.model.kF
+        kR = self.model.kR
+
+        match self.analytic_solution_family:
+            case "ONE_TO_ONE":
+                # EXAMPLE:  R <-> P
+                return MassAction_Analysis.half_time_unimolecular(kF=kF, kR=kR)
+
+            case "TWO_DISTINCT_TO_ONE":
+                # EXAMPLE: A + B <-> P (synthesis)
+                A, B = reactants
+                P = products[0]
+                A0 = conc_dict[A]
+                B0 = conc_dict[B]
+                P0 = conc_dict[P]
+                return MassAction_Analysis.half_time_synthesis(kF=kF, kR=kR, A0=A0, B0=B0, P0=P0)
+
+            case "TWO_IDENTICAL_TO_ONE":
+                # EXAMPLE: 2 A <-> P  (homodimerization)
+                A = reactants[0]
+                P = products[0]
+                A0 = conc_dict[A]
+                P0 = conc_dict[P]
+                return MassAction_Analysis.half_time_homodimerization(kF=kF, kR=kR, A0=A0, P0=P0)
+
+            case "ONE_TO_TWO_DISTINCT":
+                # EXAMPLES: R <-> P + Q  or  R -> P + Q   (decomposition)
+                if self.model.reversible:
+                    R = reactants[0]
+                    P = products[0]
+                    R0 = conc_dict[R]
+                    P0 = conc_dict[P]
+                    Q = products[1]
+                    Q0 = conc_dict[Q]
+                    return MassAction_Analysis.half_time_decomposition_reversible(kF=kF, kR=kR, R0=R0, P0=P0, Q0=Q0)
+                else:
+                    return MassAction_Analysis.half_time_decomposition_irreversible(kF=kF)
+
+            case "ONE_TO_TWO_IDENTICAL":
+                # EXAMPLES:  R <-> 2 P  or  R -> 2 P    (homodimer_dissociation)
+                if self.model.reversible:
+                    R = reactants[0]
+                    P = products[0]
+                    R0 = conc_dict[R]
+                    P0 = conc_dict[P]
+                    return MassAction_Analysis.half_time_homodimer_dissociation_reversible(kF=kF, kR=kR, R0=R0, P0=P0)
+                else:
+                    return MassAction_Analysis.half_time_homodimer_dissociation_irreversible(kF=kF)
+
+            case _:
+                return None
 
 
 
@@ -1325,7 +1398,7 @@ class ReactionDefinition:
 
 
         # Unpack
-        a, b, p, q = coeffs
+        #a, b, p, q = coeffs
         A0, B0, P0, Q0 = concs
 
         sim_rxm = self.sim_reactions[0]
@@ -1338,31 +1411,31 @@ class ReactionDefinition:
         print(self.analytic_solution_family)
         """
 
-        if (self.analytic_solution_family == "ONE_TO_ONE"):
+        if self.analytic_solution_family == "ONE_TO_ONE":
             # Reaction is of the form A <-> P
             eq_dict = MassAction_Analysis.compute_equilibrium_conc_mass_action(kF=sim_rxm.model.kF,
                                                                             kR=sim_rxm.model.kR,
                                                                             A0=A0, P0=P0)
 
-        elif (self.analytic_solution_family == "TWO_TO_ONE") and (a == 1):
+        elif self.analytic_solution_family == "TWO_DISTINCT_TO_ONE":
             # Reaction is of the form A + B <-> P
             eq_dict = MassAction_Analysis.compute_equilibrium_conc_mass_action(kF=sim_rxm.model.kF,
                                                                             kR=sim_rxm.model.kR,
                                                                             A0=A0, B0=B0, P0=P0)
 
-        elif (self.analytic_solution_family == "TWO_TO_ONE") and (a == 2):
+        elif self.analytic_solution_family == "TWO_IDENTICAL_TO_ONE":
             # Reaction is of the form 2 A <-> P
             eq_dict = MassAction_Analysis.compute_equilibrium_conc_homodimerization(kF=sim_rxm.model.kF,
                                                                                     kR=sim_rxm.model.kR,
                                                                                     A0=A0, P0=P0)
 
-        elif (self.analytic_solution_family == "ONE_TO_TWO") and (p == 1):
+        elif self.analytic_solution_family == "ONE_TO_TWO_DISTINCT":
             # Reaction is of the form A <-> P + Q
             eq_dict = MassAction_Analysis.compute_equilibrium_conc_mass_action(kF=sim_rxm.model.kF,
                                                                             kR=sim_rxm.model.kR,
                                                                             A0=A0, P0=P0, Q0=Q0)
 
-        elif (self.analytic_solution_family == "ONE_TO_TWO") and (p == 2):
+        elif self.analytic_solution_family == "ONE_TO_TWO_IDENTICAL":
             # Reaction is of the form A <-> 2 P
             eq_dict = MassAction_Analysis.compute_equilibrium_conc_homodimer_dissociation(kF=sim_rxm.model.kF,
                                                                                           kR=sim_rxm.model.kR,
@@ -1430,45 +1503,90 @@ class ReactionDefinition:
 
 
 
-    def _determine_analytic_solution_family(self) -> str|None:
+    def _determine_analytic_solution_family(self) -> str | None:
         """
+        Determine the family of specialized analytical solutions applicable
+        to this reaction, based on its stoichiometric pattern.
 
-        :return:
+        Only mass-action reactions without catalysts are considered.
+
+        The following five patterns are currently supported:
+
+            A <-> B      ONE_TO_ONE
+            A + B <-> P  TWO_DISTINCT_TO_ONE
+            2 A <-> P    TWO_IDENTICAL_TO_ONE
+            A <-> P + Q  ONE_TO_TWO_DISTINCT
+            A <-> 2 P    ONE_TO_TWO_IDENTICAL
+
+        Reversibility is deliberately not considered here; it is handled
+        separately when dispatching to the appropriate analytical solver.
+
+        :return: The name of the applicable solution family; or None
+                 if no specialized analytical solution is available.
         """
-        #if self.kinetics.law != "mass action":
         if (self.reaction_model is not None) and (self.reaction_model != "mass action"):
+            return None     # Not applicable
+
+        stoic = self.stoichiometry
+
+        # Analytical solutions currently don't cover reactions involving catalysts.
+        if stoic.catalysts:
             return None
 
-        r, p, c = self.stoichiometry.reaction_pattern()     # number of reactants, products, catalysts
+        # Get a list of the stoichiometric terms, excluding catalysts.
+        # Each term is a pair of the form:  (positive coefficient, species_id)
+        reactants = stoic.get_reactant_list(exclude_catalysts=True)
+        products = stoic.get_product_list(exclude_catalysts=True)
 
-        if c > 0:      # If enzymes were involved
-            return None
+        n_reactants = len(reactants)
+        n_products = len(products)
 
-        # TODO: switch to using signed terms
-        reactants = self.stoichiometry.get_reactant_list()
-        products = self.stoichiometry.get_product_list()
-        if (r == 1 and reactants[0][0] == 1) and (p == 1 and products[0][0] == 1):
-            # Reaction is of the type A <-> B               {"A": -1, "B": 1}
-            return "ONE_TO_ONE"
+        # ------------------------------------------------------------
+        # One reactant species and one product species:
+        # A <-> B, 2 A <-> P, or A <-> 2 P
+        # ------------------------------------------------------------
+        if n_reactants == 1 and n_products == 1:
 
-        if (r == 1 and reactants[0][0] == 1) \
-                and (p == 2 and products[0][0] == 1  and products[1][0] == 1):
-            # Reaction is of the type A <-> B + C           {"A": -1, "B": 1, "C": 1}
-            return "ONE_TO_TWO"
+            reactant_coeff = reactants[0][0]
+            product_coeff = products[0][0]
 
-        if (r == 1 and reactants[0][0] == 1) and (p == 1 and products[0][0] == 2):
-            # Reaction is of the type A <-> 2 B             {"A": -1, "B": 2}
-            return "ONE_TO_TWO"
+            if reactant_coeff == 1 and product_coeff == 1:
+                # A <-> B
+                return "ONE_TO_ONE"
 
-        if (r == 2 and reactants[0][0] == 1 and reactants[1][0] == 1) \
-            and (p == 1 and products[0][0] == 1):
-            # Reaction is of the type A + B <-> C           {"A": -1, "B": -1, "C": 1}
-            return "TWO_TO_ONE"
+            if reactant_coeff == 2 and product_coeff == 1:
+                # 2 A <-> P
+                return "TWO_IDENTICAL_TO_ONE"
 
-        if (r == 1 and reactants[0][0] == 2) and (p == 1 and products[0][0] == 1):
-            # Reaction is of the type 2 A <-> C             {"A": -2, "C": 1}
-            return "TWO_TO_ONE"
+            if reactant_coeff == 1 and product_coeff == 2:
+                # A <-> 2 P
+                return "ONE_TO_TWO_IDENTICAL"
 
+        # ------------------------------------------------------------
+        # Two distinct reactant species and one product species:
+        # A + B <-> P
+        # ------------------------------------------------------------
+        elif n_reactants == 2 and n_products == 1:
+
+            # Two terms necessarily represent two distinct species:
+            # each species ID occurs only once in the stoichiometry vector.
+            if all(coeff == 1 for coeff, _ in reactants) \
+                    and products[0][0] == 1:
+
+                return "TWO_DISTINCT_TO_ONE"
+
+        # ------------------------------------------------------------
+        # One reactant species and two distinct product species:
+        # A <-> P + Q
+        # ------------------------------------------------------------
+        elif n_reactants == 1 and n_products == 2:
+
+            if reactants[0][0] == 1 \
+                    and all(coeff == 1 for coeff, _ in products):
+
+                return "ONE_TO_TWO_DISTINCT"
+
+        # No matching analytical solution family
         return None
 
 

@@ -1658,10 +1658,12 @@ class ReactionSimulator:
         """
         stoic = rxn.stoichiometry
         reactants = stoic.get_reactant_list()     # A list of pairs of the form (stoichiometry coefficient, species id))
+        #reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))      # TODO: switch to this
+
         products = stoic.get_product_list()       # A list of pairs of the form (stoichiometry coefficient, species id))
+        #products = list(stoic.get_product_ids(exclude_catalysts=True))         # TODO: switch to this
 
-
-        # TODO: turn `rxn.analytic_solution_family` into a more discriminating value,
+        # TODO: utilize the new, more discriminating `rxn.analytic_solution_family`,
         #       so that we don't have to partially parse every time
         match rxn.analytic_solution_family:
 
@@ -1686,7 +1688,7 @@ class ReactionSimulator:
                 return increment_dict_single_rxn
 
 
-            case "TWO_TO_ONE":
+            case "TWO_DISTINCT_TO_ONE" | "TWO_IDENTICAL_TO_ONE":
                 # Synthesis A + B <-> P,  or  2 A <-> P,  or their irreversible counterparts
 
                 a = reactants[0][1]             # EXAMPLE: "A"
@@ -1729,7 +1731,7 @@ class ReactionSimulator:
                 return increment_dict_single_rxn
 
 
-            case "ONE_TO_TWO":
+            case "ONE_TO_TWO_DISTINCT" | "ONE_TO_TWO_IDENTICAL":
                 # Decomposition X <-> Y + Z,  or  X <-> 2 Y,  or their irreversible counterparts
 
                 x = reactants[0][1]         # EXAMPLE: "X"

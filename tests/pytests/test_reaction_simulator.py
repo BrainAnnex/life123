@@ -1851,7 +1851,7 @@ def test_dispatcher_single_rxn_2_a():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
     assert rxn_sim.model.reversible
 
     conc_init = {"A": 10, "B": 50, "P":20}
@@ -1885,7 +1885,7 @@ def test_dispatcher_single_rxn_2_b():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 4.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
     assert not rxn_sim.model.reversible
 
     conc_init = {"A": 10, "B": 30, "P":20}
@@ -1948,7 +1948,7 @@ def test_dispatcher_single_rxn_3_a():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 80.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
     assert rxn_sim.model.reversible
 
     conc_init = {"A": 30, "P":25}
@@ -1984,7 +1984,7 @@ def test_dispatcher_single_rxn_3_b():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 5.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
     assert not rxn_sim.model.reversible
 
     conc_init = {"A": 30, "P":20}
@@ -2021,7 +2021,7 @@ def test_dispatcher_single_rxn_4_a():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 2., "kR": 5.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_sim.model.reversible
 
     conc_init = {"A": 10, "B": 50, "P":20}
@@ -2055,7 +2055,7 @@ def test_dispatcher_single_rxn_4_b():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 7.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert not rxn_sim.model.reversible
 
     conc_init = {"R": 8, "P": 30, "Q": 15}
@@ -2092,7 +2092,7 @@ def test_dispatcher_single_rxn_5_a():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 80., "kR": 3.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     assert rxn_sim.model.reversible
 
     conc_init = {"A": 30, "P":25}
@@ -2128,7 +2128,7 @@ def test_dispatcher_single_rxn_5_b():
                                   species_registry=species_registry, autoregister_species=True,
                                   reaction_model="mass action", kinetic_parameters={"kF": 7.})
     rxn_sim = rxn_defn.sim_reactions[0]
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     assert not rxn_sim.model.reversible
 
     conc_init = {"R": 20, "P": 120}
@@ -2200,7 +2200,7 @@ def test_analytic_solver_single_rxn_2():
                      reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
 
     delta_conc = ReactionSimulator.analytic_solver_single_rxn(rxn=rxn_sim, conc_init=conc_init, delta_time=delta_time)
     assert compare_dicts(delta_conc, {'A': -0.24233229989273042, 'B': -0.24233229989273042, 'P': 0.24233229989273042})
@@ -2214,7 +2214,7 @@ def test_analytic_solver_single_rxn_2():
                      reaction_model="mass action", kinetic_parameters={"kF": 2., "kR": 5.}) # Notice the REVERSAL of kF and kR
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
 
     delta_conc = ReactionSimulator.analytic_solver_single_rxn(rxn=rxn_sim, conc_init=conc_init, delta_time=delta_time)
     assert compare_dicts(delta_conc, {'A': -0.24233229989273042, 'B': -0.24233229989273042, 'P': 0.24233229989273042})
@@ -2232,7 +2232,7 @@ def test_analytic_solver_single_rxn_2_b():
                      reaction_model="mass action", kinetic_parameters={"kF": 5.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert not rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
 
     delta_conc, rate = sim.dispatcher_single_rxn(rxn=rxn_sim, conc_init={"A": 10, "B": 50, "P":20}, delta_time=0.01)
     assert compare_dicts(delta_conc, {'A': -8.8871974442945, 'B': -8.8871974442945, 'P': 8.8871974442945})
@@ -2245,7 +2245,7 @@ def test_analytic_solver_single_rxn_2_b():
                      reaction_model="mass action", kinetic_parameters={"kF": 3.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert not rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
 
     delta_conc, rate = sim.dispatcher_single_rxn(rxn=rxn_sim, conc_init={"R": 80, "P": 20, "Q":100}, delta_time=0.31739)
     assert compare_dicts(delta_conc, {'R': -49.127783572982025, 'P': 49.127783572982025, 'Q': 49.127783572982025})
@@ -2254,7 +2254,7 @@ def test_analytic_solver_single_rxn_2_b():
 
 
 def test_analytic_solver_single_rxn_3():
-    # "TWO_TO_ONE" (special cases  2 A -> P  and  2 A <-> P)
+    # "TWO_IDENTICAL_TO_ONE" (special cases  2 A -> P  and  2 A <-> P)
 
     conc_init = {"A": 30, "P":20}
     delta_time = 0.005
@@ -2266,7 +2266,7 @@ def test_analytic_solver_single_rxn_3():
                      reaction_model="mass action", kinetic_parameters={"kF": 5.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert not rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
 
     # First, simulate the time advance numerically...
     sim.set_conc(conc=conc_init)
@@ -2290,7 +2290,7 @@ def test_analytic_solver_single_rxn_3():
                      reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn_sim.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
 
     # First, simulate the time advance numerically...
     sim.set_conc(conc=conc_init)
@@ -2313,7 +2313,7 @@ def test_analytic_solver_single_rxn_3():
 
 
 def test_analytic_solver_single_rxn_4():
-    # "ONE_TO_TWO" (special case R -> 2 P)
+    # "ONE_TO_TWO_IDENTICAL" (special case R -> 2 P)
     sim = ReactionSimulator(method="analytic")
 
     # Start with a *side tour* to the "ONE_TO_ONE" reaction R -> P (to provide a comparison value)
@@ -2332,7 +2332,7 @@ def test_analytic_solver_single_rxn_4():
                      reaction_model="mass action", kinetic_parameters={"kF": 5.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert not rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     delta_conc, rate = sim.dispatcher_single_rxn(rxn=rxn_sim, conc_init={"R": 30, "P":20}, delta_time=0.04)
     assert math.isclose(delta_conc["R"], delta_reactant)    # Same as before
     assert math.isclose(delta_conc["P"], -2 * delta_reactant)   # 10.876154815321087, from the stoichiometry
@@ -2341,7 +2341,7 @@ def test_analytic_solver_single_rxn_4():
 
 
 def test_analytic_solver_single_rxn_5():
-    # "ONE_TO_TWO" (special case P <-> 2 A)
+    # "ONE_TO_TWO_IDENTICAL" (special case P <-> 2 A)
 
     sim = ReactionSimulator(method="analytic")
     # Reaction P <-> 2 A (reversible)  : same reaction as the 2 A <-> P we saw before, with kF and kR reversed
@@ -2349,10 +2349,10 @@ def test_analytic_solver_single_rxn_5():
                      reaction_model="mass action", kinetic_parameters={"kF": 2., "kR": 5.})
     rxn_sim = sim.reaction_registry.get_reaction(0)
     assert rxn_sim.model.reversible
-    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_sim.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
 
     deltas = ReactionSimulator.analytic_solver_single_rxn(rxn=rxn_sim, conc_init={"A": 30, "P":20}, delta_time=0.005)
-    assert math.isclose(deltas["A"], -17.72198695317097)   # Same as before!
+    assert math.isclose(deltas["A"], -17.72198695317097)    # Same as before!
     assert math.isclose(deltas["P"], 8.860993476585485)     # Same as before!
 
 

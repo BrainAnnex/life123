@@ -273,6 +273,134 @@ def test_determine_reaction_rate_3():
 
 
 
+def test_determine_half_time_1():
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction A -> P
+    rxn_defn = ReactionDefinition(reactants="A", products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 5.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict=[])
+    assert math.isclose(half_time, math.log(2) / 5.)
+
+    # Reaction A <-> P
+    rxn_defn = ReactionDefinition(reactants="A", products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8., "kR": 2.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict=[])
+    assert math.isclose(half_time, math.log(2) / (8 + 2))
+
+
+def test_determine_half_time_2():
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction A + B -> P
+    rxn_defn = ReactionDefinition(reactants=["A", "B"], products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict={"A": 15, "B":5 , "P":0})
+    assert math.isclose(half_time, 0.006385320297074884)
+
+
+    # Reaction A + B <-> P
+    rxn_defn = ReactionDefinition(reactants=["A", "B"], products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8., "kR": 2.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict={"A": 15, "B":5 , "P":2})
+    assert math.isclose(half_time, 0.006172252683297086)
+
+
+    # Reaction 2 A -> P
+    rxn_defn = ReactionDefinition(reactants=[(2, "A")], products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict={"A": 10, "P":0})
+    assert math.isclose(half_time, 0.00625)
+
+    # Reaction 2 A <-> P
+    rxn_defn = ReactionDefinition(reactants=[(2, "A")], products="P",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8., "kR": 4.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
+    half_time = sim_rxn.determine_half_time(conc_dict={"A": 10, "P":2})
+    assert math.isclose(half_time, 0.004532228591394029)
+
+
+def test_determine_half_time_3():
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction R -> P + Q
+    rxn_defn = ReactionDefinition(reactants="R", products=["P", "Q"],
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
+    half_time = sim_rxn.determine_half_time(conc_dict={})
+    assert math.isclose(half_time, 0.0866433975699875)
+
+    # Reaction R <-> P + Q
+    rxn_defn = ReactionDefinition(reactants="R", products=["P", "Q"],
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8., "kR": 4.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
+    half_time = sim_rxn.determine_half_time(conc_dict={"R": 10, "P": 20, "Q": 15})
+    assert math.isclose(half_time, 0.007425972728920949)
+
+
+    # Reaction R -> 2 P
+    rxn_defn = ReactionDefinition(reactants="R", products=[(2, "P")],
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
+    half_time = sim_rxn.determine_half_time(conc_dict={"R": 10, "P": 20})
+    assert math.isclose(half_time, 0.0866433975699875)
+
+    # Reaction R <-> 2 P
+    rxn_defn = ReactionDefinition(reactants="R", products=[(2, "P")],
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 8., "kR": 4.})
+
+    sim_rxn = rxn_defn.get_simulation_reactions(index=0)
+    assert sim_rxn.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
+    half_time = sim_rxn.determine_half_time(conc_dict={"R": 10, "P": 20})
+    assert math.isclose(half_time, 0.0038132652538988617)
+
+
 
 
 ############################################################################
@@ -309,14 +437,14 @@ def test_CONSTRUCTOR_ReactionDefinition_1():
     rxn_defn = ReactionDefinition(reactants="R", products=["P", "Q"], species_registry=sr)
     assert rxn_defn.stoichiometry.to_dict() == {"R": -1, "P": 1, "Q": 1}
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
     # Reaction R -> 2 P
     rxn_defn = ReactionDefinition(reactants="R", products=["P", "P"], species_registry=sr)
     assert rxn_defn.stoichiometry.to_dict() == {"R": -1, "P": 2}
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
     rxn_defn = ReactionDefinition(reactants="R", products=[(2, "P")], species_registry=sr)
@@ -538,7 +666,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
                                   thermodynamic_parameters={"delta_H": 5, "delta_S": -3})
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1, 'Q': 1}, species_registry=rxn_defn.species_registry)
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=None, K_eq=None, derived_pars=set())
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
 
@@ -651,7 +779,7 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
                                                              K_eq=0.0017045829244452543, temp=100,
                                                              derived_pars={"delta_G", "K_eq"})
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
 
@@ -672,7 +800,7 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
                                                              K_eq=0.0017045829244452543, temp=100,
                                                              derived_pars={"delta_G", "K_eq"})
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
     assert rxn_defn.source_kinetic_parameters == {"kF": 10}
 
@@ -690,7 +818,7 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
                                                              K_eq=0.0017045829244452543, temp=100,
                                                              derived_pars={"delta_G", "K_eq"})
-    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
     assert rxn_defn.source_kinetic_parameters == {"kF": 10, "kR": 5866.537706433048}
 
@@ -1111,7 +1239,7 @@ def test_find_equilibrium_conc():
     # Reaction X + Y <-> Z
     rxn = ReactionDefinition(reactants=["X", "Y"], products="Z", species_registry=sr, autoregister_species=True,
                              reaction_model="mass action", kinetic_parameters={"kF": 5, "kR": 2})
-    assert rxn.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn.analytic_solution_family == "TWO_DISTINCT_TO_ONE"
     result = rxn.find_equilibrium_conc(conc_dict={"X":10., "Y": 50, "Z":20.})
     expected_eq = [0.2948774087575341, 40.294877408757536, 29.705122591242464]
     assert np.allclose(result["X"], expected_eq[0])
@@ -1130,7 +1258,7 @@ def test_find_equilibrium_conc():
     # 2 A <-> C
     rxn = ReactionDefinition(reactants=["A", "A"], products="C", species_registry=sr, autoregister_species=True,
                              reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 2.})
-    assert rxn.analytic_solution_family == "TWO_TO_ONE"
+    assert rxn.analytic_solution_family == "TWO_IDENTICAL_TO_ONE"
     result = rxn.find_equilibrium_conc(conc_dict={"A":200., "C": 40.})
     expected_eq = [9.49568869375716, 135.2521556531214]
     assert np.allclose(result["A"], expected_eq[0])
@@ -1142,7 +1270,7 @@ def test_find_equilibrium_conc():
     # Reaction Z <-> X + Y
     rxn = ReactionDefinition(reactants="Z", products=["X", "Y"], species_registry=sr, autoregister_species=True,
                              reaction_model="mass action", kinetic_parameters={"kF": 2., "kR": 5.})
-    assert rxn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     result = rxn.find_equilibrium_conc(conc_dict={"X":10., "Y": 50, "Z":20.})
     expected_eq = [0.2948774087575341, 40.294877408757536, 29.705122591242464]
     assert np.allclose(result["X"], expected_eq[0])
@@ -1155,7 +1283,7 @@ def test_find_equilibrium_conc():
     # C <-> 2 A
     rxn = ReactionDefinition(reactants="C", products=["A", "A"], species_registry=sr, autoregister_species=True,
                              reaction_model="mass action", kinetic_parameters={"kF": 2., "kR": 3.})
-    assert rxn.analytic_solution_family == "ONE_TO_TWO"
+    assert rxn.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     result = rxn.find_equilibrium_conc(conc_dict={"C": 40., "A":200.})
 
     assert np.allclose(result["C"], 135.2521556531214)

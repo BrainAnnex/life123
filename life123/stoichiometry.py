@@ -20,17 +20,17 @@ class Stoichiometry:
     # EXAMPLES below are for the reaction A + E -> B + E
 
     vector: Mapping[str, int]
-    # Signed stoichiometric reaction vector.
-    # Maps species id -> signed stoichiometric coefficient (aka stoichiometric number)
-    # Reactants are negative; products are positive.
-    # Catalysts are not represented here, since their net coefficient is zero.
-    # The signed coefficients ν_i, given a set of species X_i,
-    #       allow the reaction to be expressed as : ∑i ν_i X_i = 0
+        # Signed stoichiometric reaction vector.
+        # Maps species id -> signed stoichiometric coefficient (aka stoichiometric number)
+        # Reactants are negative; products are positive.
+        # Catalysts are not represented here, since their net coefficient is zero.
+        # The signed coefficients ν_i, given a set of species X_i,
+        #       allow the reaction to be expressed as : ∑i ν_i X_i = 0
 
-    # EXAMPLE: {"A": -1, "B": 1}
+        # EXAMPLE: {"A": -1, "B": 1}
 
     catalysts: list[str] = field(default_factory=list)
-    # EXAMPLE: ["E"]    (list of species that have a net coefficient of zero in the reaction vector)
+        # EXAMPLE: ["E"]    (list of species that have a net coefficient of zero in the reaction vector)
 
     species_registry: SpeciesRegistry = None    # OPTIONAL.  If present, the various species id's will refer
                                                 # to objects in this registry.  However, their existence is NOT enforced
@@ -144,13 +144,12 @@ class Stoichiometry:
 
     def get_reactant_terms(self) -> set[tuple[int, str]]:
         """
-        Return all reactants as a set of pairs
-        of the form (stoichiometry coefficient, species id).
-        Each pair is a stoichiometric term, or more explicitly, a stoichiometric-coefficient/species pair.
+        Return all reactants as a SET of stoichiometric terms,
+        i.e. a set of pairs of the form (stoichiometry coefficient, species id)
 
         Catalysts, if any, are NOT included.
         ~~~
-        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3}
+        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3} and self.catalysts = ["E"]
                  then return { (2, "A"), (2, "B") }
 
         :return:    A set of pairs.
@@ -160,22 +159,21 @@ class Stoichiometry:
                     for k,v in self.vector.items() if v < 0 }
 
 
-    def get_reactant_list(self, exclude_catalysts=False) -> list[tuple]:
+    def get_reactant_list(self, exclude_catalysts=False) -> list[tuple[int, str]]:
         """
-        Return all reactants as a list of pairs
-        of the form (stoichiometry coefficient, species id).
-        Catalysts, if any, are also included.
+        Return all reactants as a LIST of stoichiometric terms,
+        i.e. a list of pairs of the form (stoichiometry coefficient, species id)
+
+        Catalysts are OPTIONALLY excluded.
         ~~~
         EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3}
                  and self.catalysts is ["E"]
-                 then return [(2, "A"), (2, "B"), (1, "E")]
+                 then return [(2, "A"), (2, "B"), (1, "E")]     (with the default exclude_catalysts=False)
 
-        :param exclude_catalysts:   [OPTIONAL] If True, any involved catalysts will be excluded;
+        :param exclude_catalysts:   [OPTIONAL] If True, any applicable catalysts are excluded;
                                         by default, False
-        :return:                    A list of pairs.
-                                        EXAMPLE: [(2, "A"), (2, "B"), (1, "E")]
+        :return:                    A list of pairs.   EXAMPLE: [(2, "A"), (2, "B"), (1, "E")]
         """
-        # TODO: being phased out in favor of get_reactant_terms()
         r_l = [ (-v, k)
                     for k,v in self.vector.items() if v < 0]
 
@@ -190,7 +188,8 @@ class Stoichiometry:
         """
         Return the set of all product species id's
 
-        :param exclude_catalysts:
+        :param exclude_catalysts:   [OPTIONAL] If True, any applicable catalysts are excluded;
+                                        by default, False
         :return:
         """
         s = { k for k,v in self.vector.items()  if v > 0 }    #  Set construction
@@ -203,13 +202,12 @@ class Stoichiometry:
 
     def get_product_terms(self) -> set[tuple[int, str]]:
         """
-        Return all products as a set of pairs
-        of the form (stoichiometry coefficient, species id).
-        Each pair is a stoichiometric term, or more explicitly, a stoichiometric-coefficient/species pair.
+        Return all products as a SET of stoichiometric terms,
+        i.e. a set of pairs of the form (stoichiometry coefficient, species id)
 
         Catalysts, if any, are NOT included.
         ~~~
-        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3}
+        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3} and self.catalysts = ["E"]
                  then return { (3, "P") }
 
         :return:    A set of pairs.
@@ -219,20 +217,21 @@ class Stoichiometry:
                     for k,v in self.vector.items() if v > 0 }
 
 
-    def get_product_list(self, exclude_catalysts=False) -> list[tuple]:
+    def get_product_list(self, exclude_catalysts=False) -> list[tuple[int, str]]:
         """
-        Return all products as a list of pairs
-        of the form (stoichiometry coefficient, species id).
-        Catalysts, if any, are also included.
+        Return all products as a LIST of stoichiometric terms,
+        i.e. a list of pairs of the form (stoichiometry coefficient, species id)
+
+        Catalysts are OPTIONALLY excluded.
         ~~~
         EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3}
                  and self.catalysts is ["E"]
-                 then return [(3, "P"), (1, "E")]
+                 then return [(3, "P"), (1, "E")]       (with the default exclude_catalysts=False)
 
-        :param exclude_catalysts:
-        :return:    A list of pairs.  EXAMPLE: [(3, "P"), (1, "E")]
+        :param exclude_catalysts:   [OPTIONAL] If True, any applicable catalysts are excluded;
+                                        by default, False
+        :return:                    A list of pairs.  EXAMPLE: [(3, "P"), (1, "E")]
         """
-        # TODO: being phased out in favor of get_product_terms()
         p_l = [  (v, k)
                     for k,v in self.vector.items() if v > 0]
 
@@ -257,7 +256,8 @@ class Stoichiometry:
         """
         Return the SET of the id's of ALL the species appearing in this reaction
 
-        :param exclude_catalysts:
+        :param exclude_catalysts:   [OPTIONAL] If True, any applicable catalysts are excluded;
+                                        by default, False
         :return:                    A SET of the id's of the species involved in this reaction
                                         Note: being a set, it's NOT in any particular order
         """
