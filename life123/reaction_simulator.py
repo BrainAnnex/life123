@@ -1657,11 +1657,8 @@ class ReactionSimulator:
         :return:            A dictionary of concentration increments for all the species involved
         """
         stoic = rxn.stoichiometry
-        reactants = stoic.get_reactant_list()     # A list of pairs of the form (stoichiometry coefficient, species id))
-        #reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))      # TODO: switch to this
-
-        products = stoic.get_product_list()       # A list of pairs of the form (stoichiometry coefficient, species id))
-        #products = list(stoic.get_product_ids(exclude_catalysts=True))         # TODO: switch to this
+        reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))    # A list of species id's
+        products = list(stoic.get_product_ids(exclude_catalysts=True))      # A list of species id's
 
         # TODO: utilize the new, more discriminating `rxn.analytic_solution_family`,
         #       so that we don't have to partially parse every time
@@ -1670,8 +1667,8 @@ class ReactionSimulator:
             case "ONE_TO_ONE":
                 # EXAMPLES:  R -> P  or  R <-> P
 
-                r = reactants[0][1]           # EXAMPLE: "R"
-                p = products[0][1]            # EXAMPLE: "P"
+                r = reactants[0]          # EXAMPLE: "R"
+                p = products[0]           # EXAMPLE: "P"
 
                 R0 = conc_init[r]
                 P0 = conc_init[p]
@@ -1691,15 +1688,15 @@ class ReactionSimulator:
             case "TWO_DISTINCT_TO_ONE" | "TWO_IDENTICAL_TO_ONE":
                 # Synthesis A + B <-> P,  or  2 A <-> P,  or their irreversible counterparts
 
-                a = reactants[0][1]             # EXAMPLE: "A"
-                p = products[0][1]              # EXAMPLE: "P"
+                a = reactants[0]             # EXAMPLE: "A"
+                p = products[0]              # EXAMPLE: "P"
                 a0 = conc_init[a]
                 p0 = conc_init[p]
 
                 if len(reactants) > 1:
                     # A + B <-> P  or  A + B -> P
 
-                    b = reactants[1][1]         # EXAMPLE: "B"
+                    b = reactants[1]         # EXAMPLE: "B"
                     b0 = conc_init[b]
 
                     # Compute the increment of P
@@ -1734,15 +1731,15 @@ class ReactionSimulator:
             case "ONE_TO_TWO_DISTINCT" | "ONE_TO_TWO_IDENTICAL":
                 # Decomposition X <-> Y + Z,  or  X <-> 2 Y,  or their irreversible counterparts
 
-                x = reactants[0][1]         # EXAMPLE: "X"
-                y = products[0][1]          # EXAMPLE: "Y"
+                x = reactants[0]         # EXAMPLE: "X"
+                y = products[0]          # EXAMPLE: "Y"
                 x0 = conc_init[x]
                 y0 = conc_init[y]
 
                 if len(products) > 1:
                     # X <-> Y + Z  or  X -> Y + Z
 
-                    z = products[1][1]      # EXAMPLE: "Z"
+                    z = products[1]      # EXAMPLE: "Z"
                     z0 = conc_init[z]
 
                     # Compute the increment of Y
