@@ -244,20 +244,57 @@ class SimulationReaction:
 
 
 
-    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary") -> str:
+    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary",
+                 conc_dict :dict = None) -> str | list[str]:
         """
+        Return, as a string, a user-friendly plain-text form of the reaction,
+        optionally plus a fair deal of additional information.
+
         This is the "SimulationReaction" version of ReactionDefinition.describe()
 
-        :param detail:  [OPTIONAL] Either of "minimal", "summary" or "full"'
+        ~~~
+        EXAMPLES:
+            "minimal"
+                'R <-> P'
+
+            "summary" or "full" (when conc_dict=None)
+                [   'R <-> P',
+                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
+                ]
+
+            "summary" or "full" (when conc_dict is not none)
+                [   'R <-> P',
+                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec'
+                ]
+
+        :param detail:  [OPTIONAL] Either of "minimal", "summary" or "full".
                             Default is "summary"
-        :return:        A string with a description of this "SimulationReaction" object
+        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula for it is available
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
+
+        :return:        A string or list of strings with a description of this "SimulationReaction" object
         """
         reversible = getattr(self.model, 'reversible', False)    # Note: the "reversible" attribute may or may not be present
 
         rxn_description = self.stoichiometry.standard_chemical_formula(reversible=reversible)
 
-        if detail != "minimal":
-            rxn_description += f'\nType: "{self.model.name}" {self.source_definition_object.format_reaction_details(self.model.get_parameters())}'
+        if detail == "minimal":
+            return rxn_description
+
+
+        # If "summary" or "full"
+
+        explanation = f'Type: "{self.model.name}" {self.source_definition_object.format_reaction_details(self.model.get_parameters())}'
+        # EXAMPLE: 'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
+
+        if conc_dict is not None:
+            half_time = self.determine_half_time(conc_dict)
+            if half_time is not None:   # If might be None, if no formula is available to compute it
+                explanation += f"  Half-time: {half_time:.3e} sec"
+
+        rxn_description = [rxn_description, explanation]
 
         return rxn_description
 
@@ -1130,20 +1167,25 @@ class ReactionDefinition:
 
 
 
-    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary", use_labels=False) -> str:
+    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary",
+                 use_labels = False, conc_dict :dict = None) -> str:
         """
         Return, as a string, a user-friendly plain-text form of the reaction,
-        plus a fair deal of optional information
+        optionally plus a fair deal of additional information.
 
-        :param detail:  [OPTIONAL] Either of "minimal", "summary" or "full"
+        Note: there is also a version of this function for the "SimulationReaction" class
+
+        :param detail:      [OPTIONAL] Either of "minimal", "summary" or "full"
         :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
                                 in order to use this option, a SpeciesRegistry must have been declared.
                                 Default is False
+        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula for it is available
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
 
         :return:        A string with a description of this "ReactionDefinition" object
         """
-        # TODO: put to good use the new describe() method of the "SimulationReaction" class
-
         # Validate arg
         if detail not in {"minimal", "summary", "full"}:
             raise ValueError(
@@ -1204,9 +1246,11 @@ class ReactionDefinition:
         EXTRA_INDENT = " " * 10
         for i, sim_rxn in enumerate(sim_rxn_tuple):
             rxn_description += f"\n{INDENT}{EXTRA_INDENT}"
-            rxn_description += f"[{i+1}]   "     # Show the numbering, if more than one
-            rxn_description += sim_rxn.describe(detail="minimal")
-            rxn_description += f'\n{INDENT}{EXTRA_INDENT}      Type: "{sim_rxn.model.name}" {self.format_reaction_details(sim_rxn.model.get_parameters())}'
+            rxn_description += f"[{i+1}]   "     # Show the numbering
+
+            sim_rxn_details = sim_rxn.describe(detail="full", conc_dict=conc_dict)
+            rxn_description += sim_rxn_details[0]
+            rxn_description += f"\n{INDENT}{EXTRA_INDENT}      " + sim_rxn_details[1]
 
         return rxn_description
 

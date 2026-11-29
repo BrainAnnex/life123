@@ -59,6 +59,27 @@ def test_CONSTRUCTOR_SimulationReaction():
 
 
 
+def test_describe_SimulationReaction():
+    sr = SpeciesRegistry(ids=["R", "P"])
+
+    rxn_defn = ReactionDefinition(reactants="R", products="P", species_registry=sr,
+                             thermodynamic_parameters={"delta_H": 0.5, "delta_S": -3, "temp": 100},
+                             reaction_model="mass action", kinetic_parameters={"kF": 10})
+    sim_rxn = rxn_defn.get_simulation_reactions(0)
+    assert sim_rxn.describe(detail="minimal") == "R <-> P"
+    assert sim_rxn.describe(detail="summary") == ['R <-> P',
+                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)']
+    assert sim_rxn.describe(detail="full") == ['R <-> P',
+                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)']
+
+    #print(sim_rxn.describe(detail="summary", conc_dict={}))
+    assert sim_rxn.describe(detail="summary", conc_dict={}) == \
+                                        ['R <-> P',
+                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
+    assert sim_rxn.describe(detail="full", conc_dict={"R": 100, "P": 100}) == \
+                                        ['R <-> P',
+                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
+
 
 def test_determine_reaction_rate_1():
     species_registry = SpeciesRegistry(ids=["A", "B"])
@@ -870,13 +891,21 @@ def kinetic_test_func(stoichiometry, kinetic_parameters, conc_dict):
     pass
 
 
-def test_describe():
+def test_describe_ReactionDefinition_1():
     sr = SpeciesRegistry(ids=["R", "P"])
 
     rxn_defn = ReactionDefinition(reactants="R", products="P", species_registry=sr,
                              thermodynamic_parameters={"delta_H": 0.5, "delta_S": -3, "temp": 100},
                              reaction_model="mass action", kinetic_parameters={"kF": 10})
     assert rxn_defn.describe(detail="minimal") == "R <-> P"
+
+    assert rxn_defn.describe(detail="summary") ==  \
+    """R <-> P
+        Unimolecular rearrangement/isomerization reaction, with Reaction Model: "mass action"   (Reaction ID 0)
+        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_eq = 0.38206 | Temp = -173.1 C)
+        Kinetics: 1 DERIVED reaction (as used by simulator)
+                  [1]   R <-> P
+                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)"""
 
     assert rxn_defn.describe(detail="full") ==  \
         'R <-> P\n'  \
@@ -888,6 +917,20 @@ def test_describe():
         '                  [1]   R <-> P\n' \
         '                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
 
+
+    #print(rxn_defn.describe(detail="summary", conc_dict={}))
+    assert rxn_defn.describe(detail="summary", conc_dict={}) ==  \
+    """R <-> P
+        Unimolecular rearrangement/isomerization reaction, with Reaction Model: "mass action"   (Reaction ID 0)
+        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_eq = 0.38206 | Temp = -173.1 C)
+        Kinetics: 1 DERIVED reaction (as used by simulator)
+                  [1]   R <-> P
+                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec"""
+
+
+
+def test_describe_ReactionDefinition_2():
+    sr = SpeciesRegistry()
 
     # Reaction: # E + S <-> ES -> E + P, with SingleSubstrateMechanism model
     sr = SpeciesRegistry(ids=["S", "P", "E"])
