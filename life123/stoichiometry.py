@@ -50,10 +50,10 @@ class Stoichiometry:
             assert coeff != 0, f"Stoichiometry instantiation: coefficients cannot be zero (species \"{sp}\") - " \
             f"if you want to specify an enzyme/catalyst, pass it as a list to the argument `catalysts`"
 
-        assert self.get_reactant_terms() != [], \
+        assert self.get_reactant_list(exclude_catalysts=True) != [], \
             f"Stoichiometry instantiation: no reactants are present in this stoichiometry ({self.vector})"
 
-        assert self.get_product_terms() != [], \
+        assert self.get_product_list(exclude_catalysts=True) != [], \
             f"Stoichiometry instantiation: no products are present in this stoichiometry ({self.vector})"
 
         # TODO: consider auto-registration of species in the species registry,
@@ -142,22 +142,6 @@ class Stoichiometry:
         return s
 
 
-    def get_reactant_terms(self) -> set[tuple[int, str]]:
-        """
-        Return all reactants as a SET of stoichiometric terms,
-        i.e. a set of pairs of the form (stoichiometry coefficient, species id)
-
-        Catalysts, if any, are NOT included.
-        ~~~
-        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3} and self.catalysts = ["E"]
-                 then return { (2, "A"), (2, "B") }
-
-        :return:    A set of pairs.
-                        EXAMPLE: { (2, "A"), (2, "B") }
-        """
-        return { (-v, k)
-                    for k,v in self.vector.items() if v < 0 }
-
 
     def get_reactant_list(self, exclude_catalysts=False) -> list[tuple[int, str]]:
         """
@@ -199,22 +183,6 @@ class Stoichiometry:
 
         return s
 
-
-    def get_product_terms(self) -> set[tuple[int, str]]:
-        """
-        Return all products as a SET of stoichiometric terms,
-        i.e. a set of pairs of the form (stoichiometry coefficient, species id)
-
-        Catalysts, if any, are NOT included.
-        ~~~
-        EXAMPLE: if self.vector is {"A": -2, "B":- 2, "P": 3} and self.catalysts = ["E"]
-                 then return { (3, "P") }
-
-        :return:    A set of pairs.
-                        EXAMPLE: { (3, "P") }
-        """
-        return { (v, k)
-                    for k,v in self.vector.items() if v > 0 }
 
 
     def get_product_list(self, exclude_catalysts=False) -> list[tuple[int, str]]:
