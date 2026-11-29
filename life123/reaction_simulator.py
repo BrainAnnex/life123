@@ -1660,8 +1660,7 @@ class ReactionSimulator:
         reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))    # A list of species id's
         products = list(stoic.get_product_ids(exclude_catalysts=True))      # A list of species id's
 
-        # TODO: utilize the new, more discriminating `rxn.analytic_solution_family`,
-        #       so that we don't have to partially parse every time
+        # Dispatch
         match rxn.analytic_solution_family:
 
             case "ONE_TO_ONE":
@@ -1681,101 +1680,100 @@ class ReactionSimulator:
                                                                                              R0=R0, t=delta_time)
 
                 # Work out the stoichiometry for all the species
+                return stoic.compute_concentration_increments(species_id=p, delta_conc=delta_p)
+
+
+            case "TWO_DISTINCT_TO_ONE":
+                # Synthesis A + B <-> P or its irreversible counterpart
+
+                a = reactants[0]            # EXAMPLE: "A"
+                b = reactants[1]            # EXAMPLE: "B"
+                p = products[0]             # EXAMPLE: "P"
+                a0 = conc_init[a]
+                b0 = conc_init[b]
+                p0 = conc_init[p]
+
+                # Compute the increment of P
+                if rxn.model.reversible:    # A + B <-> P
+                    delta_p = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=rxn.model.kF, kR=rxn.model.kR,
+                                                            A0=a0, B0=b0, P0=p0, t=delta_time)
+                else:                       # Irreversible A + B -> P
+                    delta_p = AnalyticReactionSolver.exact_advance_synthesis_irreversible(kF=rxn.model.kF,
+                                                            A0=a0, B0=b0, P0=p0, t=delta_time)
+
+                # Work out the stoichiometry for all the species
                 increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=p, delta_conc=delta_p)
+
                 return increment_dict_single_rxn
 
 
-            case "TWO_DISTINCT_TO_ONE" | "TWO_IDENTICAL_TO_ONE":
-                # Synthesis A + B <-> P,  or  2 A <-> P,  or their irreversible counterparts
+            case "TWO_IDENTICAL_TO_ONE":
+                # 2 A <-> P,  or its irreversible counterpart
 
                 a = reactants[0]             # EXAMPLE: "A"
                 p = products[0]              # EXAMPLE: "P"
                 a0 = conc_init[a]
                 p0 = conc_init[p]
 
-                if len(reactants) > 1:
-                    # A + B <-> P  or  A + B -> P
+                # Compute the increment of P
+                if rxn.model.reversible:    # 2 A <-> P
+                    delta_p = AnalyticReactionSolver.exact_advance_homodimerization_reversible(kF=rxn.model.kF, kR=rxn.model.kR,
+                                                            A0=a0, P0=p0, t=delta_time)
+                else:                       # Irreversible 2 A -> P
+                    delta_p = AnalyticReactionSolver.exact_advance_homodimerization_irreversible(kF=rxn.model.kF,
+                                                            A0=a0, t=delta_time)
 
-                    b = reactants[1]         # EXAMPLE: "B"
-                    b0 = conc_init[b]
+                # Work out the stoichiometry for all the species
+                return stoic.compute_concentration_increments(species_id=p, delta_conc=delta_p)
 
-                    # Compute the increment of P
-                    if rxn.model.reversible:    # A + B <-> P
-                        delta_p = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=rxn.model.kF, kR=rxn.model.kR,
-                                                                A0=a0, B0=b0, P0=p0, t=delta_time)
-                    else:                       # Irreversible A + B -> P
-                        delta_p = AnalyticReactionSolver.exact_advance_synthesis_irreversible(kF=rxn.model.kF,
-                                                                A0=a0, B0=b0, P0=p0, t=delta_time)
 
+            case "ONE_TO_TWO_DISTINCT" :
+                # Decomposition X <-> Y + Z, or its irreversible counterpart
+
+                x = reactants[0]        # EXAMPLE: "X"
+                y = products[0]         # EXAMPLE: "Y"
+                z = products[1]         # EXAMPLE: "Z"
+                x0 = conc_init[x]
+                y0 = conc_init[y]
+                z0 = conc_init[z]
+
+                # Compute the increment of Y
+                if rxn.model.reversible:    # X <-> Y + Z
+                    delta_y = AnalyticReactionSolver.exact_advance_decomposition_reversible(
+                                                        kF=rxn.model.kF, kR=rxn.model.kR,
+                                                        X0=x0, Y0=y0, Z0=z0, t=delta_time)
                     # Work out the stoichiometry for all the species
-                    increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=p, delta_conc=delta_p)
+                    return stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
 
-                else:
-                    # 2 A <-> P or 2 A -> P
-
-                    # Compute the increment of P
-                    if rxn.model.reversible:    # 2 A <-> P
-                        delta_p = AnalyticReactionSolver.exact_advance_homodimerization_reversible(kF=rxn.model.kF, kR=rxn.model.kR,
-                                                                A0=a0, P0=p0, t=delta_time)
-                    else:                       # Irreversible 2 A -> P
-                        delta_p = AnalyticReactionSolver.exact_advance_homodimerization_irreversible(kF=rxn.model.kF,
-                                                                A0=a0, t=delta_time)
-
+                else:                       # Irreversible X -> Y + Z
+                    delta_y = AnalyticReactionSolver.exact_advance_decomposition_irreversible(kF=rxn.model.kF,
+                                                                                              R0=x0, t=delta_time)
                     # Work out the stoichiometry for all the species
-                    increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=p, delta_conc=delta_p)
+                    return stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
 
 
-                return increment_dict_single_rxn
-
-
-            case "ONE_TO_TWO_DISTINCT" | "ONE_TO_TWO_IDENTICAL":
-                # Decomposition X <-> Y + Z,  or  X <-> 2 Y,  or their irreversible counterparts
+            case "ONE_TO_TWO_IDENTICAL":
+                # Decomposition   X <-> 2 Y,  or its irreversible counterpart
 
                 x = reactants[0]         # EXAMPLE: "X"
                 y = products[0]          # EXAMPLE: "Y"
                 x0 = conc_init[x]
                 y0 = conc_init[y]
 
-                if len(products) > 1:
-                    # X <-> Y + Z  or  X -> Y + Z
+                # Compute the increment of Y
+                if rxn.model.reversible:    # X <-> 2 Y
+                    delta_y = AnalyticReactionSolver.exact_advance_homodimer_dissociation_reversible(
+                                                        kF=rxn.model.kF, kR=rxn.model.kR,
+                                                        X0=x0, Y0=y0, t=delta_time)
+                    # Work out the stoichiometry for all the species
+                    return stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
 
-                    z = products[1]      # EXAMPLE: "Z"
-                    z0 = conc_init[z]
+                else:                       # Irreversible X -> 2 Y
+                    delta_y = AnalyticReactionSolver.exact_advance_homodimer_dissociation_irreversible(
+                                                        kF=rxn.model.kF, X0=x0, t=delta_time)
 
-                    # Compute the increment of Y
-                    if rxn.model.reversible:    # X <-> Y + Z
-                        delta_y = AnalyticReactionSolver.exact_advance_decomposition_reversible(
-                                                            kF=rxn.model.kF, kR=rxn.model.kR,
-                                                            X0=x0, Y0=y0, Z0=z0, t=delta_time)
-                        # Work out the stoichiometry for all the species
-                        increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
-
-                    else:                       # Irreversible X -> Y + Z
-                        delta_y = AnalyticReactionSolver.exact_advance_decomposition_irreversible(kF=rxn.model.kF,
-                                                                                                  R0=x0, t=delta_time)
-                        # Work out the stoichiometry for all the species
-                        increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
-
-                else:
-                    # X <-> 2 Y  or  X -> 2 Y   (Homodimer dissociation)
-
-                    # Compute the increment of Y
-                    if rxn.model.reversible:    # X <-> 2 Y
-                        delta_y = AnalyticReactionSolver.exact_advance_homodimer_dissociation_reversible(
-                                                            kF=rxn.model.kF, kR=rxn.model.kR,
-                                                            X0=x0, Y0=y0, t=delta_time)
-                        # Work out the stoichiometry for all the species
-                        increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=y, delta_conc=delta_y)
-
-                    else:                       # Irreversible X -> 2 Y
-                        delta_y = AnalyticReactionSolver.exact_advance_homodimer_dissociation_irreversible(
-                                                            kF=rxn.model.kF, X0=x0, t=delta_time)
-
-                        # Work out the stoichiometry for all the species
-                        increment_dict_single_rxn = stoic.compute_concentration_increments(species_id=y, delta_conc= delta_y)
-
-
-                return increment_dict_single_rxn
+                    # Work out the stoichiometry for all the species
+                    return stoic.compute_concentration_increments(species_id=y, delta_conc= delta_y)
 
 
             case _:
