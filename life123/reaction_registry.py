@@ -495,26 +495,31 @@ class ReactionRegistry:
     #####################################################################################################
 
 
-    def describe_reactions(self, detail: Literal["minimal", "summary", "full"] = "minimal",
-                           use_labels=False) -> None:
+    def describe_reactions(self, detail: Literal["minimal", "summary", "full"] = "summary",
+                           use_labels=False, conc_dict=None) -> None:
         """
         Print out a user-friendly plain-text form of ALL the reactions.
         If wanting to describe just 1 reaction, use single_reaction_describe()
 
-        :param detail:      [OPTIONAL] A string that is either "minimal", "summary", "full"
+        :param detail:      [OPTIONAL] A string that is either "minimal", "summary", "full".
+                                Default: "summary"
         :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
                                 in order to use this option, a SpeciesRegistry must have been declared.
                                 Default is False
+        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula for it is available
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
+
         :return:            None
         """
-        #TODO: implement a Pandas version
+        #TODO: maybe implement a Pandas version
         number_rxns = self.number_of_reactions()
-        print(f"Number of reactions: {number_rxns}")
+        if number_rxns == 0:
+            print("No reactions were registered.  Use add_reaction()")
+            return
 
-        # Print a description of EACH REACTION IN TURN
-        for i in range(number_rxns):    #  ALL reactions
-            description = self.single_reaction_describe(rxn_index=i, detail=detail, use_labels=use_labels)
-            print(f"{i}: {description}")
+        print(f"Number of reactions: {number_rxns} , involving the following species: ", end=' ')
 
         species_ids = self.get_species_in_any_reaction(sort=True)   # Sorted list of species id
 
@@ -527,24 +532,22 @@ class ReactionRegistry:
             else:
                 species_ids_with_colors.append(f'"{sp_id}"')
 
-        species_ids = "{" + ", ".join(species_ids_with_colors) + "}"
+        species_info = "{" + ", ".join(species_ids_with_colors) + "}"
+        print(species_info)
+
+        #print(f"------>  Species involved in the above reactions: {species_ids}")
 
 
-        #if self.active_enzymes == set():    # If no enzymes were involved in any reaction
-        print(f"------>  Species involved in the above reactions: {species_ids}")
-        '''
-        else:
-            print(f"Species involved in the above reactions (not counting enzymes): {chem_labels}")
-
-            print(f"Enzymes involved in the above reactions: ")
-            for enz in self.names_of_enzymes():
-                pass
-        '''
+        # Print a description of EACH REACTION IN TURN
+        for i in range(number_rxns):    #  ALL reactions
+            description = self.single_reaction_describe(rxn_index=i, detail=detail,
+                                                        use_labels=use_labels, conc_dict=conc_dict)
+            print(f"{i}: {description}")
 
 
 
     def single_reaction_describe(self, rxn_index: int, detail: Literal["minimal", "summary", "full"] = "summary",
-                                 use_labels=False) -> str:
+                                 use_labels=False, conc_dict=None) -> str:
         """
         Return, as a string, a user-friendly plain-text form of the given reaction
 
@@ -555,12 +558,17 @@ class ReactionRegistry:
         :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
                                 in order to use this option, a SpeciesRegistry must have been declared.
                                 Default is False
+        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula for it is available
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
 
         :return:            A string with a description of the specified reaction
         """
         rxn_defn = self.reaction_defn_list[rxn_index]
 
-        return rxn_defn.describe(detail, use_labels=use_labels)    # Invoke the individual "ReactionDefinition" object
+        return rxn_defn.describe(detail, use_labels=use_labels, conc_dict=conc_dict)
+                # Invoke a method of the individual "ReactionDefinition" object
 
 
 
@@ -581,7 +589,7 @@ class ReactionRegistry:
             H_list.append(thermo.delta_H)
             S_list.append(thermo.delta_S)
             G_list.append(thermo.delta_G)
-            K_list.append(thermo.K_eq)
+            K_list.append(thermo.K_standard)
 
         return {"H": np.array(H_list), "S": np.array(H_list), "G": np.array(G_list),
                 "K_standard": np.array(K_list)}

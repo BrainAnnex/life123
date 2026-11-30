@@ -330,7 +330,7 @@ class ReactionSimulator:
     def get_all_conc(self) -> dict:
         """
         Return the current concentration of ALL the system species,
-        indexed by their id's
+        as a dictionary indexed by their id's
 
         :return:
         """
@@ -881,7 +881,7 @@ class ReactionSimulator:
         self.conc_history.set_caption_last_snapshot(final_step_caption)
 
         if variable_steps:
-            return {"recommended_next_step": recommended_next_step}
+            return {"recommended_next_step": f"{recommended_next_step:.5g}"}
 
 
 
@@ -2027,7 +2027,8 @@ class ReactionSimulator:
         :param kwargs:  Any arbitrary named arguments
         :return:        None
         """
-        self.reaction_registry.describe_reactions(**kwargs)
+        conc_dict = self.get_all_conc()
+        self.reaction_registry.describe_reactions(conc_dict=conc_dict, **kwargs)
 
 
 
@@ -2791,7 +2792,7 @@ class ReactionSimulator:
         else:
             # Check ALL the reactions
             status = True       # Overall status
-            #description_list = self.reaction_registry.multiple_reactions_describe(detail="minimal")
+
             for rxn_index in range(self.reaction_registry.number_of_reactions()):
                 # For each reaction
                 if explain:

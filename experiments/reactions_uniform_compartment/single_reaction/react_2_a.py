@@ -92,7 +92,7 @@ uc.get_history()
 
 # %% [markdown]
 # ### Test your intuition: 
-# #### given that this reaction operates mostly in the forward direction (kF = 3 , kR = 2 , K_eq = 1.5), 
+# #### given that this reaction operates mostly in the forward direction (kF = 3 , kR = 2 , K_c = 1.5),
 # #### do you think that A will be consumed and B will be produced??
 # We can take a sneak preview at the final equilibrium concentrations without actually running the simulation:
 
@@ -105,7 +105,7 @@ uc.find_equilibrium_conc(rxn_index=0)    # This is an EXACT equilibrium solution
 
 # %% [markdown]
 # #### Considering that our initial state is {"A": 10., "B": 50.}, the reaction will actually proceed IN REVERSE (decreasing product), because of the large initial concentration of `B`, relative to the small initial concentration of `A`
-# More precisely, it's because the **reaction quotient Q**, at the current initial concentrations, is larger than our **equilibrium constant K_eq**, which is 1.5 :
+# More precisely, it's because the **reaction quotient Q**, at the current initial concentrations, is larger than our **equilibrium constant K_standard**, which is 1.5 :
 
 # %%
 ThermoDynamics.compute_reaction_quotient(reactant_data=["A"], product_data=["B"],

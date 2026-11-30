@@ -25,7 +25,7 @@ class ReactionThermodynamics:
     delta_H: float | None = None
     delta_S: float | None = None
     delta_G: float | None = None
-    K_eq: float | None = None       # TODO: rename to "K_standard"
+    K_standard: float | None = None
     temp: float | None = None
 
     derived_pars : set = field(default_factory=set) # Set of names of parameters that were DERIVED - i.e.
@@ -104,19 +104,19 @@ class ReactionThermodynamics:
         if temp is None:
             return      # Can't do anything!
 
-        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_eq,
+        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_standard,
                                                                 delta_H=self.delta_H, delta_S=self.delta_S, delta_G=self.delta_G,
                                                                 temp=temp)
 
         #print(f"thermo_data : {thermo_data}")
-        if self.K_eq is None and thermo_data["K_standard"] is not None:
-            self.derived_pars.add("K_eq")
+        if self.K_standard is None and thermo_data["K_standard"] is not None:
+            self.derived_pars.add("K_standard")
 
         if thermo_data["K_standard"] is not None:
-            if self.K_eq is None:
-                self.derived_pars.add("K_eq")
+            if self.K_standard is None:
+                self.derived_pars.add("K_standard")
 
-            self.K_eq = thermo_data["K_standard"]
+            self.K_standard = thermo_data["K_standard"]
 
         if thermo_data["delta_H"] is not None:
             if self.delta_H is None:
@@ -463,18 +463,18 @@ class Reconciler:
         """
         #TODO: maybe just pass `K_standard` as arg, in lieu of `thermodynamics_data`
 
-        if thermodynamics_data.K_eq is None:
+        if thermodynamics_data.K_standard is None:
             return      # Nothing to do
 
         if model.supports_equilibrium_constant:
             if model.K is not None:
                 # Check for inconsistency
-                assert math.isclose(model.K, thermodynamics_data.K_eq), \
-                       "conflict between thermodynamic value K_eq and kinetic value K"
+                assert math.isclose(model.K, thermodynamics_data.K_standard), \
+                       "conflict between thermodynamic value K_standard and kinetic value K"
             else:
                 # Enrich the kinetic data, from thermodynamic values
                 # This will also update other values derivable from it
-                model.set_parameters(parameters={"K":thermodynamics_data.K_eq}, derived_pars={"K"})
+                model.set_parameters(parameters={"K":thermodynamics_data.K_standard}, derived_pars={"K"})
 
 
 
@@ -509,15 +509,15 @@ class ReactionCompiler_MassAction:
         pars = kinetic_parameters.copy()    # Clone the dictionary
         derived_pars = set()
 
-        # If available and feasible, propagate the thermodynamic value K_eq to the kinetic model
-        if (thermodynamics_data.K_eq is not None) and (m.supports_equilibrium_constant):
+        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
+        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
             if pars.get("K") is not None:
                 # Check for inconsistency
-                assert np.allclose(pars["K"], thermodynamics_data.K_eq), \
-                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_eq and kinetic value K"
+                assert np.allclose(pars["K"], thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
             else:
                 # Enrich the kinetic data, from thermodynamic values
-                pars["K"] =  thermodynamics_data.K_eq
+                pars["K"] =  thermodynamics_data.K_standard
                 derived_pars = {"K"}
 
 
@@ -534,16 +534,16 @@ class ReactionCompiler_MassAction:
         # TODO: try out:
         #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
 
-        # If available and feasible, propagate the kinetic value K to the thermodynamic K_eq
+        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
         if m.supports_equilibrium_constant:
             if (m.K is not None) and (m.K != math.inf):     # If the kinetic value K is available
                 #print(m.K)
-                if thermodynamics_data.K_eq:
-                    assert np.allclose(m.K, thermodynamics_data.K_eq), \
-                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_eq"
+                if thermodynamics_data.K_standard:
+                    assert np.allclose(m.K, thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
                 else:
-                    thermodynamics_data.K_eq = m.K      # Thermodynamic K_eq can be set from kinetic K
-                    thermodynamics_data.derived_pars.add("K_eq")
+                    thermodynamics_data.K_standard = m.K      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.derived_pars.add("K_standard")
                     thermodynamics_data.set_temperature(thermodynamics_data.temp)
         # TODO: END of part to replace
 
@@ -705,15 +705,15 @@ class ReactionCompiler_Custom:
         pars = kinetic_parameters.copy()    # Clone the dictionary
         derived_pars = set()
 
-        # If available and feasible, propagate the thermodynamic value K_eq to the kinetic model
-        if (thermodynamics_data.K_eq is not None) and (m.supports_equilibrium_constant):
+        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
+        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
             if pars.get("K") is not None:
                 # Check for inconsistency
-                assert np.allclose(pars["K"], thermodynamics_data.K_eq), \
-                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_eq and kinetic value K"
+                assert np.allclose(pars["K"], thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
             else:
                 # Enrich the kinetic data, from thermodynamic values
-                pars["K"] =  thermodynamics_data.K_eq
+                pars["K"] =  thermodynamics_data.K_standard
                 derived_pars = {"K"}
 
 
@@ -730,16 +730,16 @@ class ReactionCompiler_Custom:
         # TODO: try out:
         #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
 
-        # If available and feasible, propagate the kinetic value K to the thermodynamic K_eq
+        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
         if m.supports_equilibrium_constant:
             if (m.K is not None) and (m.K != math.inf):     # If the kinetic value K is available
                 #print(m.K)
-                if thermodynamics_data.K_eq:
-                    assert np.allclose(m.K, thermodynamics_data.K_eq), \
-                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_eq"
+                if thermodynamics_data.K_standard:
+                    assert np.allclose(m.K, thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
                 else:
-                    thermodynamics_data.K_eq = m.K      # Thermodynamic K_eq can be set from kinetic K
-                    thermodynamics_data.derived_pars.add("K_eq")
+                    thermodynamics_data.K_standard = m.K      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.derived_pars.add("K_standard")
                     thermodynamics_data.set_temperature(thermodynamics_data.temp)
         # TODO: END of part to replace
 
@@ -875,7 +875,7 @@ class ReactionDefinition:
                             delta_H: Change in Enthalpy (from reactants to products), in kJ/mol
                             delta_S: Change in Entropy (from reactants to products), in Joules/(mol·K)
                             delta_G:
-                            K_eq:
+                            K_standard:
                             temp:    In degrees K
 
         :param kinetic_parameters: [OPTIONAL] A dictionary with entries based on `reaction_model`
@@ -892,12 +892,12 @@ class ReactionDefinition:
 
 
         if thermodynamic_parameters is None:
-            thermodynamic_parameters = {"delta_H": None, "delta_S": None, "delta_G": None, "K_eq": None, "temp": None}
+            thermodynamic_parameters = {"delta_H": None, "delta_S": None, "delta_G": None, "K_standard": None, "temp": None}
 
         delta_H=thermodynamic_parameters.get("delta_H")
         delta_S=thermodynamic_parameters.get("delta_S")
         delta_G=thermodynamic_parameters.get("delta_G")
-        K_eq=thermodynamic_parameters.get("K_eq")
+        K_standard=thermodynamic_parameters.get("K_standard")
         temp=thermodynamic_parameters.get("temp")
 
         self.thermodynamics: ReactionThermodynamics | None = None
@@ -924,7 +924,7 @@ class ReactionDefinition:
 
         # Process the given thermodynamic data
         self.thermodynamics = ReactionThermodynamics(delta_H=delta_H, delta_S=delta_S, delta_G=delta_G,
-                                                     K_eq=K_eq, temp=temp)
+                                                     K_standard=K_standard, temp=temp)
 
 
         self.reaction_category = self._determine_reaction_category()
@@ -1049,7 +1049,7 @@ class ReactionDefinition:
             - ΔH, ΔS, ΔG,
             - K (equilibrium constant)
 
-        :return:    EXAMPLE: {'reaction_model': 'mass action', 'delta_H': -30, 'K_eq': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
+        :return:    EXAMPLE: {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
         """
         thermo_properties = self.thermodynamics.to_dict()
         sim_rxn_tuple = self.sim_reactions
@@ -1095,11 +1095,11 @@ class ReactionDefinition:
         if temp is not None:
             self.thermodynamics.set_temperature(temp)
 
-        if self.thermodynamics.K_eq is not None:
+        if self.thermodynamics.K_standard is not None:
             for sim_rxn in self.sim_reactions:
-                self.reconcile_thermodynamics_kinetics(K_standard=self.thermodynamics.K_eq, model=sim_rxn.model)
+                self.reconcile_thermodynamics_kinetics(K_standard=self.thermodynamics.K_standard, model=sim_rxn.model)
                 #Reconciler.reconcile(thermodynamics_data=self.thermodynamics, model=sim_rxn.model)
-            #self.kinetics.set_rate_constants_from_equilibrium_constant(K=self.thermodynamics.K_eq)
+            #self.kinetics.set_rate_constants_from_equilibrium_constant(K=self.thermodynamics.K_standard)
 
 
     def reconcile_thermodynamics_kinetics(self, K_standard :float, model):

@@ -199,10 +199,10 @@ def test_add_reaction():
     assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
     assert r.model.derived_pars == {'K', 'reversible'}
 
-    expected_thermo = {'K_eq':  1.5}
-    # Note:  K_eq derived from kinetics data
+    expected_thermo = {'K_standard':  1.5}
+    # Note:  K_standard derived from kinetics data
     assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
-    assert r_defn.thermodynamics.derived_pars == {"K_eq"}
+    assert r_defn.thermodynamics.derived_pars == {"K_standard"}
 
 
     # Another reaction (reaction 1):  2 B <-> 5 C
@@ -229,10 +229,10 @@ def test_add_reaction():
     assert compare_dicts(r_1.get_kinetic_parameters(), expected_kinetics)
     assert r.model.derived_pars == {'K', 'reversible'}
 
-    expected_thermo = {'K_eq':  1.285714285714}
-    # Note:  K_eq derived from kinetics data
+    expected_thermo = {'K_standard':  1.285714285714}
+    # Note:  K_standard derived from kinetics data
     assert compare_dicts(r_defn_1.thermodynamics.to_dict(), expected_thermo)
-    assert r_defn_1.thermodynamics.derived_pars == {"K_eq"}
+    assert r_defn_1.thermodynamics.derived_pars == {"K_standard"}
 
 
     # Add another reaction (reaction index 2) : 2 D <-> C  ('ReactionSynthesis')
@@ -257,10 +257,10 @@ def test_add_reaction():
     assert compare_dicts(r_2.get_kinetic_parameters(), expected_kinetics)
     assert r_2.model.derived_pars == {'K', 'reversible'}
 
-    expected_thermo = {'K_eq':  0.84615384615, 'delta_G': 0.2777929884283404, 'temp': 200}
-    # Note:  K_eq derived from kinetics data ;  delta_G derived from K_eq and temp : - RT log(K)
+    expected_thermo = {'K_standard':  0.84615384615, 'delta_G': 0.2777929884283404, 'temp': 200}
+    # Note:  K_standard derived from kinetics data ;  delta_G derived from K_standard and temp : - RT log(K)
     assert compare_dicts(r_defn_2.thermodynamics.to_dict(), expected_thermo)
-    assert r_defn_2.thermodynamics.derived_pars == {"K_eq", "delta_G"}
+    assert r_defn_2.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
 
     # Add a multi-term reaction (reaction index 3):  A + 2B <-> 3C + D
@@ -348,10 +348,10 @@ def test_register_reaction():
 
     assert rxns.active_chemicals == {"A", "B"}
 
-    expected_thermo = {'K_eq': 0.8461538461538461, 'delta_G': 0.2777929884283404, 'temp': 200}
-    # Note:  K_eq derived from kinetics data  ;  delta_G derived as:  - RT log(K)   , in kJ/mol
+    expected_thermo = {'K_standard': 0.8461538461538461, 'delta_G': 0.2777929884283404, 'temp': 200}
+    # Note:  K_standard derived from kinetics data  ;  delta_G derived as:  - RT log(K)   , in kJ/mol
     assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
-    assert r_defn.thermodynamics.derived_pars == {"K_eq", "delta_G"}
+    assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
     expected_kinetics = {'kF': 11.0, 'kR': 13.0, 'K': 0.8461538461538461, 'reversible': True}
     # Note:  K derived as:  11. / 13.
@@ -380,10 +380,10 @@ def test_register_reaction():
 
     assert rxns.active_chemicals == {"A", "B", "C", "D"}
 
-    expected_thermo = {"K_eq": 1.0461346994754837, "delta_G": -0.075, "temp": 200, "delta_H": 0.005, "delta_S": 0.4}
-    # Note -  K_eq derived as: exp(75/(8.3144598 * 200))  ;  delta_G derived as: 0.005 - 200 * 0.4/1000 , in kJ/mol
+    expected_thermo = {"K_standard": 1.0461346994754837, "delta_G": -0.075, "temp": 200, "delta_H": 0.005, "delta_S": 0.4}
+    # Note -  K_standard derived as: exp(75/(8.3144598 * 200))  ;  delta_G derived as: 0.005 - 200 * 0.4/1000 , in kJ/mol
     assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
-    assert r_defn.thermodynamics.derived_pars == {"K_eq", "delta_G"}
+    assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
     expected_kinetics = {'kF': 10, 'kR': 9.558998477933914, 'K': 1.0461346994754837, 'reversible': True}
     # Note -  K derived from thermodynamics;   kR derived from: 10. / 1.0461347154679432
@@ -451,7 +451,7 @@ def test_prepare_graph_network():
 
     expected_nodes = [{'name': 'A', 'id': 'C-0', '_node_labels': ['Chemical']},
                       {'name': 'B', 'id': 'C-1', '_node_labels': ['Chemical']},
-                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'K': '1.5', 'delta_G': '-1.00513', 'K_eq': '1.5', 'temp': '298.15', 'id': 'RXN-0',
+                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'K': '1.5', 'delta_G': '-1.00513', 'K_standard': '1.5', 'temp': '298.15', 'id': 'RXN-0',
                        'reversible': 'True', 'reaction_model': 'mass action', '_node_labels': ['Reaction'], 'formula': 'A <-> B'}
                       ]     # Note: 'diff_rate': None   is NOT included
 

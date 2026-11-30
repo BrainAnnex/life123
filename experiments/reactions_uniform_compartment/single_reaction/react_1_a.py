@@ -22,7 +22,7 @@
 # ### TAGS :   "quick-start", "uniform compartment"
 
 # %%
-LAST_REVISED = "Oct. 13, 2026"
+LAST_REVISED = "Nov. 29, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -48,19 +48,19 @@ life123.check_version(LIFE123_VERSION)    # To check compatibility
 # %%
 # Instantiate the simulator and specify the reaction and the chemicals
 # Accepting the default:  method="forward_euler"
-uc = life123.ReactionSimulator()     # We call this "uc" because it's a "uniform compartment"
+rs = life123.ReactionSimulator() 
 
 # Elementary Reaction A <-> B
-uc.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 3., "kR": 2.})
+rs.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 3., "kR": 2.})
 
-uc.describe_reactions()
+rs.describe_reactions()
 
 # %%
-uc.get_species_registry().as_dataframe()   # Show all the species and their data
+rs.get_species_registry().as_dataframe()   # Show all the species and their data
 
 # %%
 # Set the initial concentrations of all the species
-uc.set_conc({"A": 80., "B": 10.})
+rs.set_conc({"A": 80., "B": 10.})
 
 # %%
 
@@ -68,10 +68,10 @@ uc.set_conc({"A": 80., "B": 10.})
 # ## Run the reaction
 
 # %%
-uc.single_compartment_react(target_end_time=1.)   # Using defaults for all other parameters
+rs.single_compartment_react(target_end_time=1.)   # Using defaults for all other parameters
 
 # %%
-uc.get_history()   # The system's history, saved during the run of single_compartment_react()
+rs.get_history()   # The system's history, saved during the run of single_compartment_react()
 
 # %%
 
@@ -80,10 +80,10 @@ uc.get_history()   # The system's history, saved during the run of single_compar
 # Notice that **adaptive variable time steps** were automatically taken
 
 # %%
-uc.plot_history(show_intervals=True)
+rs.plot_history(show_intervals=True)
 
 # %%
 # Verify that the reaction has reached equilibrium
-uc.is_in_equilibrium()
+rs.is_in_equilibrium()
 
 # %%

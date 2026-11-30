@@ -87,9 +87,9 @@ def test_generate_random_reaction_network():
     assert math.isclose(thermo.delta_G, -40.71017768072146)
     assert math.isclose(thermo.delta_H, -58.58420393765226)
     assert math.isclose(thermo.delta_S, -59.58008752310267)
-    assert math.isclose(thermo.K_eq, 12249918.145025807)
+    assert math.isclose(thermo.K_standard, 12249918.145025807)
     assert math.isclose(thermo.temp, 300)
-    assert thermo.derived_pars=={'K_eq', 'delta_G'}
+    assert thermo.derived_pars=={'K_standard', 'delta_G'}
 
     assert r.stoichiometry.vector == {'D': -1, 'A': -1, 'C': 1}     # D + A <-> C
     assert r.stoichiometry.catalysts == []
@@ -565,10 +565,10 @@ def test_assign_thermodynamics_1():
     assert math.isclose(thermo.delta_G, -40.2021790076806)
 
     R = 0.00831446261815324         #  Ideal gas constant, in units of kJ mol−1 K−1
-    assert math.isclose(thermo.K_eq, math.exp(-thermo.delta_G/(R * thermo.temp)))
-    assert math.isclose(thermo.K_eq, 11043762.102600524)
+    assert math.isclose(thermo.K_standard, math.exp(-thermo.delta_G/(R * thermo.temp)))
+    assert math.isclose(thermo.K_standard, 11043762.102600524)
 
-    assert thermo.derived_pars == {'delta_G', 'K_eq'}
+    assert thermo.derived_pars == {'delta_G', 'K_standard'}
 
     #print(rxn_def.get_thermodynamics())
     #print(rxn_def.describe(detail="summary"))
@@ -667,9 +667,9 @@ def test_assign_kinetics():
     rxn.get_thermodynamics().set_thermodynamics_data(parameters=thermo_data, temp=net.temp)
     thermo = rxn.get_thermodynamics()
     print("thermo: ", thermo)
-    # ReactionThermodynamics(delta_H=-70.0, delta_S=-100, delta_G=-40, K_eq=9214731.447581297, temp=300, derived_pars={'K_eq', 'delta_H'})
+    # ReactionThermodynamics(delta_H=-70.0, delta_S=-100, delta_G=-40, K_standard=9214731.447581297, temp=300, derived_pars={'K_standard', 'delta_H'})
     assert math.isclose(thermo.delta_H, -40 + net.temp * (-100)/1000)   # The 1/1000 is because delta_S in J/mol while delta_H in kJ/mol
-    assert math.isclose(thermo.K_eq, math.exp(- (-40) / (ThermoDynamics.R * net.temp)))
+    assert math.isclose(thermo.K_standard, math.exp(- (-40) / (ThermoDynamics.R * net.temp)))
 
     #print("kinetic_parameters:", rxn.get_kinetic_parameters())
     # {'kF': None, 'kR': None, 'K': None, 'reversible': False}
@@ -678,7 +678,7 @@ def test_assign_kinetics():
     kin_pars = rxn.get_kinetic_parameters()
     #print("kinetic_parameters:", kin_pars)
     # {'kF': 10379.920849763035, 'kR': 0.0011264485469609188, 'K': 9214731.447581297, 'reversible': True}
-    assert math.isclose(kin_pars["K"], thermo.K_eq)             # Propagated from thermodynamics data
+    assert math.isclose(kin_pars["K"], thermo.K_standard)             # Propagated from thermodynamics data
     assert math.isclose(kin_pars["kF"], 10379.920849763035)     # Plausible, given a sample median of 12124
                                                                 # as shown in test_sample_forward_rate_constant_from_delta_gibbs()
     assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K"])     # Consistency
@@ -696,15 +696,15 @@ def test_assign_kinetics():
     rxn.get_thermodynamics().set_thermodynamics_data(parameters=thermo_data, temp=net.temp)
     thermo = rxn.get_thermodynamics()
     print("thermo: ", thermo)
-    #ReactionThermodynamics(delta_H=160.0, delta_S=500, delta_G=10, K_eq=0.01815011283612517, temp=300, derived_pars={'delta_H', 'K_eq'})
+    #ReactionThermodynamics(delta_H=160.0, delta_S=500, delta_G=10, K_standard=0.01815011283612517, temp=300, derived_pars={'delta_H', 'K_standard'})
     assert math.isclose(thermo.delta_H, 10 + net.temp * (500)/1000)   # The 1/1000 is because delta_S in J/mol while delta_H in kJ/mol
-    assert math.isclose(thermo.K_eq, math.exp(- (10) / (ThermoDynamics.R * net.temp)))
+    assert math.isclose(thermo.K_standard, math.exp(- (10) / (ThermoDynamics.R * net.temp)))
 
     net.assign_kinetics(rxn=rxn)
     kin_pars = rxn.get_kinetic_parameters()
     print("kinetic_parameters:", kin_pars)
     # {'kF': 0.3768282915740335, 'kR': 20.76176026983212, 'K': 0.01815011283612517, 'reversible': True}
-    assert math.isclose(kin_pars["K"], thermo.K_eq)             # Propagated from thermodynamics data
+    assert math.isclose(kin_pars["K"], thermo.K_standard)             # Propagated from thermodynamics data
     assert math.isclose(kin_pars["kF"], 0.3768282915740335)     # Plausible, given a sample median of 0.6605902686082537
                                                                 # as shown in test_sample_forward_rate_constant_from_delta_gibbs()
     assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K"])     # Consistency

@@ -27,19 +27,19 @@ def update_concentrations(conc, delta_conc) -> None:
 ############################  class ReactionThermodynamics  ############################
 
 def test_CONSTRUCTOR_ReactionThermodynamics():
-    rt = ReactionThermodynamics(delta_H=3, delta_S=-200, delta_G=1000, K_eq=0.1)
+    rt = ReactionThermodynamics(delta_H=3, delta_S=-200, delta_G=1000, K_standard=0.1)
     assert rt.delta_H == 3
     assert rt.delta_S == -200
     assert rt.delta_G == 1000
-    assert np.allclose(rt.K_eq, 0.1)
+    assert np.allclose(rt.K_standard, 0.1)
 
 
 
 def test_to_dict_ReactionThermodynamics():
-    rt = ReactionThermodynamics(delta_H=3, delta_S=-200, delta_G=1000, K_eq=0.1)
-    assert rt.to_dict() == {'delta_H': 3, 'delta_S': -200, 'delta_G': 1000, 'K_eq': 0.1}
+    rt = ReactionThermodynamics(delta_H=3, delta_S=-200, delta_G=1000, K_standard=0.1)
+    assert rt.to_dict() == {'delta_H': 3, 'delta_S': -200, 'delta_G': 1000, 'K_standard': 0.1}
 
-    rt.K_eq = None
+    rt.K_standard = None
     assert rt.to_dict() == {'delta_H': 3, 'delta_S': -200, 'delta_G': 1000}
 
     rt = ReactionThermodynamics(delta_G=1000)
@@ -448,7 +448,7 @@ def test_CONSTRUCTOR_ReactionDefinition_1():
     assert rxn_defn.stoichiometry.to_dict() == {"R": -1, "P": 1}
     assert rxn_defn.reaction_model is None
     assert rxn_defn.sim_reactions == ()
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=None, derived_pars=set())
 
     # Reaction R + S -> P
     rxn_defn = ReactionDefinition(reactants=["R", "S"], products="P", species_registry=sr)
@@ -457,14 +457,14 @@ def test_CONSTRUCTOR_ReactionDefinition_1():
     # Reaction R -> P + Q
     rxn_defn = ReactionDefinition(reactants="R", products=["P", "Q"], species_registry=sr)
     assert rxn_defn.stoichiometry.to_dict() == {"R": -1, "P": 1, "Q": 1}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
     # Reaction R -> 2 P
     rxn_defn = ReactionDefinition(reactants="R", products=["P", "P"], species_registry=sr)
     assert rxn_defn.stoichiometry.to_dict() == {"R": -1, "P": 2}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_IDENTICAL"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
@@ -501,7 +501,7 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
                                   reaction_model="mass action", kinetic_parameters={"kF": 20, "kR": 4})
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1}, species_registry=sr)
     assert rxn_defn.source_kinetic_parameters == {"kF": 20, "kR": 4}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=5, derived_pars={'K_eq'})
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=5, derived_pars={'K_standard'})
     assert rxn_defn.analytic_solution_family == "ONE_TO_ONE"
     assert rxn_defn.reaction_category == "Unimolecular rearrangement/isomerization"
 
@@ -529,7 +529,7 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
     assert rxn_defn.reaction_model == "mass action"
     assert rxn_defn.analytic_solution_family == "ONE_TO_ONE"
     assert rxn_defn.reaction_category == "Unimolecular rearrangement/isomerization"
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=5, derived_pars={'K_eq'})
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=5, derived_pars={'K_standard'})
     assert rxn_defn.source_kinetic_parameters == {"kF": 10, "kR": 2}
 
     sim_rxn_tuple = rxn_defn.sim_reactions
@@ -629,7 +629,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
 
     assert set(rxn_defn.species_registry.get_all_species_ids()) == {"R", "P"}
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1}, species_registry=rxn_defn.species_registry)
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_eq=None)
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=None, delta_G=None, K_standard=None)
     assert rxn_defn.analytic_solution_family == "ONE_TO_ONE"
     assert rxn_defn.reaction_category == "Unimolecular rearrangement/isomerization"
     assert rxn_defn.source_kinetic_parameters == {}
@@ -638,7 +638,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     # A -> B, with "mass action" (reversible)
     sr = SpeciesRegistry(ids=["A", "B"])
     rxn_defn = ReactionDefinition(id=41, reactants="A", products="B", species_registry=sr,
-                                  thermodynamic_parameters={"delta_H": -3, "K_eq": 5},
+                                  thermodynamic_parameters={"delta_H": -3, "K_standard": 5},
                                   reaction_model="mass action",
                                   kinetic_parameters={"kF":10})
     assert rxn_defn.species_registry == sr
@@ -646,9 +646,9 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert rxn_defn.reaction_model == "mass action"
     assert rxn_defn.analytic_solution_family == "ONE_TO_ONE"
     assert rxn_defn.reaction_category == "Unimolecular rearrangement/isomerization"
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-3, delta_S=None, delta_G=None, K_eq=5, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-3, delta_S=None, delta_G=None, K_standard=5, derived_pars=set())
     assert rxn_defn.source_kinetic_parameters == {"kF": 10}
-    assert rxn_defn.source_thermodynamic_parameters == {"delta_H": -3, "K_eq": 5}
+    assert rxn_defn.source_thermodynamic_parameters == {"delta_H": -3, "K_standard": 5}
 
     sim_rxn_tuple = rxn_defn.sim_reactions
     assert len(sim_rxn_tuple) == 1
@@ -669,7 +669,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
                                   kinetic_parameters={"kF":10, "kR":0})
 
     assert rxn_defn.source_thermodynamic_parameters == {"delta_H": -3}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-3, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-3, delta_S=None, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.source_kinetic_parameters == {"kF": 10, "kR":0}
 
     sim_rxn = rxn_defn.sim_reactions[0]
@@ -686,7 +686,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     rxn_defn = ReactionDefinition(reactants="R", products=["P", "Q"], species_registry=sr, autoregister_species=True,
                                   thermodynamic_parameters={"delta_H": 5, "delta_S": -3})
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1, 'Q': 1}, species_registry=rxn_defn.species_registry)
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
@@ -700,7 +700,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
                                   kinetic_parameters={'kM': 2, 'kcat': 3})
     assert rxn_defn.source_kinetic_parameters == {'kM': 2, 'kcat': 3}
     assert rxn_defn.source_thermodynamic_parameters == {"delta_H": -20}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-20, delta_S=None, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=-20, delta_S=None, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.reaction_category == "Enzymatic"
     assert rxn_defn.analytic_solution_family is None
 
@@ -728,7 +728,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
                                   kinetic_parameters={"k1_F": 10, "k1_R": 2, "k2_F": 5})
     assert rxn_defn.source_kinetic_parameters == {"k1_F": 10, "k1_R": 2, "k2_F": 5}
     assert rxn_defn.source_thermodynamic_parameters == {"delta_S": 100}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=100, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=100, delta_G=None, K_standard=None, derived_pars=set())
     assert rxn_defn.reaction_category == "Enzymatic"
     assert rxn_defn.analytic_solution_family is None
 
@@ -763,7 +763,7 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
                                   kinetic_parameters={"k1_F": 10, "k1_R": 2, "k2_F": 3})
     assert rxn_defn.source_kinetic_parameters == {"k1_F": 10, "k1_R": 2, "k2_F": 3}
     assert rxn_defn.source_thermodynamic_parameters == {"delta_S": 100}
-    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=100, delta_G=None, K_eq=None, derived_pars=set())
+    assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=None, delta_S=100, delta_G=None, K_standard=None, derived_pars=set())
 
     sim_rxn_tuple = rxn_defn.sim_reactions
     assert len(sim_rxn_tuple) == 2
@@ -798,8 +798,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1, 'Q': 1}, species_registry=sr)
     assert rxn_defn.source_thermodynamic_parameters == {"delta_H": 5, "delta_S": -3, "temp": 100}
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
-                                                             K_eq=0.0017045829244452543, temp=100,
-                                                             derived_pars={"delta_G", "K_eq"})
+                                                             K_standard=0.0017045829244452543, temp=100,
+                                                             derived_pars={"delta_G", "K_standard"})
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
 
@@ -819,8 +819,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
 
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1, 'Q': 1}, species_registry=sr)
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
-                                                             K_eq=0.0017045829244452543, temp=100,
-                                                             derived_pars={"delta_G", "K_eq"})
+                                                             K_standard=0.0017045829244452543, temp=100,
+                                                             derived_pars={"delta_G", "K_standard"})
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
     assert rxn_defn.source_kinetic_parameters == {"kF": 10}
@@ -837,8 +837,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
 
     assert rxn_defn.stoichiometry == Stoichiometry(vector={'R': -1, 'P': 1, 'Q': 1}, species_registry=sr)
     assert rxn_defn.thermodynamics == ReactionThermodynamics(delta_H=5, delta_S=-3, delta_G=5.3,
-                                                             K_eq=0.0017045829244452543, temp=100,
-                                                             derived_pars={"delta_G", "K_eq"})
+                                                             K_standard=0.0017045829244452543, temp=100,
+                                                             derived_pars={"delta_G", "K_standard"})
     assert rxn_defn.analytic_solution_family == "ONE_TO_TWO_DISTINCT"
     assert rxn_defn.reaction_category == "Unimolecular decomposition"
     assert rxn_defn.source_kinetic_parameters == {"kF": 10, "kR": 5866.537706433048}
@@ -863,8 +863,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert math.isclose(rxn_defn.thermodynamics.delta_H, 0.005)
     assert math.isclose(rxn_defn.thermodynamics.delta_S, 0.4)
     assert math.isclose(rxn_defn.thermodynamics.delta_G, -0.075)        # In kJ/mol :  0.005 - 200 * 0.4/1000
-    assert math.isclose(rxn_defn.thermodynamics.K_eq, 1.046134699475)   # exp(75/(8.31446261815324 * 200))
-    assert rxn_defn.thermodynamics.derived_pars == {"delta_G", "K_eq"}
+    assert math.isclose(rxn_defn.thermodynamics.K_standard, 1.046134699475)   # exp(75/(8.31446261815324 * 200))
+    assert rxn_defn.thermodynamics.derived_pars == {"delta_G", "K_standard"}
 
     sim_rxn = rxn_defn.sim_reactions[0]
     assert math.isclose(sim_rxn.model.K, 1.046134699475)        # From thermodynamics
@@ -882,7 +882,7 @@ def test_extract_rxn_properties():
                              thermodynamic_parameters={"delta_H": -30},
                              reaction_model="mass action", kinetic_parameters={"kF":10, "kR":2})
 
-    assert rxn.extract_rxn_properties() == {'reaction_model': 'mass action', 'delta_H': -30, 'K_eq': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
+    assert rxn.extract_rxn_properties() == {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
 
 
 
@@ -902,7 +902,7 @@ def test_describe_ReactionDefinition_1():
     assert rxn_defn.describe(detail="summary") ==  \
     """R <-> P
         Unimolecular rearrangement/isomerization reaction, with Reaction Model: "mass action"   (Reaction ID 0)
-        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_eq = 0.38206 | Temp = -173.1 C)
+        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_standard = 0.38206 | Temp = -173.1 C)
         Kinetics: 1 DERIVED reaction (as used by simulator)
                   [1]   R <-> P
                         Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)"""
@@ -911,7 +911,7 @@ def test_describe_ReactionDefinition_1():
         'R <-> P\n'  \
         '        Unimolecular rearrangement/isomerization reaction, with Reaction Model: "mass action"   (Reaction ID 0)\n'  \
         '        Thermodynamics - passed:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | Temp = -173.1 C)\n'  \
-        '        Thermodynamics - derived:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_eq = 0.38206 | Temp = -173.1 C)\n'  \
+        '        Thermodynamics - derived:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_standard = 0.38206 | Temp = -173.1 C)\n'  \
         '        Kinetics - passed:  (kF = 10)\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   R <-> P\n' \
@@ -922,7 +922,7 @@ def test_describe_ReactionDefinition_1():
     assert rxn_defn.describe(detail="summary", conc_dict={}) ==  \
     """R <-> P
         Unimolecular rearrangement/isomerization reaction, with Reaction Model: "mass action"   (Reaction ID 0)
-        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_eq = 0.38206 | Temp = -173.1 C)
+        Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_standard = 0.38206 | Temp = -173.1 C)
         Kinetics: 1 DERIVED reaction (as used by simulator)
                   [1]   R <-> P
                         Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec"""
@@ -1009,7 +1009,7 @@ def test_describe_ReactionDefinition_2():
         'CH4 + 2 O2 <-> CO2 + 2 H2O\n'  \
         '        General one-step reaction, with Reaction Model: "custom"   (Reaction ID 999)\n'  \
         '        Thermodynamics - passed: None\n'  \
-        '        Thermodynamics - derived:  (K_eq = 5)\n'  \
+        '        Thermodynamics - derived:  (K_standard = 5)\n'  \
         '        Kinetics - passed:  (kF = 10 | kR = 2 | rate_function = kinetic_test_func())\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   CH4 + 2 O2 <-> CO2 + 2 H2O\n' \
@@ -1025,7 +1025,7 @@ def test_describe_ReactionDefinition_2():
         'CH4 + 2 O2 <-> CO2 + 2 H2O\n'  \
         '        General one-step reaction, with Reaction Model: "custom"   (Reaction ID 1001)\n'  \
         '        Thermodynamics - passed:  (Temp = -73.15 C)\n'  \
-        '        Thermodynamics - derived:  (delta_G = -2.6763 kJ/mol | K_eq = 5 | Temp = -73.15 C)\n'  \
+        '        Thermodynamics - derived:  (delta_G = -2.6763 kJ/mol | K_standard = 5 | Temp = -73.15 C)\n'  \
         '        Kinetics - passed:  (kF = 10 | kR = 2 | rate_function = kinetic_test_func())\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   CH4 + 2 O2 <-> CO2 + 2 H2O\n' \
@@ -1041,7 +1041,7 @@ def test_set_thermodynamic_data():
     assert rxn.thermodynamics.delta_H is None
     assert rxn.thermodynamics.delta_S is None
     assert rxn.thermodynamics.delta_G is None
-    assert rxn.thermodynamics.K_eq == 3
+    assert rxn.thermodynamics.K_standard == 3
 
     rxn.set_thermodynamics_and_update_kinetics(temp=100)
     assert math.isclose(rxn.thermodynamics.delta_G, -0.9134370805974775)
@@ -1057,7 +1057,7 @@ def test_set_thermodynamic_data():
     assert np.allclose(rxn.thermodynamics.delta_H, 0.5)
     assert rxn.thermodynamics.delta_S == -3
     assert np.allclose(rxn.thermodynamics.delta_G, 0.8)
-    assert np.allclose(rxn.thermodynamics.K_eq, 0.38205953171)
+    assert np.allclose(rxn.thermodynamics.K_standard, 0.38205953171)
 
 
 
