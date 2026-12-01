@@ -453,7 +453,7 @@ class ReactionRegistry:
 
         sim_rxn_tuple = rxn_defn.sim_reactions
         assert len(sim_rxn_tuple) > 0, \
-            f"register_reaction(): no active reaction was added " \
+            f"register_reaction(): no reaction was added " \
             f"(typically caused by not passing a `reaction_model` argument " \
             f"when you added the reaction {rxn_defn.describe(detail='minimal')})"
 

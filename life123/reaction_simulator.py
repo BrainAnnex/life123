@@ -2759,7 +2759,10 @@ class ReactionSimulator:
     def is_in_equilibrium(self, rxn_index=None, conc=None, tolerance=1, explain=True) -> bool|dict:
         """
         Ascertain whether the given concentrations (by default the current System concentrations)
-        are in equilibrium for the specified reactions (by default, check all reactions)
+        are in equilibrium for the specified reactions (by default, all reactions).
+
+        Only implemented for mass-action reactions; if any other type of reactions is present,
+        an Exception will be raised.
 
         :param rxn_index:   The integer index (0-based) to identify the reaction of interest;
                                 if None, then check all the reactions
@@ -2834,6 +2837,9 @@ class ReactionSimulator:
         Pathological case: if at least one of the reactants AND at least one of the products have zero
         concentration, then the reaction is "stuck" - and thus regarded in "equilibrium"
 
+        Only implemented for mass-action reactions; if the reaction is of any other type,
+        an Exception will be raised.
+
         :param rxn_index:   The integer index (0-based) to identify the reaction of interest
         :param conc:        Dictionary with the concentrations of the species involved in the reaction.
                             The keys are the chemical names
@@ -2849,6 +2855,10 @@ class ReactionSimulator:
         """
         # Look up the "SimulationReaction" object of the requested reaction
         rxn = self.reaction_registry.get_reaction(rxn_index)
+
+        assert rxn.model.name == "mass action", \
+            f"reaction_in_equilibrium(): Only implemented for mass-action reactions; " \
+            f"the reaction under consideration is of type `{rxn.model.name}`"
 
         kR = rxn.extract_reverse_rate_constant()
         assert kR is not None, \

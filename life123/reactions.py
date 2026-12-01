@@ -169,7 +169,7 @@ class SimulationReaction:
         :param analytic_solution_family:   [OPTIONAL]
         """
         # TODO: maybe rename arg `source_object` to `source_defn_object`
-        self.model = model
+        self.model = model      # Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
         self.stoichiometry: Stoichiometry|None = stoichiometry
 
         self.source_definition_object = source_object    # Provenance object (of type ReactionDefinition)
