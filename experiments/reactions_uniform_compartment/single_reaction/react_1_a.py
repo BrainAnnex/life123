@@ -22,7 +22,7 @@
 # ### TAGS :   "quick-start", "uniform compartment"
 
 # %%
-LAST_REVISED = "Nov. 29, 2026"
+LAST_REVISED = "Nov. 30, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -53,14 +53,15 @@ rs = life123.ReactionSimulator()
 # Elementary Reaction A <-> B
 rs.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 3., "kR": 2.})
 
+# Set the initial concentrations of all the species
+rs.set_conc({"A": 80., "B": 10.})
+
 rs.describe_reactions()
 
 # %%
 rs.get_species_registry().as_dataframe()   # Show all the species and their data
 
 # %%
-# Set the initial concentrations of all the species
-rs.set_conc({"A": 80., "B": 10.})
 
 # %%
 

@@ -28,7 +28,7 @@
 # ### TAGS :  "basic", "uniform compartment"
 
 # %%
-LAST_REVISED = "Oct. 15, 2026"
+LAST_REVISED = "Nov. 30, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
@@ -67,6 +67,9 @@ uc = ReactionSimulator()     # We call this "uc" because it's a "uniform compart
 # Reaction A <-> B , with 1st-order kinetics in both directions
 uc.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 3., "kR": 2.})
 
+# Set initial concentrations of all the chemicals
+uc.set_conc({"A": 10., "B": 50.})
+
 # %%
 uc.describe_reactions()
 
@@ -81,8 +84,6 @@ IFrame(log_file, width=800, height=600)         # You may also open the above lo
 # %%
 
 # %%
-# Set initial concentrations of all the chemicals
-uc.set_conc({"A": 10., "B": 50.})
 
 # %%
 uc.describe_state()

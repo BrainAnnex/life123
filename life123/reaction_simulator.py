@@ -2022,13 +2022,27 @@ class ReactionSimulator:
         """
         Print out a user-friendly plain-text form of ALL the reactions.
 
+        If species concentrations are available, also show half-times,
+        for reactions for which a formula is available.
+
         For details, see ReactionRegistry.describe_reactions()
 
-        :param kwargs:  Any arbitrary named arguments
+        :param kwargs:  Any arbitrary named arguments, to be passed along
         :return:        None
         """
-        conc_dict = self.get_all_conc()
+        conc_arr = self.system.get_system_conc()   # The concentrations of ALL the species as a Numpy array
+        unset_concs = math.isclose(0, np.max(conc_arr))     # This will be True if the concentrations don't appear to have been set
+        if unset_concs:
+            conc_dict = None
+        else:
+            conc_dict = self.get_all_conc()
+
         self.reaction_registry.describe_reactions(conc_dict=conc_dict, **kwargs)
+
+        if unset_concs:
+            print("To obtain half-time values, first set the concentrations of all the relevant species")
+        else:
+            print("(Note: half-time values often vary based on species concentrations)")
 
 
 

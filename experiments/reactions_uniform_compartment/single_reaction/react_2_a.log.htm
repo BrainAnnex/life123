@@ -16,7 +16,7 @@
 <body>
 
 <h3>List of reactions:</h3>
-<pre>    0: A <-> B
+<pre>0:     A <-> B
 </pre>
 
         
@@ -52,7 +52,7 @@
             "name": "RXN",
             "formula": "A <-> B",
             "delta_G": "-1.00513",
-            "K_eq": "1.5",
+            "K_standard": "1.5",
             "temp": "298.15",
             "kF": "3",
             "kR": "2",
@@ -66,14 +66,14 @@
         },
         {
             "name": "B",
-            "id": "C-0",
+            "id": "C-1",
             "_node_labels": [
                 "Chemical"
             ]
         },
         {
             "name": "A",
-            "id": "C-1",
+            "id": "C-0",
             "_node_labels": [
                 "Chemical"
             ]
@@ -83,13 +83,13 @@
         {
             "name": "produces",
             "source": "RXN-0",
-            "target": "C-0",
+            "target": "C-1",
             "id": "edge-1",
             "stoich": 1
         },
         {
             "name": "reacts",
-            "source": "C-1",
+            "source": "C-0",
             "target": "RXN-0",
             "id": "edge-2",
             "stoich": 1

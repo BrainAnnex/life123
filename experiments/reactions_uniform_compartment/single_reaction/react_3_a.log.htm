@@ -16,7 +16,7 @@
 <body>
 
 <h3>List of reactions:</h3>
-<pre>    0: A + B  <-> C
+<pre>0:     A + B <-> C
 </pre>
 
         
@@ -50,11 +50,15 @@
     "nodes": [
         {
             "name": "RXN",
-            "formula": "A + B  <-> C",
+            "formula": "A + B <-> C",
+            "delta_G": "-2.27145",
+            "K_standard": "2.5",
+            "temp": "298.15",
             "kF": "5",
             "kR": "2",
-            "delta_G": "-2,271.45",
             "K": "2.5",
+            "reversible": "True",
+            "reaction_model": "mass action",
             "id": "RXN-0",
             "_node_labels": [
                 "Reaction"
@@ -69,14 +73,14 @@
         },
         {
             "name": "A",
-            "id": "C-0",
+            "id": "C-1",
             "_node_labels": [
                 "Chemical"
             ]
         },
         {
             "name": "B",
-            "id": "C-1",
+            "id": "C-0",
             "_node_labels": [
                 "Chemical"
             ]
@@ -92,14 +96,14 @@
         },
         {
             "name": "reacts",
-            "source": "C-0",
+            "source": "C-1",
             "target": "RXN-0",
             "id": "edge-2",
             "stoich": 1
         },
         {
             "name": "reacts",
-            "source": "C-1",
+            "source": "C-0",
             "target": "RXN-0",
             "id": "edge-3",
             "stoich": 1

@@ -23,16 +23,18 @@
 # ### TAGS :  "uniform compartment", "numerical", "quick-start", "basic", "under-the-hood"
 
 # %%
-LAST_REVISED = "Mar. 18, 2026"
-LIFE123_VERSION = "1.0.0rc7"        # Library version this experiment is based on
+LAST_REVISED = "Nov. 30, 2026"
+LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
 import numpy as np
 
@@ -52,26 +54,27 @@ check_version(LIFE123_VERSION)    # To check compatibility
 # Instantiate the simulator and specify the chemicals
 # Here we use the "fast" preset for the variable steps, 
 # trying to push the envelope on speed
-uc_approx = ReactionSimulator(preset="fast")
+rs_approx = ReactionSimulator(preset="fast")
 
-# Reaction A <-> B , with 1st-order kinetics in both directions
-uc_approx.add_reaction(reactants="A", products="B", 
-                       kF=3., reversible=False) 
+# Reaction A -> B
+rs_approx.add_reaction(reactants="A", products="B", 
+                       kinetic_parameters={"kF": 3.})
 
-uc_approx.describe_reactions()
-
-# %%
 # Set the initial concentrations of all the chemicals
-uc_approx.set_conc({"A": 50., "B": 10.})
-uc_approx.describe_state()
+rs_approx.set_conc({"A": 50., "B": 10.})
+
+rs_approx.describe_reactions()
 
 # %%
-uc_approx.get_history()
+rs_approx.describe_state()
 
 # %%
-uc_approx.enable_diagnostics()   # To save diagnostic information about the call to single_compartment_react()
-                          # Useful for insight into the inner workings of the simulation;
-                          # in particular, for using plot_step_sizes()
+rs_approx.get_history()
+
+# %%
+rs_approx.enable_diagnostics()  # To save diagnostic information about the call to single_compartment_react()
+                                # Useful for insight into the inner workings of the simulation;
+                                # in particular, for using plot_step_sizes()
 
 # %%
 
@@ -80,23 +83,26 @@ uc_approx.enable_diagnostics()   # To save diagnostic information about the call
 # #### Passing True (default) to _variable_steps_ automatically adjusts up or down the time steps
 
 # %%
-uc_approx.single_compartment_react(initial_step=0.1, target_end_time=1.5,
+rs_approx.single_compartment_react(initial_step=0.1, target_end_time=1.5,
                                    variable_steps=True)
 
 # %%
-history = uc_approx.get_history()   # The system's history, saved during the run of single_compartment_react()
+history = rs_approx.get_history()   # The system's history, saved during the run of single_compartment_react()
 history
 
+# %% [markdown]
+# Note how [A] becomes 1/2 of its initial value (it will eventually go down to zero, because the reaction is irreversible), i.e. attains a value of 25, close to its **half-time** (2.310e-01 sec) that was listed in the reaction description.
+
 # %%
-uc_approx.plot_history(show_intervals=True)    
-# We'll let the system pick default colors and assign them to the various chemicals
+rs_approx.plot_history(show_intervals=True)    
+# We'll let the system pick default colors and assign them to the various species
 
 # %% [markdown]
 # ### Notice how the reaction proceeds in smaller steps in the early times, when [A] and [B] are changing much more rapidly
 # That resulted from passing the flag _variable_steps=True_ to single_compartment_react()
 
 # %%
-uc_approx.plot_step_sizes(show_intervals=True)        #  To see the sizes of the steps taken
+rs_approx.plot_step_sizes(show_intervals=True)        #  To see the sizes of the steps taken
 
 # %% [markdown]
 # Why the zigzag?  It's because of the **"fast" preset** picked for the variable steps, in the instantiation of the class `ReactionSimulator`: it's like a "high-strung driver" that tries to get away with excessive speeed - and periodically overdoes on acceleration, and then slams on the brakes!
@@ -110,18 +116,18 @@ uc_approx.plot_step_sizes(show_intervals=True)        #  To see the sizes of the
 # # PART 2 - Exact analytical solution
 
 # %%
-uc_exact = ReactionSimulator(reactions=uc_approx.get_reactions(),
-                              preset="fast", exact=True)   
+rs_exact = ReactionSimulator(reaction_registry=rs_approx.get_reactions(),
+                             preset="fast", method="analytic")   
 # Re-use the chemicals and reactions of part 1 , and again employ the "fast" preset.  
-# Note the `exact` flag
+# Note the `analytic` method (i.e. the exact solution, for a single reaction)
 
 # %%
 # Set the initial concentrations of all the chemicals
-uc_exact.set_conc({"A": 50., "B": 10.})
-uc_exact.describe_state()
+rs_exact.set_conc({"A": 50., "B": 10.})
+rs_exact.describe_state()
 
 # %%
-uc_exact.enable_diagnostics() # To save diagnostic information about the call to single_compartment_react()
+rs_exact.enable_diagnostics() # To save diagnostic information about the call to single_compartment_react()
                               # Useful for insight into the inner workings of the simulation;
                               # in particular, for using plot_step_sizes()
 
@@ -129,14 +135,14 @@ uc_exact.enable_diagnostics() # To save diagnostic information about the call to
 # ### Run the reaction (still with the default adaptive variable time steps, but now using the _exact_ solver)
 
 # %%
-uc_exact.single_compartment_react(initial_step=0.1, target_end_time=1.5,
+rs_exact.single_compartment_react(initial_step=0.1, target_end_time=1.5,
                                   variable_steps=True)
 
 # %%
-uc_exact.plot_history(show_intervals=True, title_prefix="EXACT solution")
+rs_exact.plot_history(show_intervals=True, title_prefix="EXACT solution")
 
 # %%
-uc_exact.plot_step_sizes(show_intervals=True)        #  To see the sizes of the steps taken
+rs_exact.plot_step_sizes(show_intervals=True)        #  To see the sizes of the steps taken
 
 # %% [markdown]
 # A tad less "high-strung" than before...   
@@ -154,11 +160,11 @@ uc_exact.plot_step_sizes(show_intervals=True)        #  To see the sizes of the 
 # #### To avoid clutter, we'll just plot [A], as obtained from the approx solution and the exact analytical solution
 
 # %%
-fig_approx = uc_approx.plot_history(species='A', colors='red', title="Approx solution", show=True)
+fig_approx = rs_approx.plot_history(species='A', colors='red', title="Approx solution", show=True)
 # Repeat a portion of the diagram seen in Part 1
 
 # %%
-fig_exact = uc_exact.plot_history(species='A', colors='green', title="EXACT solution", show=True)
+fig_exact = rs_exact.plot_history(species='A', colors='green', title="EXACT solution", show=True)
 # Repeat a portion of the diagram seen in Part 2
 
 # %%
