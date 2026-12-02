@@ -620,12 +620,11 @@ class RandomReactionNetwork:
 
     #####################################################################################################
 
-    '''                                    ~   THERMODYNAMICS  ~                                       '''
+    '''                                    ~   THERMODYNAMICS  ~                                      '''
 
     def ________THERMODYNAMICS________(DIVIDER):
         pass        # Used to get a better structure view in IDEs
     #####################################################################################################
-
 
 
     def assign_thermodynamics(self, rxn :SimulationReaction) -> None:
@@ -646,25 +645,6 @@ class RandomReactionNetwork:
 
         # This will also derive and set `delta_G`
         rxn.get_thermodynamics().set_thermodynamics_data(parameters=thermo_data, temp=self.temp)
-
-
-
-    def assign_kinetics(self, rxn :SimulationReaction) -> None:
-        """
-        Assign to the given reaction
-        random kinetic parameters that are consistent with its (previous assigned)
-        thermodynamic parameters
-
-        :return:    None
-        """
-        delta_gibbs_energy = rxn.get_thermodynamics().delta_G
-
-        kF = self.sample_forward_rate_constant_from_delta_gibbs(delta_gibbs_energy)
-
-        rxn.set_parameters(parameters={"kF": kF})
-
-        # This will also set kR, to be consistent with kF and the thermodynamic data
-        rxn.source_definition_object.set_thermodynamics_and_update_kinetics()  # rxn.source_object is of type "ReactionDefinition"
 
 
 
@@ -867,6 +847,200 @@ class RandomReactionNetwork:
 
 
 
+    def sample_forward_activation_gibbs_energy_BEP(self, delta_G :float, alpha=0.5, beta=70.,
+                                                   sigma_BEP=5., min_activation_gibbs_energy=20.) -> float:
+        """
+        Stochastically estimate the forward activation Gibbs energy ΔGf‡
+
+        NOTES:
+            1) This is a STOCHASTIC value; different calls with the same arguments will give different results,
+               depending on the state of the random number generator
+
+            2) The forward and reverse activation Gibbs energies are related by:
+                            ΔGf‡ - ΔGr‡ = ΔG° , where ΔG° is standard reaction Gibbs energy
+
+        MODEL:
+            Using the Brønsted-Evans-Polanyi relationship (BEP),
+            the forward activation Gibbs energy ΔGf‡ is modeled by
+            the linear empirical approximation:
+                ΔGf‡ = α ΔG° + β + ϵ
+            where
+                ΔG°    Standard reaction Gibbs energy
+                α      Dimensionless slope parameter
+                β      Energy-valued intercept parameter
+                ε      Noise - stochastic residual (unexplained reaction-to-reaction scatter)
+                        modeled with a Normal distribution N(0, σ_BEP^2)
+
+
+        CONSTRAINTS:
+
+            - The activation Gibbs energies must be nonnegative: ΔGf‡ >= 0   and  ΔGr‡ >= 0
+
+              That's equivalent to requiring:   ΔGf‡ >= max(0, ΔG°)
+
+            - However, we currently opt not to consider "barrierless chemistry" scenarios,
+               i.e. situations where where either activation Gibbs energy is zero.
+
+               Instead, we impose positive minimum values for both directions, i.e. tighter constraints:
+                                    ΔGf‡ >= δF  ,  and  ΔGr‡ >= δR
+
+            Using the relationship between the forward and reverse activation
+            Gibbs energies, these constraints translate into the following
+            lower bound on the forward activation Gibbs energy:
+                                    ΔGf‡ >= max(δF , ΔG° + δR)
+
+            At present, we use the value passed by the argument `min_activation_gibbs_energy` for both δF and δR
+
+            Note that the lower-bound enforcement modifies the distribution
+            of the raw BEP estimate. Before applying the constraints, the
+            estimate follows a Normal distribution
+            with mean α ΔG° + β and standard deviation σ_BEP.
+            The returned value follows a clipped Normal distribution, with a probability mass at the
+            imposed lower bound.
+
+        DEFAULT PARAMETERS:
+            Tentatively (to be further verified and validated),
+            we use the following default parameter values:
+
+                α=0.5
+                β=70 kJ/mol
+                σ_BEP = 5 kJ/mol
+                δF = δR = 20 kJ/mol
+
+            Varying σ_BEP provides a way to control the degree of
+            kinetic ruggedness in the generated reaction network.
+
+
+        SCOPE AND LIMITATIONS:
+
+            The Brønsted–Evans–Polanyi relationship is an empirical relationship,
+            not a universal law applying identically to all chemical reactions.
+            Its coefficients are generally fitted
+            for particular reaction families or related reaction mechanisms.
+            Extrapolating them to chemically unrelated reactions can be problematic.
+
+            Here we are using it as a phenomenological statistical model
+            for our hypothetical chemistry of random reaction networks.
+
+        REFERENCES:
+            - "Molecular Driving Forces - Statistical Thermodynamics", by Dill & Bromberg (2nd edn, 2011)
+            - https://pmc.ncbi.nlm.nih.gov/articles/PMC6465329
+            - https://cefrc.princeton.edu/sites/g/files/toruqf1071/files/day4_curran.pdf
+            - https://pubs.rsc.org/p2/article-abstract/23/10/2155/12360/An-extended-form-of-the-Evans-Polanyi-equation-a
+
+        :param delta_G:     The standard reaction Gibbs energy ΔG, in kJ/mol, at the reaction temperature
+        :param alpha:       The dimensionless slope parameter
+                                of the Brønsted-Evans-Polanyi relation (BEP) model
+        :param beta:        The energy-valued intercept parameter of the BEP model, in kJ/mol
+        :param sigma_BEP:   The standard deviation, in kJ/mol, of the Gaussian residual to add to the estimates.
+                                Varying sigma_BEP controls the degree of "kinetic ruggedness".
+                                Note that the clipping (see "CONSTRAINTS") can lead to a
+                                reduced standard deviation in the results.
+        :param min_activation_gibbs_energy: Minimum activation Gibbs energy
+                                imposed on BOTH the forward and reverse directions,
+                                in kJ/mol
+                                See the note about "CONSTRAINTS"
+
+        :return:            A stochastic estimate, based on the Brønsted-Evans-Polanyi relation (BEP),
+                                of a plausible forward activation free energy ΔGf‡, in kJ/mol,
+                                for the given reaction free energy ΔG,
+                                and satisfying the imposed forward and reverse lower-bound constraints.
+        """
+        eps = self.rng.normal(loc=0, scale=sigma_BEP)    # Mean and SD
+        forward_activation_delta_G = alpha*delta_G + beta + eps     # We'll refer to this as the "raw value"
+
+        # STATISTICAL NOTE: forward_activation_delta_G, as computed so far,
+        #                   has a Normal distribution with MEAN = alpha*delta_G + beta, and STD_DEV = sigma_BEP
+
+        # We enforce the following constraints:  ΔGf‡ >= δF   and  ΔGf‡ >= ΔG° + δR,
+        # where δF and δR are for now both set to `min_activation_gibbs_energy`
+
+        # Provided that the reverse barrier is subsequently calculated as ΔGr‡ = ΔGf‡ - ΔG°,
+        # those constrains guarantee that both forward and reverse
+        # activation barriers are non-negative,
+        # and furthermore that  ΔGf‡ >= δF  ,  and  ΔGr‡ >= δR
+        lower_bound = max(
+                            min_activation_gibbs_energy,
+                            delta_G + min_activation_gibbs_energy
+                        )
+        adjusted_value = max(   forward_activation_delta_G,
+                                lower_bound
+                             )
+        # Note: clipping a Gaussian draw creates a probability concentration
+        # exactly at the boundary.  TODO: consider using a truncated normal to avoid that artificial pile-up
+        # TODO: maybe record the number of instances of clippings, for diagnostic value that
+        #      perhaps the linear BEP approximation is being extrapolated beyond the range where it's a good model
+
+        #print("original value for forward_activation_delta_G: ", forward_activation_delta_G)
+        #print("adjusted value for forward_activation_delta_G: ", adjusted_value)
+
+        return adjusted_value
+
+
+
+    def sample_forward_activation_gibbs_energy_normal(self, delta_G :float, mean=70., sigma=15.) -> float:
+        """
+        Note: not in current use;
+              for a more sophisticated approach, see sample_forward_activation_free_energy_BEP()
+
+        Draw random values for the forward activation free energy ΔGf‡ from a normal distribution.
+
+        We also enforce :  ΔGf‡ >= 0   and  ΔGf‡ >= ΔG
+
+        Tentatively (to be further verified and validated),
+        we use the following default parameter values:
+
+            mean=70. kJ/mol
+            sigma=15. kJ/mol
+
+        This is a coarse way to generate random forward activation free energies,
+        because no consideration is given to the reaction free energy ΔG, other than
+        enforcing ΔGf‡ >= ΔG.
+
+        :param delta_G: The reaction free energy ΔG, in kJ/mol
+        :param mean:    The mean, in kJ/mol, of the Gaussian values
+        :param sigma:   The standard deviation, in kJ/mol, of the Gaussian values
+
+        :return:        An estimate, based on a Normal distribution,
+                            of a presumably plausible forward activation free energy,
+                            in kJ/mol, for a random reaction
+        """
+        forward_activation_delta_G = self.rng.normal(loc=mean, scale=sigma)    # Mean and SD
+
+        return max(forward_activation_delta_G, max(0., delta_G))
+
+
+
+
+
+    #####################################################################################################
+
+    '''                                    ~   KINETICS  ~                                            '''
+
+    def ________KINETICS________(DIVIDER):
+        pass        # Used to get a better structure view in IDEs
+    #####################################################################################################
+
+
+    def assign_kinetics(self, rxn :SimulationReaction) -> None:
+        """
+        Assign to the given reaction
+        random kinetic parameters that are consistent with its (previous assigned)
+        thermodynamic parameters
+
+        :return:    None
+        """
+        delta_gibbs_energy = rxn.get_thermodynamics().delta_G
+
+        kF = self.sample_forward_rate_constant_from_delta_gibbs(delta_gibbs_energy)
+
+        rxn.set_parameters(parameters={"kF": kF})
+
+        # This will also set kR, to be consistent with kF and the thermodynamic data
+        rxn.source_definition_object.set_thermodynamics_and_update_kinetics()  # rxn.source_object is of type "ReactionDefinition"
+
+
+
     def sample_forward_rate_constant_from_delta_gibbs(self, delta_G :float) -> float:
         """
         Stochastically generate a plausible effective forward rate constant
@@ -989,107 +1163,3 @@ class RandomReactionNetwork:
         #                                    = F * math.exp(- (α ΔG° + β) / (R T))
         #       where F = self.kB_over_h * temp * concentration_factor
         return rate_constant
-
-
-
-    def sample_forward_activation_gibbs_energy_BEP(self, delta_G :float, alpha=0.5, beta=70.,
-                                                   sigma_BEP=5.) -> float:
-        """
-        NOTE: this is a STOCHASTIC value; different calls with the same arguments will give different results
-
-        Using the Brønsted-Evans-Polanyi relation (BEP),
-        the forward activation Gibbs free energy ΔGf‡ is modeled by
-        the linear empirical approximation:
-            ΔGf‡ = α ΔG° + β + ϵ
-        where
-            ΔG° reaction standard free energy
-            α and β are two parameters
-            ϵ is noise (because real reactions are not perfectly correlated)
-
-        We also enforce the following clipping:  ΔGf‡ >= 0   and  ΔGf‡ >= ΔG
-
-        Note that, in scenarios where clipping happens to be virtually nonexistent,
-        ΔGf‡ will have a Normal distribution, with mean = α ΔG° + β , and SD = sigma_BEP
-
-        Tentatively (to be further verified and validated),
-        we use the following default parameter values:
-
-            α=0.5
-            β=70 kJ/mol
-            ϵ modeled with a Normal distribution N(0, σBEP^2) , where by default σBEP = 5 kJ/mol
-
-        The Brønsted–Evans–Polanyi relationship is an empirical relationship,
-        not a universal law applying identically to all chemical reactions.
-        Its coefficients are generally fitted for particular reaction families or related reaction mechanisms.
-        Extrapolating them to chemically unrelated reactions can be problematic.
-
-        Here we are using it as a phenomenological statistical model for our hypothetical chemistry
-        of random reaction networks.
-
-        See:
-            - "Molecular Driving Forces - Statistical Thermodynamics", by Dill & Bromberg (2nd edn, 2011)
-            - https://pmc.ncbi.nlm.nih.gov/articles/PMC6465329
-            - https://cefrc.princeton.edu/sites/g/files/toruqf1071/files/day4_curran.pdf
-            - https://pubs.rsc.org/p2/article-abstract/23/10/2155/12360/An-extended-form-of-the-Evans-Polanyi-equation-a
-
-        :param delta_G:     The standard reaction free energy ΔG, in kJ/mol
-        :param alpha:       The multiplicative parameter of the Brønsted-Evans-Polanyi relation (BEP) model
-        :param beta:        The multiplicative parameter of the BEP model, in kJ/mol
-        :param sigma_BEP:   The standard deviation, in kJ/mol, of the Gaussian noise to add to the estimates.
-                                Varying sigma_BEP can be used to model "kinetic ruggedness"
-
-        :return:            An estimate, based on the Brønsted-Evans-Polanyi relation (BEP),
-                                of a plausible forward activation free energy, in kJ/mol,
-                                for the given reaction free energy ΔG
-        """
-        eps = self.rng.normal(loc=0, scale=sigma_BEP)    # Mean and SD
-        forward_activation_delta_G = alpha*delta_G + beta + eps
-
-        # STATISTICAL NOTE: forward_activation_delta_G, as computed so far,
-        #                   has a Normal distribution with MEAN = alpha*delta_G + beta, and STD_DEV = sigma_BEP
-
-        # The following constrains guarantee that both forward and reverse
-        # activation barriers are non-negative,
-        # provided that the reverse barrier is subsequently calculated as ΔGr‡ = ΔGf‡ - ΔG
-        clipped_value = max(forward_activation_delta_G, max(0., delta_G))
-        # Note: clipping a Gaussian draw creates a probability concentration
-        # exactly at the boundary.  TODO: consider using a truncated normal to avoid that artificial pile-up
-        # TODO: maybe record the number of instances of clippings, for diagnostic value that
-        #      perhaps the linear BEP approximation is being extrapolated beyond the range where it's a good model
-
-        #print("clipped_value for sample_forward_activation: ", clipped_value)
-
-        return clipped_value
-
-
-
-    def sample_forward_activation_gibbs_energy_normal(self, delta_G :float, mean=70., sigma=15.) -> float:
-        """
-        Note: not in current use;
-              for a more sophisticated approach, see sample_forward_activation_free_energy_BEP()
-
-        Draw random values for the forward activation free energy ΔGf‡ from a normal distribution.
-
-        We also enforce :  ΔGf‡ >= 0   and  ΔGf‡ >= ΔG
-
-        Tentatively (to be further verified and validated),
-        we use the following default parameter values:
-
-            mean=70. kJ/mol
-            sigma=15. kJ/mol
-
-        This is a coarse way to generate random forward activation free energies,
-        because no consideration is given to the reaction free energy ΔG, other than
-        enforcing ΔGf‡ >= ΔG.
-
-        :param delta_G: The reaction free energy ΔG, in kJ/mol
-        :param mean:    The mean, in kJ/mol, of the Gaussian values
-        :param sigma:   The standard deviation, in kJ/mol, of the Gaussian values
-
-        :return:        An estimate, based on a Normal distribution,
-                            of a presumably plausible forward activation free energy,
-                            in kJ/mol, for a random reaction
-        """
-        forward_activation_delta_G = self.rng.normal(loc=mean, scale=sigma)    # Mean and SD
-
-        return max(forward_activation_delta_G, max(0., delta_G))

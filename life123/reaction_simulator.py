@@ -1266,7 +1266,9 @@ class ReactionSimulator:
         # Check whether the COMBINED delta_concentrations will make any conc negative;
         # if so, raise an "ExcessiveTimeStepHard" exception (a custom exception)
         tentative_updated_system = self.system.system_state + delta_concentrations
-        if min(tentative_updated_system) < 0:
+        if min(tentative_updated_system) < 0:       # TODO: be more lenient if the min ~ 0
+            
+
             # TODO: maybe this call could wait until the interception of ExcessiveTimeStepHard ?
             self._save_hard_abort_diagnostics_all_rxns(explain_variable_steps=explain_variable_steps, delta_time=delta_time)
 
@@ -2042,7 +2044,7 @@ class ReactionSimulator:
         if unset_concs:
             print("To obtain half-time values, first set the concentrations of all the relevant species")
         else:
-            print("(Note: half-time values often vary based on species concentrations)")
+            print("(Note: half-time values generally vary based on species concentrations)")
 
 
 
@@ -2311,6 +2313,7 @@ class ReactionSimulator:
         :return:        A Pandas dataframe
         """
         #TODO: allow searches also for columns other than "SYSTEM TIME"
+        #TODO: offer the option of specifying a subset of data points (e.g. every 3 points)
 
         # Note: the history is an object of class CollectionTabular
 
@@ -2564,6 +2567,7 @@ class ReactionSimulator:
 
 
         df = self.get_history()         # A Pandas dataframe that contains a column named "SYSTEM TIME"
+        # TODO: if a huge number of data points, sample them
 
         assert (colors is None) or (add_colors is None), \
             "plot_history(): cannot use both arguments `colors` and `add_colors`"

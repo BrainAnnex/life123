@@ -22,7 +22,7 @@
 # ### TAGS :   "uniform compartment"
 
 # %%
-LAST_REVISED = "Nov. 2, 2026"
+LAST_REVISED = "Dec. 1, 2026"
 LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based on
 
 # %%
@@ -157,12 +157,16 @@ IFrame(log_file, width=1200, height=700)         # You may also open the above l
 
 # %%
 
+# %%
+
 # %% [markdown]
 # # Run a simulation with various method/approaches
 # #### Always with same initial condition:
 
 # %%
-init_conc = [31, 4, 18, 82, 8, 18]
+init_conc = [.031, 0.004, 0.018, 0.082, 0.008, 0.018]
+
+# %%
 
 # %%
 
@@ -170,7 +174,12 @@ init_conc = [31, 4, 18, 82, 8, 18]
 # # Reaction-wise analytic solution, with variable steps
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", history_frequency=200, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
+
+# %% [markdown]
+# # Forward Euler
+
+# %%
+sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
 sim.set_system_state(init_conc)
 
 # %%
@@ -188,7 +197,12 @@ sim.system.get_system_conc()
 # %%
 
 # %%
-sim.single_compartment_react(target_end_time=4e-9, variable_steps=True, initial_step=1e-11)
+sim.describe_reactions()
+
+# %%
+
+# %%
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -200,20 +214,39 @@ sim.conc_history.capture_frequency
 # %%
 sim.plot_history(show_intervals=True)
 
-# %%
-
 # %% [markdown]
 # # Heun
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=200, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
+sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
 sim.set_system_state(init_conc)
 
 # %%
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=4e-9, variable_steps=True, initial_step=1e-11)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
+
+# %%
+sim.conc_history.capture_frequency
+
+# %%
+sim.plot_history(show_intervals=True)
+
+# %%
+
+# %% [markdown]
+# # Heun - DETAIL
+
+# %%
+sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=1, preset="slow")   # `preset` is to guide the adaptive variable steps   analytic
+sim.set_system_state(init_conc)
+
+# %%
+sim.get_history()
+
+# %%
+sim.single_compartment_react(target_end_time=0.1e-7, variable_steps=True, initial_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -227,20 +260,24 @@ sim.plot_history(show_intervals=True)
 # # Analytic
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="analytic", history_frequency=200, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
+sim = ReactionSimulator(reaction_registry=rxns, method="analytic", enable_diagnostics=True, history_frequency=2000) 
+
 sim.set_system_state(init_conc)
 
 # %%
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=4e-18, variable_steps=True, initial_step=1e-21)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=False, initial_step=1e-12)
 
 # %%
+sim.conc_history.capture_frequency
 
 # %%
+sim.plot_history(show_intervals=False)
 
 # %%
+0/0
 
 # %%
 sim.species_index_map.index_to_species

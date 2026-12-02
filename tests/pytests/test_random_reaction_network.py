@@ -946,6 +946,35 @@ def test_rate_constant_from_activation_gibbs_energyy():
 
 
 
+def clipped_normal_moments(mu: float, sigma: float, lower_bound: float) -> tuple:
+    """
+    HELPER FUNCTION.
+
+    Calculate the theoretical mean and standard deviation of
+    a clipped (or censored) normal distribution
+    Y = max(X, lower_bound),
+    where X ~ Normal(mu, sigma^2).
+
+    Note: values below the lower bound are all replaced by the bound itself.
+
+    :return:    The pair (mean, standard deviation)
+    """
+    a = (lower_bound - mu) / sigma
+
+    # Standard normal PDF and upper-tail probability
+    phi = math.exp(-0.5 * a**2) / math.sqrt(2 * math.pi)
+    Q = 0.5 * math.erfc(a / math.sqrt(2))
+
+    # Moments of the excess above the lower bound
+    mean_excess = sigma * (phi - a * Q)
+    second_moment_excess = sigma**2 * ((1 + a**2) * Q - a * phi)
+
+    mean = lower_bound + mean_excess
+    variance = second_moment_excess - mean_excess**2
+
+    return mean, math.sqrt(max(variance, 0.0))
+
+
 def test_sample_forward_activation_gibbs_energy_BEP():
     net = RandomReactionNetwork(n_species=3, n_rxns=0, seed=5447061)
 
@@ -964,10 +993,10 @@ def test_sample_forward_activation_gibbs_energy_BEP():
     assert math.isclose(result, 40)
 
     result = net.sample_forward_activation_gibbs_energy_BEP(delta_G=-140, alpha=0.5, beta=70., sigma_BEP=0)
-    assert math.isclose(result, 0)
+    assert math.isclose(result, 20)    # Never goes below δF
 
     result = net.sample_forward_activation_gibbs_energy_BEP(delta_G=-200, alpha=0.5, beta=70., sigma_BEP=0)
-    assert math.isclose(result, 0)  # Never goes below zero
+    assert math.isclose(result, 20)     # Never goes below δF
 
 
     # STOCHASTIC SCENARIOS:  sigma_BEP > 0
@@ -1013,22 +1042,26 @@ def test_sample_forward_activation_gibbs_energy_BEP():
     assert math.isclose(np.std(samples), 5.104981509763143)
 
 
-    # This scenario will trigger a lot of negative values clipped to zero
-    delta_G = -140   # kJ/mol
+    # This scenario will trigger a lot of negative values clipped to δF (20 by default)
+    delta_G = -100   # kJ/mol
     samples = []
-    for _ in range(200):
+    for _ in range(150):
         forward_activation_gibbs_energy \
             = net.sample_forward_activation_gibbs_energy_BEP(delta_G=delta_G, alpha=0.5, beta=70.,
-                                                             sigma_BEP=5)
+                                                             sigma_BEP=5, min_activation_gibbs_energy=20)
         samples.append(forward_activation_gibbs_energy)
 
-    #print("MEAN of samples: ", np.mean(samples))    # In the absence of clipping, it'd approach
-                                                    # 0.5 * (-140) + 70 = 0  -> LOTS OF CLIPPING!
+    #print(samples)
+
+    #print("MEAN of samples: ", np.mean(samples))   # In the absence of clipping, it'd approach
+                                                    # 0.5*(-100) + 70 = 20  -> Exactly half of the raw normal distribution is clipped!
     #print("STD DEV of samples: ", np.std(samples))  # In the absence of clipping, it'd approach 5
-    # The following values are based on a Normal, clipped at zero (rectified normal distribution),
-    # which we'll call Y
-    assert math.isclose(np.mean(samples),  2.0245342138123097)  # E[Y] = sigma_BEP/sqrt(2 π) = 1.995
-    assert math.isclose(np.std(samples), 3.236657973331011)     # SD[Y] = sigma_BEP*sqrt(1/2 - 1/2π) = 2.919
+
+    # The following values are based on a clipped (or censored) normal distribution
+    expected_mean, expected_sd = clipped_normal_moments(mu=20, sigma=5, lower_bound=20)
+    #print(expected_mean, expected_sd)   # (21.994711402007162 2.919096850517745)
+    assert math.isclose(np.mean(samples),  21.992739507480863)
+    assert math.isclose(np.std(samples),    3.0896021870802852)
 
 
 
