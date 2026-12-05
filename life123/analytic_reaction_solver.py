@@ -6,7 +6,7 @@ import numpy as np
 
 class AnalyticReactionSolver:
     """
-    For reactions that have known analytical solutions (exact or approximate)
+    For reactions that have known analytical (exact) solutions
     """
 
 
@@ -329,124 +329,6 @@ class AnalyticReactionSolver:
 
 
     @staticmethod
-    def approx_solution_synthesis_reversible(kF, kR, A0, B0, P0, t : float | np.ndarray) -> float | np.ndarray:
-        """
-        Return the APPROXIMATE analytical solution, by way of exponentials,
-        of the reversible 2nd Order Reaction A + B <-> P,
-        with the specified parameters, sampled at the given time(s).
-
-        This approximation is relatively coarse; in the pytests, errors of up to about 2% were seen,
-        with the worst errors in the mid-portion between the starting state and the final equilibrium.
-
-        Note: cannot be used if kF is very close to zero
-
-        :param kF:  Forward reaction rate constant (cannot be zero)
-        :param kR:  Reverse reaction rate constant
-        :param A0:  Initial concentration of the 1st reactant A
-        :param B0:  Initial concentration of the 2nd reactant B
-        :param P0:  Initial concentration of the product P
-        :param t:   The end time of the reaction that started at time zero
-                        OR a Numpy array with the desired times at which the solutions are desired
-
-        :return:    Delta concentration value, or Numpy arrays with the concentrations,
-                        of P at the time - or times - given by the argument `t`
-        """
-        assert not np.allclose(kF, 0), \
-            "approx_solution_synthesis_rxn(): this approximation cannot be used when kF is very close to zero"
-
-        # Calculate the equilibrium concentrations
-        K_inv = kR / kF     # Inverse of the equilibrium constant.  Note that we're assuming kF isn't zero
-
-        # The following derive from solving the quadratic equation  (A0 - m) * (B0 - m) / (C0 + m) == K_inv , for m
-        # where m is the Product concentration change ("moles/liter of forward reaction")
-        TOT_reactants = A0+B0
-        r = (K_inv**2 + TOT_reactants**2) / 4 + (K_inv * TOT_reactants / 2) + P0 * K_inv - A0 * B0
-        m = (K_inv + TOT_reactants)/2  - math.sqrt(r)         # Product concentration change
-
-        # The reactants get consumed by m, while the product increases by m
-        A_eq = A0 - m
-        B_eq = B0 - m
-
-        #print(f"\nProduct concentration change: {m} | A_eq: {A_eq}  |  B_eq: {B_eq}")
-
-        l = (kF + kR) * (A_eq + B_eq)  # Relaxation rate constant λ
-
-        AC_tot = A0 + P0        # Quantity conserved thru the rxn, from the stoichiometry
-
-        A_arr = A_eq + (A0 - A_eq) * np.exp(-l * t)     # Approximate analytical solution
-        P_arr = AC_tot - A_arr
-
-        return P_arr - P0
-
-
-
-    @staticmethod
-    def approx_solution_synthesis_reversible_ALT(kF, kR, A0, B0, P0, t :float) -> float:
-        """
-        Provided by ChatGPT.  Not fully tested.  In one test, it broke down :(
-
-        Return the APPROXIMATE analytical solution, by way of exponentials,
-        of the reversible 2nd Order Reaction A + B <-> P,
-        from time 0 to time t,
-        with the specified parameters.
-
-        Closed-form solution for:
-        dp/dt = kf (a0 - p + p0)(b0 - p + p0) - kr p
-        with p(0) = p0
-
-        Parameters
-        ----------
-        t : float or array_like
-            Time(s) at which to evaluate p(t)
-        P0, kF, kR, A0, B0 : float
-            Reaction parameters
-
-        Returns
-        -------
-        DELTA_p : float or ndarray
-            Value(s) of p(t)
-        """
-
-        # Coefficients of Riccati equation
-        alpha = kF
-        beta  = kF * (A0 + B0 + 2 * P0) + kR
-        gamma = kF * (A0 + P0) * (B0 + P0)
-
-        # Discriminant
-        discr = beta**2 - 4*alpha*gamma
-        if np.any(discr < 0):
-            raise ValueError("Negative discriminant: parameters give complex roots.")
-
-        sqrt_disc = np.sqrt(discr)
-
-        # Equilibria
-        p_plus  = (beta + sqrt_disc) / (2*alpha)
-        p_minus = (beta - sqrt_disc) / (2*alpha)
-
-        # Relaxation rate
-        lam = alpha * (p_plus - p_minus)
-
-        #t = np.asarray(t, dtype=float)
-
-        exp_term = np.exp(-lam * t)
-
-        numerator = (
-                p_plus * (P0 - p_minus)
-                - p_minus * (P0 - p_plus) * exp_term
-        )
-
-        denominator = (
-                (P0 - p_minus)
-                - (P0 - p_plus) * exp_term
-        )
-
-        P_t = numerator / denominator
-
-        return P_t - P0
-
-
-
-    @staticmethod
     def exact_advance_decomposition_irreversible(kF :float, R0 :float, t :float) -> float:
         """
         Solve the irreversible reaction R -> P + Q
@@ -461,6 +343,7 @@ class AnalyticReactionSolver:
         return AnalyticReactionSolver.exact_advance_unimolecular_irreversible(
                                         kF=kF,
                                         R0=R0, t=t)
+
 
 
     @staticmethod

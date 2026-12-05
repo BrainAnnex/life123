@@ -210,6 +210,9 @@ sim.get_history()
 # %%
 sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
 
+# %% [markdown]
+# ## Note: only about 1/35 of the steps taken with Forward Euler or Heun !
+
 # %%
 sim.conc_history.capture_frequency
 
