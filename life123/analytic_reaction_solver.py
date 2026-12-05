@@ -202,10 +202,9 @@ class AnalyticReactionSolver:
         from time 0 to time t,
         with the specified parameters.
 
-        Note: to simulate 2 A -> P, set A0 and B0 to the same value
-
         :param kF:  Forward reaction rate constant
-        :param kR:  Reverse reaction rate constant
+        :param kR:  Reverse reaction rate constant (if close to 0, automatic switch to
+                        "irreversible reaction solver")
         :param A0:  Initial concentration of the 1st reactant A
         :param B0:  Initial concentration of the 2nd reactant B
         :param P0:  Initial concentration of the product P
@@ -213,31 +212,30 @@ class AnalyticReactionSolver:
 
         :return:    Delta_P, the change of the product concentration after the time interval t
         """
-        if np.allclose(kR, 0):
-            '''
-            Note - the case when KR=0 and A0=B0 cannot be passed to the general solver below,
-                   because in such as case:
-                        T = A0 + P0     # A collapse of the general cases of AP_tot and BP_tot
-                        alpha = kF
-                        beta = 2 * kF * T
-                        gamma = kF * T**2 
-            In this scenario:
-                - beta**2 + 4 * alpha * gamma = - [2 kF T]**2 + 4 kF * (kF * T**2) 
-                                              = - 4 kF**2 T**2 + 4 kF**2 T**2 
-                                              = 0  
-            and the general solution cannot be used, because in it we divide by the square root of that term!       
-            '''
-            #print("****** Switching to IR-reversible version")
+        if kR == 0.0:
+            # With no reverse reaction, this becomes the irreversible synthesis:
+            # A + B -> P
             return  AnalyticReactionSolver.exact_advance_synthesis_irreversible(kF=kF, A0=A0, B0=B0, P0=P0, t=t)
 
+        if kF == 0.0:
+            # With no forward reaction, the reaction turns into  A + B <- P ,
+            # i.e. the irreversible decomposition P -> A + B
+            delta_A = AnalyticReactionSolver.exact_advance_decomposition_irreversible(kF=kR, R0=P0, t=t)
+            return -delta_A
 
-        AP_tot = A0 + P0        # Quantity conserved thru the rxn, from the stoichiometry
-        BP_tot = B0 + P0        # Quantity conserved thru the rxn, from the stoichiometry
+
+        # The stoichiometry gives us two conserved concentration sums:
+        # A(t) + P(t) = A0 + P0
+        # B(t) + P(t) = B0 + P0
+        # Consequently, we can express both reactant concentrations
+        # in terms of the product concentration P(t)
+        AP_tot = A0 + P0
+        BP_tot = B0 + P0
 
         alpha = kF
         beta = kF * (AP_tot + BP_tot) + kR
         gamma = kF * AP_tot * BP_tot
-        '''
+        """
         The ODE to solve for P(t) is:
             P'(t) = kF A(t) B(t) - kR P(t)      # Forward rate minus reverse rate
             
@@ -256,35 +254,77 @@ class AnalyticReactionSolver:
                     - (kF * AC_tot + kF * BC_tot + kR) * P(t) 
                     +  kF * AC_tot * BC_tot 
             P'(t) = alpha [P(t)]**2 - beta P(t) + gamma
+            
+        This is a Riccati equation: a first-order nonlinear ODE
+        whose right-hand side is a quadratic polynomial in the
+        dependent variable (here, P).
         
-        The following is based on the answer by Mathematica v.7 to:
-            DSolve[{p'[t] == alpha (p[t])**2 - beta p[t] + gamma, p[0] == P0}, p[t], t]
-            Simplify[%]
-        '''
-        term = - beta**2 + 4 * alpha * gamma
-        #print(f"term = {term}")
+        For this particular Riccati equation, we can find a closed-form
+        solution by first identifying its equilibrium (a constant solution)
+        and then shifting the dependent variable relative to that equilibrium.
+        """
 
-        if np.allclose(term, 0):
-            # The term = 0 must be intercepted because we later divide by the square root of that term
-            # TODO: can this scenario ever occur when kR > 0  ?
-            raise Exception("exact_advance_synthesis_reversible(): No provision for this case yet, when beta**2 = 4 * alpha * gamma")
-        else:
-            sqrt_term = cmath.sqrt(term)            # Note: `term` could be negative; hence, the complex square root
+        # Calculate the discriminant of the quadratic:
+        #   beta**2 - 4 * alpha * gamma
+        #
+        # The expression below is algebraically equivalent, but avoids
+        # subtracting two potentially enormous, nearly equal quantities.
+        #
+        # With positive rate constants and nonnegative concentrations,
+        # the discriminant is strictly positive
+        discr = (kF * (AP_tot - BP_tot))**2 \
+               + 2 * kF * kR * (AP_tot + BP_tot) \
+               + kR**2
 
-            arctan_arg = (beta - 2 * alpha * P0) / sqrt_term    # This will be the argument to pass to the arctan() function, below
-            arctan_value = np.arctan(arctan_arg)
-            #print(f"arctan_value = {arctan_value}")
-
-            # Note that every variable so far is a constant, NOT dependent on time
-
-            tan_arg = (0.5 * sqrt_term * t) - arctan_value     # This will be the argument to pass to the tan() function, below
-
-            result = (beta + sqrt_term * np.tan(tan_arg) ) / (2*alpha)
-
-            P_t = result.real             # Drop the imaginary components (which ought to be very close to zero)
+        sqrt_discr = math.sqrt(discr)
 
 
-        return P_t - P0
+        # The equilibrium concentrations are the roots of:
+        #
+        #   alpha * P**2 - beta * P + gamma = 0
+        #
+        # The physically accessible equilibrium is the smaller root:
+        #
+        #   P_eq = (beta - sqrt_discr) / (2 * alpha)
+        #
+        # However, that expression can suffer from catastrophic cancellation.
+        # Rationalizing the numerator gives the numerically more stable:
+        P_eq = 2 * gamma / (beta + sqrt_discr)
+
+
+        # Shift the dependent variable so that its initial value is measured
+        # relative to equilibrium:
+        #
+        #   y(t) = P(t) - P_eq
+        #
+        # Substitution into the Riccati equation simplifies it to:
+        #
+        #   y'(t) = -sqrt_discr * y(t) + alpha * y(t)**2
+        #
+        # This is a separable, logistic-type ODE, which has a convenient
+        # closed-form solution.
+        #
+        # Define the following quantities to express that solution:
+        y0 = P0 - P_eq
+
+        # A dimensionless parameter appearing in the closed-form solution
+        z0 = alpha * y0 / sqrt_discr
+
+        # Calculate 1 - exp(-sqrt_discr * t).
+        # expm1() is used to preserve numerical accuracy when its argument
+        # is very close to zero (i.e. when the time interval is very small)
+        u = -math.expm1(-sqrt_discr * t)
+
+        # The exact solution, expressed directly as the change in product
+        # concentration rather than as P(t) itself, is:
+        #
+        #   Delta_P = -y0 * u * (1 - z0) / (1 - z0 * u)
+        #
+        # Computing the increment directly also avoids an unnecessary
+        # subtraction of two potentially very similar concentrations
+        delta_P = -y0 * u * (1 - z0) / (1 - z0 * u)
+
+        return delta_P
 
 
 
@@ -298,6 +338,8 @@ class AnalyticReactionSolver:
         This approximation is relatively coarse; in the pytests, errors of up to about 2% were seen,
         with the worst errors in the mid-portion between the starting state and the final equilibrium.
 
+        Note: cannot be used if kF is very close to zero
+
         :param kF:  Forward reaction rate constant (cannot be zero)
         :param kR:  Reverse reaction rate constant
         :param A0:  Initial concentration of the 1st reactant A
@@ -310,7 +352,7 @@ class AnalyticReactionSolver:
                         of P at the time - or times - given by the argument `t`
         """
         assert not np.allclose(kF, 0), \
-            "approx_solution_synthesis_rxn(): this approximation cannot be used when kF is zero"
+            "approx_solution_synthesis_rxn(): this approximation cannot be used when kF is very close to zero"
 
         # Calculate the equilibrium concentrations
         K_inv = kR / kF     # Inverse of the equilibrium constant.  Note that we're assuming kF isn't zero
@@ -341,7 +383,12 @@ class AnalyticReactionSolver:
     @staticmethod
     def approx_solution_synthesis_reversible_ALT(kF, kR, A0, B0, P0, t :float) -> float:
         """
-        Provided by ChatGPT.  Not fully tested.
+        Provided by ChatGPT.  Not fully tested.  In one test, it broke down :(
+
+        Return the APPROXIMATE analytical solution, by way of exponentials,
+        of the reversible 2nd Order Reaction A + B <-> P,
+        from time 0 to time t,
+        with the specified parameters.
 
         Closed-form solution for:
         dp/dt = kf (a0 - p + p0)(b0 - p + p0) - kr p

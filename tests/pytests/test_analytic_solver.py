@@ -103,13 +103,19 @@ def test_exact_advance_unimolecular_irreversible_2():
 
 
 
-def test_exact_advance_synthesis_reversible():
+def assert_numerically_close(actual, expected):
+    assert math.isclose(actual, expected,
+                        rel_tol=1e-8,
+                        abs_tol=1e-11)
+
+
+def test_exact_advance_synthesis_reversible_1():
     # Reaction A + B <-> P
 
     # General case A0 != B0
 
-    Dp = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0)
-    assert np.allclose(Dp, 0.)     # No change
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0)
+    assert Delta_P == 0.     # No change
 
     # The comparison values below are from Octave, v. 10.3.0  ;  for example:
     '''
@@ -135,55 +141,61 @@ def test_exact_advance_synthesis_reversible():
     format long
     p
     '''
-    Dp = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0001)
-    assert np.allclose(Dp, 0.24233229989273042)    # This is a DELTA value
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0001)
+    assert_numerically_close(Delta_P, 0.24233229989273042)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0003)
-    assert np.allclose(P_t, 0.70580470925962)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0003)
+    assert np.allclose(Delta_P, 0.70580470925962)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0004)
-    assert np.allclose(P_t, 0.92746192779109)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0004)
+    assert_numerically_close(Delta_P, 0.92746192779109)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0005)
-    assert np.allclose(P_t, 1.14272449451510)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0005)
+    assert_numerically_close(Delta_P, 1.14272449451510)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0007)
-    assert np.allclose(P_t, 1.55497320836003)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0007)
+    assert_numerically_close(Delta_P, 1.55497320836003)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.001)
-    assert np.allclose(P_t, 2.13079644707523)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.001)
+    assert_numerically_close(Delta_P, 2.13079644707523)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0015)
-    assert np.allclose(P_t, 2.98939523899655)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.0015)
+    assert_numerically_close(Delta_P, 2.98939523899655)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.002)
-    assert np.allclose(P_t, 3.73870896747882)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.002)
+    assert_numerically_close(Delta_P, 3.73870896747882)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.003)
-    assert np.allclose(P_t, 4.97201963453988)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.003)
+    assert_numerically_close(Delta_P, 4.97201963453988)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.005)
-    assert np.allclose(P_t, 6.68110034281166)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.005)
+    assert_numerically_close(Delta_P, 6.68110034281166)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.008)
-    assert np.allclose(P_t, 8.12354983857080)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.008)
+    assert_numerically_close(Delta_P, 8.12354983857080)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.01)
-    assert np.allclose(P_t, 8.66884983321557)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=0.01)
+    assert_numerically_close(Delta_P, 8.66884983321557)
 
-    P_t = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=1.)
-    assert np.allclose(P_t, 9.70512259124693)
+    Delta_P = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=1.)
+    assert_numerically_close(Delta_P, 9.70512259124693)
 
 
     # Verify reaching equilibrium at a large t
     P_t = 20. + AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=10., B0=50., P0=20., t=10.)
     eq = MassAction_Analysis._compute_equilibrium_conc_first_order(kF=5., kR=2., a=1, A0=10., b=1, B0=50., p=1, P0=20.)
-    assert np.allclose(P_t, eq["P"])    # 29.705122591242464
+    assert_numerically_close(P_t, eq["P"])    # 29.705122591242464
 
 
     # Special case A0 = B0
     P_t = 20. + AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=5., kR=2., A0=35, B0=35, P0=20., t=0.002)
-    assert np.allclose(P_t, 28.99659131142920)
+    assert_numerically_close(P_t, 28.99659131142920)
+
+
+    # More equilibria tests, at a large t, for different parameter and initial concentrations
+    P_t = 1.1 + AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=4., kR=22., A0=1.5, B0=0.08, P0=1.1, t=5.)
+    eq = MassAction_Analysis._compute_equilibrium_conc_first_order(kF=4., kR=22., a=1, A0=1.5, b=1, B0=0.08, p=1, P0=1.1)
+    assert_numerically_close(P_t, eq["P"])    # 0.34330359462063
 
 
 
@@ -252,7 +264,7 @@ def test_exact_advance_synthesis_reversible_2():
     assert np.allclose(derivative_middle, rate_at_mid_point)
 
 
-    # Case where A0 = B0 (and reaction mostly in reverse)
+    # Case where A0 = B0 (symmetric reactants)
     A0=8
     B0=8
     P0=30
@@ -279,7 +291,7 @@ def test_exact_advance_synthesis_reversible_2():
     gradient = np.gradient(p, h)
     derivative_middle = gradient[1]
     rate_at_mid_point = kF * a_middle * b_middle - kR * p_middle  # kF [A] [B] - kR [P]
-    assert np.allclose(derivative_middle, rate_at_mid_point)
+    assert np.allclose(derivative_middle, rate_at_mid_point)      # 34.072337802395566
 
 
 
@@ -308,6 +320,33 @@ def test_exact_advance_synthesis_reversible_3():
     sim.single_compartment_react(duration=time_interval, n_steps=200, variable_steps=False, silent=True)  # A second identical duration
     assert math.isclose(sim.system_time, time_interval * 2)
     assert math.isclose(exact_p, sim.get_single_conc("P"), rel_tol=1e-04)
+
+
+
+def test_exact_advance_synthesis_reversible_4():
+    # Explore a scenario with extreme values
+
+    # Reaction F + A <-> B
+    F0 = 0.018
+    A0 = 0.031
+    B0 = 0.004
+    delta_t = 1e-16
+    kF = 7.607e-27
+    kR = 1.9472e+09
+
+    # Exact solution
+    # Note: The solver's generic A, B, P correspond to network species F, A, B
+    delta_b = AnalyticReactionSolver.exact_advance_synthesis_reversible(kF=kF, kR=kR, A0=F0, B0=A0, P0=B0, t=delta_t)
+    assert math.isclose(delta_b, -7.788799241682481e-10)
+
+    # Numeric solution: the time increment is so small that a single forward-Euler step gives an excellent approximation
+    sim = ReactionSimulator(method="forward_euler", initial_conc={"A": A0, "B": B0, "F": F0})
+    sim.add_reaction( reactants=["F", "A"], products="B",
+                      kinetic_parameters={"kF": kF, "kR": kR})
+    rxn = sim.get_single_reaction(0)
+    euler_deltas, _ = sim.forward_euler_single_rxn(rxn=rxn, conc_init={"A": A0, "B": B0, "F": F0}, delta_time=delta_t)
+    #print(euler_deltas["B"])    # -7.7888e-10
+    assert math.isclose(delta_b, euler_deltas["B"], rel_tol=0, abs_tol=1e-16)
 
 
 

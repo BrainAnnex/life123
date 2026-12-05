@@ -1267,7 +1267,9 @@ class ReactionSimulator:
         # if so, raise an "ExcessiveTimeStepHard" exception (a custom exception)
         tentative_updated_system = self.system.system_state + delta_concentrations
         if min(tentative_updated_system) < 0:       # TODO: be more lenient if the min ~ 0
-            
+            #print(f"**** TENTATIVE ERROR: if this step were to be carried out, the minimum concentration would become: {min(tentative_updated_system)}")
+            #if math.isclose(min(tentative_updated_system), 0, abs_tol=1e-10):
+            #    print("     ... well, that value is virtually zero: could be fixed!")
 
             # TODO: maybe this call could wait until the interception of ExcessiveTimeStepHard ?
             self._save_hard_abort_diagnostics_all_rxns(explain_variable_steps=explain_variable_steps, delta_time=delta_time)
@@ -1632,15 +1634,16 @@ class ReactionSimulator:
         if method == "analytic" and not rxn.analytic_solution_family:
             method = "forward_euler"    # Default when no analytic solver is available
 
-        if self.method == "forward_euler":
+
+        if method == "forward_euler":
             increment_dict_single_rxn, rxn_rate = ReactionSimulator.forward_euler_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
-        elif self.method == "heun":
+        elif method == "heun":
             increment_dict_single_rxn, rxn_rate = ReactionSimulator.heun_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
         elif method == "analytic":
             rxn_rate = rxn.model.rate(conc_dict = conc_init)    # Rate at start of time step
             increment_dict_single_rxn = ReactionSimulator.analytic_solver_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
         else:
-            raise Exception(f"dispatcher_single_rxn(): Unknown reaction-solver method: '{self.method}'")
+            raise Exception(f"dispatcher_single_rxn(): Unknown reaction-solver method: '{method}'")
 
 
         return (increment_dict_single_rxn, rxn_rate)

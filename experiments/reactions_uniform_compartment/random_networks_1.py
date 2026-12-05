@@ -14,15 +14,16 @@
 
 # %% [markdown]
 # ## Random Reaction Networks
-#
-# #### Early implementation of random networks of reactions that are **thermodynamically possible**,
-# #### and **biologically plausible**
+#   
+# #### 1) **thermodynamically possible**   
+# #### 2) **atom-accounting consistent**  
+# #### 3) **biologically plausible**
 
 # %% [markdown]
 # ### TAGS :   "uniform compartment"
 
 # %%
-LAST_REVISED = "Dec. 1, 2026"
+LAST_REVISED = "Dec. 4, 2026"
 LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based on
 
 # %%
@@ -82,67 +83,6 @@ rxns.describe_reactions(detail="summary", use_labels=True)
 
 # %% [markdown]
 # ## NOTE ON UNITS: _delta_H_ and _delta_G_ are in **kJ/mol**  ;  _delta_S_ are in **J/(mol·K)**
-
-# %%
-
-# %% [markdown]
-# #### Investigate the random values that were assigned to the reactions (in a manner to be consistent with thermodynamics, for example across groups of reactions):
-
-# %%
-H_list = [rxn.get_thermodynamics().delta_H
-          for rxn in net.get_all_random_reactions()]    # rxn is an object of type "SimulationReaction"
-H_list   # kJ/mol
-
-# %%
-S_list = [rxn.get_thermodynamics().delta_S
-          for rxn in net.get_all_random_reactions()]    # rxn is an object of type "SimulationReaction"
-S_list   # J/(mol·K)
-
-# %%
-G_list = [rxn.get_thermodynamics().delta_G
-          for rxn in net.get_all_random_reactions()]    # rxn is an object of type "SimulationReaction"
-G_list   # kJ/mol
-
-# %%
-# Verify that G_list can be derived as expected from H_list and S_list, at the given temp of 25 C
-[H_list[i] - (25+273.15) * S_list[i] / 1000 for i in range(len(H_list))]
-
-# %%
-
-# %%
-ents = net.standard_species_enthalpy
-ents
-
-# %%
-# C <-> A + D
-ents["A"] + ents["D"] - ents["C"]
-
-# %%
-# 2 C <-> D 
-ents["D"] - 2 * ents["C"]
-
-# %%
-print(net.reaction_registry)
-
-# %%
-for rxn in net.reaction_registry.get_all_reactions():
-    stoic = rxn.get_stoichiometry()
-    print(stoic)
-    print(rxn.get_thermodynamics())
-    
-    derived_delta_H = 0
-    for sp, coeff in stoic.vector.items():
-        print(f"{coeff} {sp}")
-        delta_H_contribution = coeff * net.standard_species_enthalpy[sp]
-        derived_delta_H += delta_H_contribution
-        
-    print("derived_delta_H: ", derived_delta_H)
-    print("stored delta_H: ", rxn.get_thermodynamics().delta_H)
-    print("discrepancy: ", derived_delta_H -  rxn.get_thermodynamics().delta_H)
-        
-    print()
-
-# %%
 
 # %%
 
@@ -246,7 +186,7 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=0.1e-7, variable_steps=True, initial_step=1e-10)
+sim.single_compartment_react(target_end_time=1e-8, variable_steps=True, initial_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -260,7 +200,7 @@ sim.plot_history(show_intervals=True)
 # # Analytic
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="analytic", enable_diagnostics=True, history_frequency=2000) 
+sim = ReactionSimulator(reaction_registry=rxns, method="analytic", history_frequency=2, preset="mid") 
 
 sim.set_system_state(init_conc)
 
@@ -268,13 +208,13 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=False, initial_step=1e-12)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
 
 # %%
-sim.plot_history(show_intervals=False)
+sim.plot_history(show_intervals=True)
 
 # %%
 0/0
