@@ -2103,7 +2103,6 @@ class ReactionSimulator:
 
 
 
-
     def get_stoichiometric_matrix(self) -> np.ndarray:
         """
         Build the stoichiometric matrix for the reactions in the registry,
@@ -2117,28 +2116,7 @@ class ReactionSimulator:
                  for one reaction in its defined forward direction.
         """
         #TODO: pytest
-        all_rxns = self.reaction_registry.get_all_reactions()      # A list of "SimulationReaction" objects
-
-        n_species = self.system.number_of_system_species()
-        n_reactions = len(all_rxns)
-
-        matrix = np.zeros((n_species, n_reactions), dtype=int)
-
-        for reaction_idx, rxn in enumerate(all_rxns):
-            rxn_dict = rxn.stoichiometry.get_reaction_vector()     # EXAMPLE: {"A": -1, "P": 2, "Q": 1}
-
-            for species_id, coefficient in rxn_dict.items():
-                species_idx = self.species_index_map.index_of(species_id, enforce=False)
-                if species_idx is None:
-                    raise ValueError(
-                        f"Reaction {reaction_idx} references species "
-                        f"{species_id!r}, which is absent from the "
-                        "current system's SpeciesIndexMap."
-                    )
-
-                matrix[species_idx, reaction_idx] = coefficient
-
-        return matrix
+        return self.reaction_registry.get_stoichiometric_matrix(species_index_map=self.species_index_map)
 
 
 

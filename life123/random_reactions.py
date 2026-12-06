@@ -70,7 +70,7 @@ class RandomReactionNetwork:
                                 #       Boltzmann constant = 1.380649 × 10-23 J K-1
                                 #       Plank constant = 6.62607015 × 10-34 J s
 
-        self.RXN_CHOICES = ["ReactionSynthesis"]  # NOT IN CURRENT USE
+        #self.RXN_CHOICES = ["ReactionSynthesis"]  # NOT IN CURRENT USE
         # Available reaction classes
 
 
@@ -114,6 +114,7 @@ class RandomReactionNetwork:
 
         if n_rxns > 0:
             self.generate_random_reaction_network(n_rxns)
+
 
 
 

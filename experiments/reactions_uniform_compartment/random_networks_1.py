@@ -16,11 +16,11 @@
 # ## Random Reaction Networks
 #   
 # #### 1) **thermodynamically possible**   
-# #### 2) **atom-accounting consistent**  
+# #### 2) **consistent atom accounting**  
 # #### 3) **biologically plausible**
 
 # %% [markdown]
-# ### TAGS :   "uniform compartment"
+# ### TAGS :  "random networks", "uniform compartment", "quick-start"
 
 # %%
 LAST_REVISED = "Dec. 4, 2026"
@@ -78,9 +78,6 @@ rxns.number_of_reactions()
 # %%
 rxns.describe_reactions(detail="minimal")
 
-# %%
-rxns.describe_reactions(detail="summary", use_labels=True)
-
 # %% [markdown]
 # ## NOTE ON UNITS: _delta_H_ and _delta_G_ are in **kJ/mol**  ;  _delta_S_ are in **J/(mol·K)**
 
@@ -111,15 +108,11 @@ init_conc = [.031, 0.004, 0.018, 0.082, 0.008, 0.018]
 # %%
 
 # %% [markdown]
-# # Reaction-wise analytic solution, with variable steps
+# ## Forward Euler
 
 # %%
-
-# %% [markdown]
-# # Forward Euler
-
-# %%
-sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
+sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", 
+                        history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps
 sim.set_system_state(init_conc)
 
 # %%
@@ -135,6 +128,17 @@ sim.system.get_conc_as_dict()
 sim.system.get_system_conc()
 
 # %%
+sim.species_index_map.index_to_species   # This is the species ordering that is used to represent the system state
+
+# %%
+sim.get_stoichiometric_matrix()
+
+# %% [markdown]
+# #### The 6 rows correspond to, respectively, the species 'A', 'B', 'C', 'D', 'E', 'F' (in the order assigned by SpeciesIndexMap)  
+# #### The 5 columns correspond to, respectively, the reaction in the order they were registered
+# For example, the leftmost column represents the reaction `F + A <-> B`  (reactant coefficients are negative)
+
+# %%
 
 # %%
 sim.describe_reactions()
@@ -148,17 +152,19 @@ sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initia
 sim.conc_history.capture_frequency
 
 # %%
-#sim.single_compartment_react(target_end_time=0.04, variable_steps=True)
-# Using defaults for all other parameters, including in particular the initial step
-
-# %%
 sim.plot_history(show_intervals=True)
 
+# %%
+
 # %% [markdown]
-# # Heun
+# ## Heun
+
+# %% [markdown]
+# *for more details about the data structure, see the earlier section about "Forward Euler"*
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
+sim = ReactionSimulator(reaction_registry=rxns, method="heun", 
+                        history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps
 sim.set_system_state(init_conc)
 
 # %%
@@ -176,10 +182,11 @@ sim.plot_history(show_intervals=True)
 # %%
 
 # %% [markdown]
-# # Heun - DETAIL
+# ## Heun - DETAIL (early times)
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=1, preset="slow")   # `preset` is to guide the adaptive variable steps   analytic
+sim = ReactionSimulator(reaction_registry=rxns, method="heun", 
+                        history_frequency=1, preset="slow")   # `preset` is to guide the adaptive variable steps
 sim.set_system_state(init_conc)
 
 # %%
@@ -197,10 +204,17 @@ sim.plot_history(show_intervals=True)
 # %%
 
 # %% [markdown]
-# # Analytic
+# ## Analytic
+
+# %% [markdown]
+# Each reaction provides an exact solution during each time step;  
+# the increments for all the reactions are then combined.  
+#
+# *For more details about the data structure, see the earlier section about "Forward Euler"*
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns, method="analytic", history_frequency=2, preset="mid") 
+sim = ReactionSimulator(reaction_registry=rxns, method="analytic", 
+                        history_frequency=2, preset="mid")  # `preset` is to guide the adaptive variable steps
 
 sim.set_system_state(init_conc)
 
@@ -219,84 +233,50 @@ sim.conc_history.capture_frequency
 # %%
 sim.plot_history(show_intervals=True)
 
-# %%
-0/0
-
-# %%
-sim.species_index_map.index_to_species
-
-# %%
-st_mat = sim.get_stoichiometric_matrix()
-st_mat
-
 # %% [markdown]
-# #### The 4 rows correspond, respectively, to the species 'A', 'B', 'C', 'D'  
-# For example, the leftmost column represents the reaction `C -> A + D`  (reactant coefficients are negative)
+# ### Let's extend the reactions a little longer...
 
 # %%
-net.standard_species_enthalpy
+sim.single_compartment_react(target_end_time=8e-6, variable_steps=True)
 
 # %%
-species_enthalpy_vector = sim.species_index_map.concentrations_to_array(conc=net.standard_species_enthalpy)
-species_enthalpy_vector
+sim.single_compartment_react(target_end_time=8e-6, variable_steps=True)
 
 # %%
-np.matmul(species_enthalpy_vector.T, st_mat)
-
-# %%
-np.matmul(species_enthalpy_vector.T, st_mat) - H_list
-
-# %%
+sim.plot_history(show_intervals=True)
 
 # %%
 
 # %% [markdown]
-# # From now on, only use FIXED steps : repeat the previous computation with various approaches/methods
-
-# %%
+# ## Longer Time Scales
 
 # %% [markdown]
-# ## Reaction-wise analytic solution, with fixed steps
+# From the last plot, it might look like all the concentrations are nicely equilibrated...  
+# BUT let's look at the half-times of the reactions at the current concentrations (i.e. at the time we stopped the last simulation.)  
+# Notice a number of much-larger half-times: a sign of a "stiff" system of ordinary differential equations.   
+# In particular, let's visually investigate the the next time scale, namely the **1.184e-03 sec half-time** of reaction 2 : `2 F <-> C`  We'll advance our simulation until a bit past that time...
 
 # %%
-sim_analytic = ReactionSimulator(reaction_registry=rxns, method="analytic", initial_state=init_conc)
-
-# %%
-sim_analytic.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_analytic.plot_history(show_intervals=True)
+sim.describe_reactions()
 
 # %%
 
 # %%
+sim.single_compartment_react(target_end_time=2e-4, variable_steps=False, n_steps=10)
+
+# %%
+sim.plot_history(show_intervals=True)
 
 # %% [markdown]
-# ## "Forward Euler" method, with fixed steps
+# ### Notice how the reaction `2 F <-> C` is manifesting itself at this time scale
 
 # %%
-sim_euler = ReactionSimulator(reaction_registry=rxns, method="forward_euler", initial_state=init_conc)
+sim.single_compartment_react(target_end_time=5e-3, variable_steps=False, n_steps=10)
 
 # %%
-sim_euler.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_euler.plot_history(show_intervals=True)
-
-# %%
-
-# %%
+sim.plot_history(show_intervals=True)
 
 # %% [markdown]
-# ## "Heun" method, with fixed steps
-
-# %%
-sim_heun = ReactionSimulator(reaction_registry=rxns, method="heun", initial_state=init_conc)
-
-# %%
-sim_heun.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_heun.plot_history(show_intervals=True)
+# ### At this latest time scale, the reaction `2 F <-> C` appears to be equilibrating
 
 # %%

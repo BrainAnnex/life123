@@ -62,7 +62,7 @@ class ReactionRegistry:
     #####################################################################################################
 
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         """
         Provide a string description about this object;
         automatically invoked when printing it.
@@ -70,7 +70,7 @@ class ReactionRegistry:
         :return:    An informative string
         """
         return f'Object "ReactionRegistry", with {self.number_of_reactions()} reactions.\n' \
-               f'A list of them can be accessed with get_all_reactions()'
+               f'A list of them can be accessed with get_all_reactions(), or summarized with describe_reactions()'
 
 
 
@@ -481,6 +481,44 @@ class ReactionRegistry:
         self.reaction_defn_list = []
         self.active_chemicals = set()
         self.version += 1       # Update the "mutation counter" of this ReactionRegistry object
+
+
+
+    def get_stoichiometric_matrix(self, species_index_map) -> np.ndarray:
+        """
+        Build the stoichiometric matrix for the reactions in the registry,
+        in the form (Rows: species) x (Columns: reactions)
+
+        Rows follow the species ordering in SpeciesIndexMap.
+        Columns follow the ordering returned by get_all_reactions().
+
+        :return: Integer array, with shape (n_species, n_reactions).
+                 Each column contains the stoichiometric change vector
+                 for one reaction in its defined forward direction.
+        """
+        #TODO: pytest
+        all_rxns = self.get_all_reactions()      # A list of "SimulationReaction" objects
+
+        n_species = species_index_map.number_of_mapped_species()
+        n_reactions = len(all_rxns)
+
+        matrix = np.zeros((n_species, n_reactions), dtype=int)
+
+        for reaction_idx, rxn in enumerate(all_rxns):
+            rxn_dict = rxn.stoichiometry.get_reaction_vector()     # EXAMPLE: {"A": -1, "P": 2, "Q": 1}
+
+            for species_id, coefficient in rxn_dict.items():
+                species_idx = species_index_map.index_of(species_id, enforce=False)
+                if species_idx is None:
+                    raise ValueError(
+                        f"get_stoichiometric_matrix(): Reaction index {reaction_idx} references species "
+                        f"{species_id!r}, which is absent from the SpeciesIndexMap"
+                    )
+
+                matrix[species_idx, reaction_idx] = coefficient
+
+        return matrix
+
 
 
 

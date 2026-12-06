@@ -13,16 +13,21 @@
 # ---
 
 # %% [markdown]
-# ## Random Reaction Networks
+# ## Class RandomReactionNetwork
+#   
+# #### 1) **thermodynamically possible**   
+# #### 2) **consistent atom accounting**  
+# #### 3) **biologically plausible**
 #
-# #### Early implementation of random networks of reactions that are **thermodynamically possible**,
-# #### and **biologically plausible**
+# #### Exploration of the data structure.  
+#
+# Note: to see this module in action in simulations, go to experiments such as  `reactions_uniform_compartment/random_netoworks_1`
 
 # %% [markdown]
-# ### TAGS :   "uniform compartment"
+# ### TAGS :   "random networks", "infrastructure"
 
 # %%
-LAST_REVISED = "Dec. 4, 2026"
+LAST_REVISED = "Dec. 5, 2026"
 LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based on
 
 # %%
@@ -36,10 +41,11 @@ LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based 
 # NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
 import ipynbname
+import math
 import numpy as np
 from IPython.display import IFrame
 
-from life123 import check_version, RandomReactionNetwork, ReactionSimulator
+from life123 import check_version, RandomReactionNetwork, SpeciesIndexMap
 
 # %%
 check_version(LIFE123_VERSION)    # To check compatibility
@@ -85,6 +91,11 @@ rxns.describe_reactions(detail="summary", use_labels=True)
 
 # %%
 
+# %%
+
+# %% [markdown]
+# ## Thermodynamic Consistency
+
 # %% [markdown]
 # #### Investigate the random values that were assigned to the reactions (in a manner to be consistent with thermodynamics, for example across groups of reactions):
 
@@ -125,6 +136,9 @@ ents["D"] - 2 * ents["C"]
 print(net.reaction_registry)
 
 # %%
+
+# %%
+# Re-derive delta_H values, and compared them with the stored ones (from when the random network was created)
 for rxn in net.reaction_registry.get_all_reactions():
     stoic = rxn.get_stoichiometry()
     print(stoic)
@@ -138,7 +152,9 @@ for rxn in net.reaction_registry.get_all_reactions():
         
     print("derived_delta_H: ", derived_delta_H)
     print("stored delta_H: ", rxn.get_thermodynamics().delta_H)
-    print("discrepancy: ", derived_delta_H -  rxn.get_thermodynamics().delta_H)
+    discrepancy = derived_delta_H -  rxn.get_thermodynamics().delta_H
+    print("discrepancy: ", discrepancy)
+    assert math.isclose(discrepancy, 0)
         
     print()
 
@@ -146,7 +162,62 @@ for rxn in net.reaction_registry.get_all_reactions():
 
 # %%
 
+# %% [markdown]
+# ### Let's repeat the above consistency check utilizing the **Stoichiometric Matrix**
+
 # %%
+rxns
+
+# %%
+rxns.describe_reactions(detail="minimal")
+
+# %%
+species_registry = rxns.get_species_data()     # rxns is an object of type "ReactionRegistry"
+species_registry
+
+# %%
+species_registry.as_dataframe()
+
+# %%
+ind_map = SpeciesIndexMap(species_registry=species_registry)  # This will assign a stable index to each species
+ind_map
+
+# %%
+st_mat = rxns.get_stoichiometric_matrix(species_index_map=ind_map)
+st_mat
+
+# %% [markdown]
+# #### The 6 rows correspond to, respectively, the species 'A', 'B', 'C', 'D', 'E', 'F' (in the order assigned by SpeciesIndexMap)  
+# #### The 5 columns correspond to, respectively, the reaction in the order they were registered
+# For example, the leftmost column represents the reaction `F + A <-> B`  (reactant coefficients are negative)
+
+# %%
+# The enthalpies that were randomly assigned to each species when the random nework was created
+net.standard_species_enthalpy       
+
+# %%
+# Arrange the above values in the assigned species indexes
+species_enthalpy_vector = ind_map.concentrations_to_array(conc=net.standard_species_enthalpy)
+species_enthalpy_vector   # In the precise order 'A', 'B', 'C', 'D', 'E', 'F'
+
+# %%
+np.matmul(species_enthalpy_vector.T, st_mat)
+
+# %%
+H_list   # Delta_H array for each of the reactions, in their assigned order
+
+# %%
+np.matmul(species_enthalpy_vector.T, st_mat) - H_list
+
+# %% [markdown]
+# The all zeros indicate consisteny
+
+# %%
+
+# %%
+
+# %% [markdown]
+# ### Plot
 
 # %%
 # Send a plot of the network of reactions to the HTML log file
@@ -157,205 +228,7 @@ IFrame(log_file, width=1200, height=700)         # You may also open the above l
 
 # %%
 
-# %%
-
 # %% [markdown]
-# # Run a simulation with various method/approaches
-# #### Always with same initial condition:
-
-# %%
-init_conc = [.031, 0.004, 0.018, 0.082, 0.008, 0.018]
-
-# %%
-
-# %%
-
-# %% [markdown]
-# # Reaction-wise analytic solution, with variable steps
-
-# %%
-
-# %% [markdown]
-# # Forward Euler
-
-# %%
-sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
-sim.set_system_state(init_conc)
-
-# %%
-sim.get_history()
-
-# %%
-sim.describe_state()
-
-# %%
-sim.system.get_conc_as_dict()
-
-# %%
-sim.system.get_system_conc()
-
-# %%
-
-# %%
-sim.describe_reactions()
-
-# %%
-
-# %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
-
-# %%
-sim.conc_history.capture_frequency
-
-# %%
-#sim.single_compartment_react(target_end_time=0.04, variable_steps=True)
-# Using defaults for all other parameters, including in particular the initial step
-
-# %%
-sim.plot_history(show_intervals=True)
-
-# %% [markdown]
-# # Heun
-
-# %%
-sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=100, preset="mid")   # `preset` is to guide the adaptive variable steps   analytic
-sim.set_system_state(init_conc)
-
-# %%
-sim.get_history()
-
-# %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
-
-# %%
-sim.conc_history.capture_frequency
-
-# %%
-sim.plot_history(show_intervals=True)
-
-# %%
-
-# %% [markdown]
-# # Heun - DETAIL
-
-# %%
-sim = ReactionSimulator(reaction_registry=rxns, method="heun", history_frequency=1, preset="slow")   # `preset` is to guide the adaptive variable steps   analytic
-sim.set_system_state(init_conc)
-
-# %%
-sim.get_history()
-
-# %%
-sim.single_compartment_react(target_end_time=0.1e-7, variable_steps=True, initial_step=1e-10)
-
-# %%
-sim.conc_history.capture_frequency
-
-# %%
-sim.plot_history(show_intervals=True)
-
-# %%
-
-# %% [markdown]
-# # Analytic
-
-# %%
-init_conc = [.031, 0.004, 0.018, 0.082, 0.008, 0.018]
-
-sim = ReactionSimulator(reaction_registry=rxns, method="analytic", enable_diagnostics=True, history_frequency=100) 
-
-sim.set_system_state(init_conc)
-
-# %%
-sim.get_history()
-
-# %%
-sim.single_compartment_react(target_end_time=0.2e-15, variable_steps=False, initial_step=1e-16)
-
-# %%
-sim.conc_history.capture_frequency
-
-# %%
-sim.plot_history(show_intervals=False)
-
-# %%
-0/0
-
-# %%
-sim.species_index_map.index_to_species
-
-# %%
-st_mat = sim.get_stoichiometric_matrix()
-st_mat
-
-# %% [markdown]
-# #### The 4 rows correspond, respectively, to the species 'A', 'B', 'C', 'D'  
-# For example, the leftmost column represents the reaction `C -> A + D`  (reactant coefficients are negative)
-
-# %%
-net.standard_species_enthalpy
-
-# %%
-species_enthalpy_vector = sim.species_index_map.concentrations_to_array(conc=net.standard_species_enthalpy)
-species_enthalpy_vector
-
-# %%
-np.matmul(species_enthalpy_vector.T, st_mat)
-
-# %%
-np.matmul(species_enthalpy_vector.T, st_mat) - H_list
-
-# %%
-
-# %%
-
-# %% [markdown]
-# # From now on, only use FIXED steps : repeat the previous computation with various approaches/methods
-
-# %%
-
-# %% [markdown]
-# ## Reaction-wise analytic solution, with fixed steps
-
-# %%
-sim_analytic = ReactionSimulator(reaction_registry=rxns, method="analytic", initial_state=init_conc)
-
-# %%
-sim_analytic.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_analytic.plot_history(show_intervals=True)
-
-# %%
-
-# %%
-
-# %% [markdown]
-# ## "Forward Euler" method, with fixed steps
-
-# %%
-sim_euler = ReactionSimulator(reaction_registry=rxns, method="forward_euler", initial_state=init_conc)
-
-# %%
-sim_euler.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_euler.plot_history(show_intervals=True)
-
-# %%
-
-# %%
-
-# %% [markdown]
-# ## "Heun" method, with fixed steps
-
-# %%
-sim_heun = ReactionSimulator(reaction_registry=rxns, method="heun", initial_state=init_conc)
-
-# %%
-sim_heun.single_compartment_react(initial_step=0.00002, target_end_time=0.04, variable_steps=False)
-
-# %%
-sim_heun.plot_history(show_intervals=True)
+# ## => For a deeper under-the-hood view, see the unit tests in the repo:  `tests/pytests/test_random_reaction_network.py`
 
 # %%

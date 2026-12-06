@@ -40,11 +40,11 @@ class SpeciesIndexMap:
 
 
 
-    def __str__(self):
+    def __repr__(self):
         return f"""Object with the following 2 mappings:
             species_to_index: {self.species_to_index}
             index_to_species: {self.index_to_species}
-               """
+            """
 
 
 
@@ -67,7 +67,7 @@ class SpeciesIndexMap:
         :param species_id:  A species ID
         :param enforce:     [OPTIONAL] If True (default), an Exception is raised
                                 if not found
-        :return:
+        :return:            The array index associated to the given species ID
         """
         # TODO: maybe add an option to auto-register if not found
         species_index = self.species_to_index.get(species_id, None)
@@ -85,7 +85,7 @@ class SpeciesIndexMap:
         Locate and return the species ID associated to the given index
         (typically, index used for storage in system-state arrays)
 
-        :param species_index:
+        :param species_index:   The array index of the desired species
         :return:                A species ID
         """
         assert species_index >= 0, \
