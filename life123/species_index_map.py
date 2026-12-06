@@ -117,9 +117,10 @@ class SpeciesIndexMap:
         return list(self.index_to_species)     # The dictionary keys as a list
 
 
+
     def add_single_species(self, species_id :str) -> int:
         """
-        If already registered, an Exception is raised.
+        If the given species already registered, an Exception is raised.
 
         If `self.species_registry` is set, then the species MUST already be in the registry
 

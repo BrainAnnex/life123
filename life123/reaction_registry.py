@@ -5,6 +5,7 @@ from typing import Literal
 from life123.visualization.py_graph_visual import PyGraphVisual
 from life123.visualization.graphic_log import DisplayNetwork
 from life123.reactions import ReactionDefinition, SimulationReaction
+from life123.species_index_map import SpeciesIndexMap
 from life123.species_registry import SpeciesRegistry
 
 
@@ -392,7 +393,7 @@ class ReactionRegistry:
                                     "single substrate mechanism", "custom";
                                     for more details, see the class ReactionModelRegistry.
                                 If not provided, it defaults to "mass action" *if* the reaction
-                                    seems to be elementary from its stoichiometry and kinetic_parameters.
+                                    seems to be elementary from its stoichiometry AND kinetic_parameters.
                                 If the value "custom" is passed, the dict argument `kinetic_parameters`
                                     MUST include the key "rate_function", with a value that is a function that handles the custom kinetics;
                                     EXAMPLE:  {"rate_function": Custom_Model.kinetic_rate_first_order}
@@ -484,41 +485,92 @@ class ReactionRegistry:
 
 
 
-    def get_stoichiometric_matrix(self, species_index_map) -> np.ndarray:
+    def get_stoichiometric_matrix(self, species_index_map: SpeciesIndexMap) -> np.ndarray:
         """
-        Build the stoichiometric matrix for the reactions in the registry,
-        in the form (Rows: species) x (Columns: reactions)
+        Build the stoichiometric matrix for all simulation reactions in this registry.
 
-        Rows follow the species ordering in SpeciesIndexMap.
-        Columns follow the ordering returned by get_all_reactions().
+        The matrix has the form (rows: species) x (columns: reactions).
 
-        :return: Integer array, with shape (n_species, n_reactions).
-                 Each column contains the stoichiometric change vector
-                 for one reaction in its defined forward direction.
+        Each entry is the net stoichiometric coefficient of a species in a
+        reaction, i.e. the reactants have negative coefficients and products have positive ones.
+
+        Row ordering follows the species ordering in `species_index_map`.
+        Column ordering follows the list returned by `get_all_reactions()`,
+        which contains the compiled SimulationReaction objects.
+
+        Species present in the SpeciesIndexMap but not involved in any reaction
+        are represented by rows of zeros.
+
+        NOTE: the stoichiometric matrix describes net concentration changes,
+            not every species participating in the kinetic law.
+            Therefore, catalysts are not included in the matrix, since they have no net
+            stoichiometric change. Consequently, they need not be present in
+            `species_index_map` for the purpose of constructing this matrix.
+
+        Edge cases:
+            - If there are no reactions, an empty matrix with shape
+              (n_species, 0) is returned.
+            - If there are no reactions and no mapped species, the shape is (0, 0).
+            - Any reactant or product species referenced by a reaction but
+              absent from `species_index_map` causes a ValueError.
+
+        :param species_index_map:   A `SpeciesIndexMap` object specifying the
+                                        species to include and their row ordering.
+
+        :return:                    Integer NumPy array of shape
+                                        (n_species, n_reactions).
+                                        Each column contains the signed
+                                        stoichiometric change vector of one
+                                        reaction in its defined forward direction.
+
+        :raises ValueError:         If a species with a non-zero stoichiometric
+                                        coefficient in any reaction is absent
+                                        from `species_index_map`.
         """
-        #TODO: pytest
-        all_rxns = self.get_all_reactions()      # A list of "SimulationReaction" objects
 
+        # Get all compiled simulation-level reactions, in their registered order.
+        # Note: this number may exceed the number of user-defined reactions,
+        # because some reaction definitions expand into multiple simulation reactions.
+        all_rxns = self.get_all_reactions()       # A list of "SimulationReaction" objects
+
+        # Allocate the matrix using the number of mapped species as the number of rows,
+        # and the number of simulation reactions as the number of columns.
+        #
+        # Starting with zeros also naturally handles species that don't participate
+        # in any reaction, as well as registries containing no reactions.
         n_species = species_index_map.number_of_mapped_species()
         n_reactions = len(all_rxns)
 
         matrix = np.zeros((n_species, n_reactions), dtype=int)
 
+        # Populate one column at a time, using the corresponding reaction's
+        # signed stoichiometric coefficients.
         for reaction_idx, rxn in enumerate(all_rxns):
-            rxn_dict = rxn.stoichiometry.get_reaction_vector()     # EXAMPLE: {"A": -1, "P": 2, "Q": 1}
 
-            for species_id, coefficient in rxn_dict.items():
+            # Get the net stoichiometric coefficients for this reaction.
+            # Example: {"A": -1, "P": 2, "Q": 1}
+            #
+            # Catalysts are excluded because they have a net coefficient of zero.
+            reaction_vector = rxn.stoichiometry.get_reaction_vector()   # EXAMPLE: {"A": -1, "P": 2, "Q": 1}
+
+            for species_id, coefficient in reaction_vector.items():
+
+                # Translate the species ID into its row index
                 species_idx = species_index_map.index_of(species_id, enforce=False)
+
+                # Every species with a non-zero stoichiometric coefficient
+                # must have a corresponding row in the matrix
                 if species_idx is None:
                     raise ValueError(
-                        f"get_stoichiometric_matrix(): Reaction index {reaction_idx} references species "
-                        f"{species_id!r}, which is absent from the SpeciesIndexMap"
+                        f"get_stoichiometric_matrix(): Reaction index {reaction_idx} "
+                        f"references species {species_id!r}, which is absent from the SpeciesIndexMap"
                     )
 
+                # Store this species' net stoichiometric coefficient
+                # in the column corresponding to the current reaction.
                 matrix[species_idx, reaction_idx] = coefficient
 
         return matrix
-
 
 
 

@@ -1,7 +1,9 @@
+import numpy as np
 import pytest
 from life123.species_registry import SpeciesRegistry
 from life123.reaction_registry import ReactionRegistry
 from life123.reactions import Stoichiometry, ReactionDefinition, SimulationReaction
+from life123.species_index_map import SpeciesIndexMap
 from tests.utilities.comparisons import *
 
 
@@ -394,6 +396,190 @@ def test_register_reaction():
 
 def test_clear_reactions_data():
     pass   # TODO
+
+
+
+def test_get_stoichiometric_matrix_single_reaction_1():
+    index_map = SpeciesIndexMap(species_ids=["A", "B"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
+    assert rxns.number_of_reactions() == 1
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+    assert mat.shape == (2, 1)
+    expected = [ [-1], [1] ]
+    assert np.array_equal(mat, expected)
+
+
+def test_get_stoichiometric_matrix_single_reaction_2():
+
+    # Deliberately reverse the alphabetical ordering
+    # This verifies that the matrix respects the index map rather than imposing its own ordering
+    index_map = SpeciesIndexMap(species_ids=["B", "A"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(
+        reactants="A",
+        products="B",
+        reaction_model="mass action"
+    )
+
+    assert rxns.number_of_reactions() == 1
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (2, 1)
+    assert mat.dtype == int
+
+    # Row order: B, A
+    expected = np.array([
+        [ 1],
+        [-1]
+    ])
+
+    assert np.array_equal(mat, expected)
+
+
+def test_get_stoichiometric_matrix_multiple_reactions():
+    # Multiple reactions, coefficients, and uninvolved species
+    # This tests all three dimensions of the matrix construction:
+    #           - Correct signed coefficients.
+    #           - Correct reaction-column ordering.
+    #           - Zero rows for species that aren't involved.
+    index_map = SpeciesIndexMap(
+        species_ids=["C", "A", "D", "B"]
+    )
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    # Reaction 0: 2 A + B -> 3 C
+    rxns.add_reaction(
+        reactants=[(2, "A"), "B"],
+        products=[(3, "C")],
+        reaction_model="mass action"
+    )
+
+    # Reaction 1: C -> A + B
+    rxns.add_reaction(
+        reactants="C",
+        products=["A", "B"],
+        reaction_model="mass action"
+    )
+
+    assert rxns.number_of_reactions() == 2
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (4, 2)
+
+    # Row order: C, A, D, B
+    # Column order: reaction 0, reaction 1
+    expected = np.array([
+        [ 3, -1],       # C
+        [-2,  1],       # A
+        [ 0,  0],       # D (uninvolved)
+        [-1,  1]        # B
+    ])
+
+    assert np.array_equal(mat, expected)
+
+
+def test_get_stoichiometric_matrix_no_reactions_with_species():
+    # Empty registry, with existing mapped species
+    index_map = SpeciesIndexMap(species_ids=["A", "B", "C"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (3, 0)
+    assert mat.dtype == int
+
+
+def test_get_stoichiometric_matrix_completely_empty():
+    # Empty registry and empty SpeciesIndexMap
+    index_map = SpeciesIndexMap()
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (0, 0)
+    assert mat.dtype == int
+
+
+def test_get_stoichiometric_matrix_missing_species():
+    # Reaction references a species absent from the map
+
+    # B is deliberately omitted
+    index_map = SpeciesIndexMap(species_ids=["A"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(
+        reactants="A",
+        products="B",
+        reaction_model="mass action"
+    )
+
+    with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
+        rxns.get_stoichiometric_matrix(index_map)
+
+
+def test_get_stoichiometric_matrix_excludes_catalysts():
+    # A + E -> B + E
+    # Michaelis-Menten kinetics, with enzyme E acting as a catalyst
+
+    # NOTE: the stoichiometric matrix describes net concentration changes,
+    # not every species participating in the kinetic law.
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(
+        reactants=["A", "E"],
+        products=["B", "E"],
+        reaction_model="michaelis menten",
+        kinetic_parameters={"kM": 2.0, "kcat": 3.0}
+    )
+
+    # First, omit E from the SpeciesIndexMap.
+    # It isn't needed to construct the net stoichiometric matrix.
+    index_map = SpeciesIndexMap(species_ids=["A", "B"])
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    expected = np.array([
+        [-1],
+        [ 1]
+    ])
+
+    assert np.array_equal(mat, expected)
+
+
+    # Now include E in the map.
+    # Its corresponding row should contain only zeros.
+    index_map_with_E = SpeciesIndexMap(species_ids=["A", "E", "B"])
+
+    mat_with_E = rxns.get_stoichiometric_matrix(index_map_with_E)
+
+    expected_with_E = np.array([
+        [-1],
+        [ 0],
+        [ 1]
+    ])
+
+    assert np.array_equal(mat_with_E, expected_with_E)
+
 
 
 
