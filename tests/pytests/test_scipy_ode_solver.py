@@ -6,12 +6,13 @@ from life123.reaction_registry import ReactionRegistry
 from life123.species_registry import SpeciesRegistry
 
 
-def test_CONSTRUCTOR():
+def test_CONSTRUCTOR_1():
     rxn_reg = ReactionRegistry()
     species_map = SpeciesIndexMap()
+
     solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
 
-    assert solver.reaction_registry == rxn_reg
+    assert solver.reaction_registry is rxn_reg
     assert solver._registry_version == 0
     assert solver.species_ids == ()
     assert solver.species_to_index == {}
@@ -19,15 +20,245 @@ def test_CONSTRUCTOR():
     assert solver.stoichiometric_matrix.shape == (0, 0)
     assert solver._reaction_species == ()
 
+
     # Add a single species; still no reactions
     species_map.add_single_species("X")
     solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
 
-    assert solver.reaction_registry == rxn_reg
+    assert solver.reaction_registry is rxn_reg
     assert solver._registry_version == 0
     assert solver.species_ids == ("X", )
     assert solver.species_to_index == {"X": 0}
     assert solver.reactions == ()
     assert solver.stoichiometric_matrix.shape == (1, 0)
-    print(solver.stoichiometric_matrix)
     assert solver._reaction_species == ()
+
+
+    # Add a reaction, not involving the previously-added species
+    # Reaction 0: A -> B
+    rxn_reg.add_reaction(reactants=["A"], products=["B"], reaction_model="mass action")
+    assert rxn_reg.version == 1     # Adding a reaction causes a "mutation counter update" in the Reaction Registry,
+                                    # BUT does noe by itself change the SpeciesIndexMap
+    with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
+        ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+
+    species_map.add_species(species_ids=["A", "B"])     # Manually update the SpeciesIndexMap
+    solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+    assert solver.reaction_registry is rxn_reg
+    assert solver._registry_version == 1
+    assert solver.species_ids == ("X", "A", "B")
+    assert solver.species_to_index == {"X": 0, "A": 1, "B": 2}
+    r = rxn_reg.get_reaction(0)
+    assert solver.reactions == (r,)
+    assert solver.stoichiometric_matrix.shape == (3, 1)     # 3 species, 1 reaction
+    expected_mat = [ [ 0],  # X
+                     [-1],  # A
+                     [ 1]   # B
+                   ]
+    assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
+    assert solver._reaction_species == (
+                                            (('A', 1), ('B', 2)),       # For reaction 0
+                                       )
+
+
+def test_CONSTRUCTOR_multiple_reactions():
+    # Test whether the columns of the stoichiometric matrix, the reactions tuple, and the entries in _reaction_species
+    # all remain properly aligned.
+
+    rxn_reg = ReactionRegistry()
+
+    # Reaction 0: 2 A + B -> C
+    rxn_reg.add_reaction(
+        reactants=[(2, "A"), "B"],
+        products="C",
+        reaction_model="mass action"
+    )
+
+    # Reaction 1: C -> D
+    rxn_reg.add_reaction(
+        reactants="C",
+        products="D",
+        reaction_model="mass action"
+    )
+
+    assert len(rxn_reg.get_all_reactions()) == 2
+
+    # Deliberately use a non-alphabetical species ordering.
+    # X is not involved in either reaction.
+    species_map = SpeciesIndexMap(
+        species_ids=["D", "B", "X", "A", "C"]
+    )
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    assert solver._registry_version == rxn_reg.version
+
+    assert solver.species_ids == ("D", "B", "X", "A", "C")
+
+    assert solver.species_to_index == {
+        "D": 0,
+        "B": 1,
+        "X": 2,
+        "A": 3,
+        "C": 4
+    }
+
+    # The solver should retain the SimulationReaction objects
+    # in the same order as the registry.
+    rxns = rxn_reg.get_all_reactions()
+
+    assert len(solver.reactions) == 2
+    assert solver.reactions[0] is rxns[0]
+    assert solver.reactions[1] is rxns[1]
+
+    # Stoichiometric matrix:
+    #
+    # Rows:    D, B, X, A, C
+    # Columns: reaction 0, reaction 1
+    #
+    # R0: 2 A + B -> C
+    # R1: C -> D
+
+    expected_mat = np.array([
+        [ 0,  1],      # D
+        [-1,  0],      # B
+        [ 0,  0],      # X
+        [-2,  0],      # A
+        [ 1, -1]       # C
+    ])
+
+    assert solver.stoichiometric_matrix.shape == (5, 2)
+    assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
+
+    # Species needed by each reaction's kinetic model.
+    #
+    # The species within each reaction are sorted alphabetically,
+    # independently of their ordering in SpeciesIndexMap.
+
+    assert solver._reaction_species == (
+        (("A", 3), ("B", 1), ("C", 4)),       # Reaction 0
+        (("C", 4), ("D", 0))                  # Reaction 1
+    )
+
+
+def test_CONSTRUCTOR_catalysts():
+    #   For a catalyzed reaction such as A + E -> B + E
+    #   E is catalyst.  Consequently:
+    #       * E does not appear in the stoichiometric matrix.
+    #       * E MUST appear in _reaction_species, because its concentration may be required by the kinetic model.
+
+    rxn_reg = ReactionRegistry()
+
+    rxn_reg.add_reaction(
+        reactants=["A", "E"],
+        products=["B", "E"],
+        reaction_model="mass action"
+    )
+
+    # Include all three species, deliberately in a non-alphabetical order.
+    species_map = SpeciesIndexMap(species_ids=["E", "B", "A"])
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    # E must be included among the species needed for rate calculations.
+    assert solver._reaction_species == (
+        (("A", 2), ("B", 1), ("E", 0)),
+    )
+
+    # But the catalyst must have zero net stoichiometric coefficient.
+    expected_mat = np.array([
+        [ 0],       # E
+        [ 1],       # B
+        [-1]        # A
+    ])
+
+    assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
+
+    # Omitting E from the map should cause constructor failure,
+    # because the kinetic model might need its concentration.
+    incomplete_map = SpeciesIndexMap(species_ids=["A", "B"])
+
+    with pytest.raises(ValueError, match="absent from SpeciesIndexMap"):
+        ScipyODE_Solver(
+            reaction_registry=rxn_reg,
+            species_index_map=incomplete_map
+        )
+
+
+def test_CONSTRUCTOR_expanded_reaction():
+    # One user-defined reaction expanding into multiple simulation reactions
+    # EXAMPLE:  S + E <-> ES -> P + E
+    # Using the explicit single-substrate mechanism,
+    # Life123 generates the intermediate species ES* and two simulation reactions.
+
+
+    rxn_reg = ReactionRegistry()
+
+    # One user-level reaction definition, which compiles into
+    # two simulation-level reactions.
+    rxn_reg.add_reaction(
+        reactants=["S", "E"],
+        products=["P", "E"],
+        reaction_model="single substrate mechanism",
+        kinetic_parameters={
+            "k1_F": 1.0,
+            "k1_R": 1.0,
+            "k2_F": 1.0
+        }
+    )
+
+    # The compiler creates the intermediate species "ES*".
+    # It is now part of the SpeciesRegistry.
+    assert rxn_reg.number_of_reactions() == 2
+
+    # Deliberately specify the ordering ourselves.
+    species_map = SpeciesIndexMap(
+        species_ids=["P", "S", "ES*", "E"],
+        species_registry=rxn_reg.species_registry
+    )
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    assert solver._registry_version == rxn_reg.version
+
+    assert solver.species_ids == ("P", "S", "ES*", "E")
+
+    assert len(solver.reactions) == 2
+
+    rxns = rxn_reg.get_all_reactions()
+
+    assert solver.reactions[0] is rxns[0]
+    assert solver.reactions[1] is rxns[1]
+
+    # Reaction 0: S + E -> ES*
+    # Reaction 1: ES* -> P + E
+    #
+    # Rows: P, S, ES*, E
+    # Columns: reaction 0, reaction 1
+
+    expected_mat = np.array([
+        [ 0,  1],       # P
+        [-1,  0],       # S
+        [ 1, -1],       # ES*
+        [-1,  1]        # E
+    ])
+
+    assert solver.stoichiometric_matrix.shape == (4, 2)
+    assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
+
+    # Each generated reaction must have all its participating
+    # species available to its kinetic model.
+
+    assert solver._reaction_species == (
+        (("E", 3), ("ES*", 2), ("S", 1)),     # Reaction 0
+        (("E", 3), ("ES*", 2), ("P", 0))      # Reaction 1
+    )

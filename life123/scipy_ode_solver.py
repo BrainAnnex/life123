@@ -19,20 +19,23 @@ class ScipyODE_Solver:
         self.reaction_registry = reaction_registry      # Object of type "ReactionRegistry"
 
         # Keep track of the registry version used to compile this solver
+        # An integer that represents a "mutation counter update" in the Reaction Registry
         self._registry_version = reaction_registry.version
 
         # Snapshot the species ordering used by the concentration vector
-        self.species_ids = tuple(species_index_map.index_to_species)
+        self.species_ids = tuple(species_index_map.index_to_species)    # EXAMPLE: ("X", "A", "B")
 
         self.species_to_index = {
             species_id: i
             for i, species_id in enumerate(self.species_ids)
-        }
+        }   # EXAMPLE: {"X": 0, "A": 1, "B": 2}
 
         # Snapshot the simulation reactions, preserving their original order
+        # Tuple of `SimulationReaction` objects
         self.reactions = tuple(reaction_registry.get_all_reactions())
 
         # Obtain the existing Life123 stoichiometric matrix
+        # The matrix has the form (rows: species) x (columns: reactions)
         self.stoichiometric_matrix = reaction_registry.get_stoichiometric_matrix(
             species_index_map=species_index_map
         )
@@ -40,20 +43,31 @@ class ScipyODE_Solver:
         # Make sure the registry wasn't modified during initialization
         if reaction_registry.version != self._registry_version:
             raise RuntimeError(
-                "ReactionRegistry was modified during ScipyODE_Solver initialization"
+                "ScipyODE_Solver instantiation: ReactionRegistry was modified during ScipyODE_Solver initialization"
             )
 
         expected_shape = (len(self.species_ids), len(self.reactions))
 
         if self.stoichiometric_matrix.shape != expected_shape:
             raise ValueError(
-                f"Unexpected stoichiometric matrix shape "
+                f"ScipyODE_Solver instantiation: Unexpected stoichiometric matrix shape "
                 f"{self.stoichiometric_matrix.shape}; expected {expected_shape}"
             )
 
         # Precompile the species/index pairs needed by each reaction's kinetic model.
         # This includes catalysts, which are needed for rate calculations even though
         # they do not appear in the stoichiometric matrix
+        # EXAMPLE:
+        #   (
+        #       (('A', 1), ('B', 2)),       # For reaction 0
+        #       (('X', 8), ('Y', 5)),       # For reaction 1
+        #   )
+
+        # NOTE about catalysts:
+        #   For a catalyzed reaction such as A + E -> B + E
+        #   E is catalyst.  Consequently:
+        #       * E does not appear in the stoichiometric matrix.
+        #       * E MUST appear in _reaction_species, because its concentration may be required by the kinetic model.
         self._reaction_species = []
 
         for rxn_idx, rxn in enumerate(self.reactions):
@@ -66,7 +80,7 @@ class ScipyODE_Solver:
 
             if missing_species:
                 raise ValueError(
-                    f"Reaction {rxn_idx} references species {missing_species} "
+                    f"ScipyODE_Solver instantiation: Reaction {rxn_idx} references species {missing_species} "
                     f"that are absent from SpeciesIndexMap"
                 )
 

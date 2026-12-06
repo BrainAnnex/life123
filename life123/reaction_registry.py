@@ -31,7 +31,8 @@ class ReactionRegistry:
         """
 
         self.version = 0        # A mutation counter used for "lazy synchronization" with higher-level modules using this class.
-                                #   Whenever this registry is modified (for example, by adding a reaction),
+                                #   Whenever this registry is modified
+                                #   (for example, a high-level module may call it when adding a reaction),
                                 #   its `version` number gets increased;
                                 #   clients of this module can inspect changes when they need to interact with this registry
 
@@ -106,14 +107,6 @@ class ReactionRegistry:
         :return:    A list of integers, to identify all the reactions by their indexes
         """
         return list(range(0, self.number_of_reactions()))
-        """
-        l = []
-        for i, rxn in enumerate(self.reaction_list):
-            #if rxn.active:     # No longer supported
-            l.append(i)
-
-        return l
-        """
 
 
 
@@ -465,7 +458,7 @@ class ReactionRegistry:
             self.active_chemicals |= involved_chemicals     # Union of sets
 
         self.version += 1       # Update the "mutation counter" of this ReactionRegistry object,
-                                # to indicate to client module that this object has been modified
+                                # to indicate to client modules that this object has been modified
 
         return reaction_id
 
