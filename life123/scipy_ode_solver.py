@@ -58,10 +58,10 @@ class ScipyODE_Solver:
         # This includes catalysts, which are needed for rate calculations even though
         # they do not appear in the stoichiometric matrix
         # EXAMPLE:
-        #   (
-        #       (('A', 1), ('B', 2)),       # For reaction 0
-        #       (('X', 8), ('Y', 5)),       # For reaction 1
-        #   )
+        #    (
+        #        {"A": 1, "B": 12, "C": 4},     # Reaction 0
+        #        {"C": 4, "D": 0}               # Reaction 1
+        #    )
 
         # NOTE about catalysts:
         #   For a catalyzed reaction such as A + E -> B + E
@@ -84,10 +84,9 @@ class ScipyODE_Solver:
                     f"that are absent from SpeciesIndexMap"
                 )
 
-            species_indices = tuple(
-                (species_id, self.species_to_index[species_id])
-                for species_id in sorted(involved_species)
-            )
+            species_indices = { species_id : self.species_to_index[species_id]
+                                    for species_id in sorted(involved_species)
+                              }
 
             self._reaction_species.append(species_indices)
 
@@ -142,18 +141,20 @@ class ScipyODE_Solver:
                 zip(self.reactions, self._reaction_species)):
 
             # Construct the concentration dictionary for this reaction.
+            # species_indices is a dictionary: species ID -> vector index.
             conc_dict = {
                 species_id: y[index]
-                for species_id, index in species_indices
+                for species_id, index in species_indices.items()
             }
 
+            # Determine this reaction's instantaneous net velocity.
             reaction_rates[j] = rxn.determine_reaction_rate(
                 conc_dict=conc_dict
             )
 
         # Combine the reaction velocities into the system-wide
-        # concentration derivatives.
-        return self.stoichiometric_matrix @ reaction_rates
+        # concentration derivatives
+        return self.stoichiometric_matrix @ reaction_rates   #  Matrix multiplication
 
 
 
