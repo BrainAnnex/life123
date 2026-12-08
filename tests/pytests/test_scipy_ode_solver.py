@@ -430,3 +430,205 @@ def test_compute_derivatives_michaelis_menten():
     #       dP/dt = (V_max * S_conc) / (kM + S_conc) = (1.5 * 4) / (2. + 4.) = 1.0
 
     np.testing.assert_allclose(dydt, expected)
+
+
+
+def test_solve_unimolecular_reversible():
+    # Single reaction A <-> P,
+    #     # compared against the exact analytic solution obtained in test_analytic_solver.py
+
+    rxn_reg = ReactionRegistry()
+
+    rxn_reg.add_reaction(
+        reactants="A",
+        products="P",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 3.0, "kR": 2.0}
+    )
+
+    # Deliberately reverse the alphabetical ordering
+    species_map = SpeciesIndexMap(species_ids=["P", "A"])
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    # Initial concentrations follow SpeciesIndexMap ordering: P, A
+    y0 = np.array([10.0, 80.0])
+
+    t_eval = np.array([0.0, 0.2])
+
+    result = solver.solve(
+        initial_concentrations=y0,
+        t_span=(0.0, 0.2),
+        method="RK45",
+        t_eval=t_eval,
+        rtol=1e-10,
+        atol=1e-12
+    )
+
+    assert result.success, result.message
+    # If result.success is False,
+    # Python raises an AssertionError, displaying result.message as the error explanation
+
+    assert np.array_equal(result.t, t_eval)
+
+    assert result.y.shape == (2, 2)
+
+    expected = np.array([
+        [10.0, 37.81330458845654],        # P
+        [80.0, 52.18669541154346]         # A
+    ])
+    # Numeric values originate from test_exact_advance_unimolecular_reversible()
+
+    np.testing.assert_allclose(
+        result.y, expected,
+        rtol=1e-8, atol=1e-11
+    )
+
+    # Verify conservation of total material
+    np.testing.assert_allclose(
+        result.y[0] + result.y[1],
+        90.0,
+        rtol=1e-10
+    )
+
+
+def test_solve_unimolecular_irreversible():
+    # Single reaction A -> P,
+    # compared against the exact analytic solution obtained in test_analytic_solver.py
+
+    rxn_reg = ReactionRegistry()
+
+    rxn_reg.add_reaction(
+        reactants="A",
+        products="P",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 3.0}
+    )
+
+    species_map = SpeciesIndexMap(species_ids=["A", "P"])
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    # Ordering: A, P
+    y0 = np.array([80.0, 10.0])
+
+    t_eval = np.array([0.0, 0.005, 0.31739])
+
+    result = solver.solve(
+        initial_concentrations=y0,
+        t_span=(0.0, 0.31739),
+        method="RK45",
+        t_eval=t_eval,
+        rtol=1e-10,
+        atol=1e-12
+    )
+
+    assert result.success, result.message
+    assert np.array_equal(result.t, t_eval)
+
+    expected = np.array([
+        [80.0, 78.808955168245006, 30.872216427017975],     # A
+        [10.0, 11.191044831754994, 59.127783572982025]      # P
+    ])
+    # Numeric values originate from test_exact_advance_unimolecular_irreversible()
+
+    np.testing.assert_allclose(
+        result.y, expected,
+        rtol=1e-8, atol=1e-11
+    )
+
+    # Verify conservation.
+    np.testing.assert_allclose(
+        result.y[0] + result.y[1],
+        90.0,
+        rtol=1e-10
+    )
+
+
+def test_solve_synthesis_reversible():
+    # Single reaction A + B -> P,
+    # compared against the exact analytic solution obtained in test_analytic_solver.py
+
+    rxn_reg = ReactionRegistry()
+
+    rxn_reg.add_reaction(
+        reactants=["A", "B"],
+        products="P",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 5.0, "kR": 2.0}
+    )
+
+    # Deliberately use an unusual ordering
+    species_map = SpeciesIndexMap(species_ids=["P", "B", "A"])
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    # Ordering: P, B, A
+    y0 = np.array([20.0, 50.0, 10.0])
+
+    t_eval = np.array([0.0, 0.0001, 0.0003, 1.0])
+
+    result = solver.solve(
+        initial_concentrations=y0,
+        t_span=(0.0, 1.0),
+        method="RK45",
+        t_eval=t_eval,
+        rtol=1e-10,
+        atol=1e-12
+    )
+
+    assert result.success, result.message
+    assert np.array_equal(result.t, t_eval)
+
+    expected = np.array([
+        # P
+        [20.0,
+         20.24233229989273042,
+         20.70580470925962,
+         29.70512259124693],
+
+        # B
+        [50.0,
+         49.75766770010727,
+         49.29419529074038,
+         40.29487740875307],
+
+        # A
+        [10.0,
+         9.75766770010727,
+         9.29419529074038,
+         0.29487740875307]
+    ])
+    # Numeric values originate from test_exact_advance_synthesis_reversible_1()
+
+
+    np.testing.assert_allclose(
+        result.y, expected,
+        rtol=1e-8, atol=1e-11
+    )
+
+    # Verify the two independent conservation relationships:
+    #
+    # A + P = constant (30)
+    # B + P = constant (70)
+
+    np.testing.assert_allclose(
+        result.y[0] + result.y[2],
+        30.0,
+        rtol=1e-10
+    )
+
+    np.testing.assert_allclose(
+        result.y[1] + result.y[0],
+        70.0,
+        rtol=1e-10
+    )

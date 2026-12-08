@@ -149,20 +149,53 @@ class ScipyODE_Solver:
         """
         Integrate the reaction network using scipy.integrate.solve_ivp().
 
-        :param initial_concentrations: Initial concentration vector,
-                                       in SpeciesIndexMap ordering.
+        :param initial_concentrations:
+            Initial concentration vector, in SpeciesIndexMap ordering
 
-        :param t_span:                Pair (t_start, t_end).
+        :param t_span:
+            Pair (t_start, t_end)
 
-        :param method:                SciPy integration method.
-                                      Default: "RK45".
+        :param method:
+            SciPy integration method.
+            Default: "RK45"
 
-        :param t_eval:                Optional array of requested output times.
+        :param t_eval:
+            [OPTIONAL] Array of requested output times.
+            When t_eval is not supplied, SciPy returns values at its internally selected time points.
+            When t_eval is supplied, t and y correspond to the requested output times -
+            not necessarily the integrator's internal steps.
 
-        :param solver_options:        Additional solve_ivp() arguments,
-                                      e.g. rtol, atol, max_step.
 
-        :return:                      SciPy OdeResult object.
+        :param solver_options:
+            Additional solve_ivp() arguments,
+            e.g. `rtol`, `atol`, `max_step`
+
+        :return:
+            SciPy OdeResult object, containing the numerical solution and integration diagnostics.
+                Attribute	Contents
+                t	        1-D array of time points at which the solution is reported [not necessarily points internally used]
+                y	        2-D array of species concentrations at those time points : (n_species x n_time_points)
+                                Each row of y corresponds to one species, following the ordering in our SpeciesIndexMap.
+                                Columns correspond to entries in t
+
+                status	    Integer describing why integration terminated:
+                                -1	Integration step failed
+                                0	Successfully reached the end of t_span
+                                1	A terminal integration event occurred
+                success	    Boolean indicating whether integration completed successfully:
+                                True for status 0 or 1, and False for status -1
+                                Note: SciPy can return an OdeResult even when integration fails;
+                                      the user should always check result.success
+
+                message	    Human-readable explanation of the termination
+                sol	        Continuous solution function, if dense_output=True; otherwise, None
+                nfev	    Number of evaluations of our compute_derivatives() function
+                njev	    Number of Jacobian evaluations
+                nlu	        Number of LU decompositions
+                t_events	Times at which specified integration events occurred
+                y_events	System states at those event times
+
+            For more details, see: https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.integrate.solve_ivp.html
         """
 
         self._check_registry_version()
