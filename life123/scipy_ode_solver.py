@@ -15,6 +15,12 @@ class ScipyODE_Solver:
     def __init__(self,
                  reaction_registry: ReactionRegistry,
                  species_index_map: SpeciesIndexMap):
+        """
+
+        :param reaction_registry:
+        :param species_index_map:
+        """
+        # TODO: maybe, alternatively, accept a "ReactionSimulator" object as argument
 
         self.reaction_registry = reaction_registry      # Object of type "ReactionRegistry"
 

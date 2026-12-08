@@ -3,6 +3,8 @@ import numpy as np
 from life123.scipy_ode_solver import ScipyODE_Solver
 from life123.species_index_map import SpeciesIndexMap
 from life123.reaction_registry import ReactionRegistry
+from life123.reaction_simulator import ReactionSimulator
+from life123.species_registry import SpeciesRegistry
 
 
 
@@ -631,4 +633,269 @@ def test_solve_synthesis_reversible():
         result.y[1] + result.y[0],
         70.0,
         rtol=1e-10
+    )
+
+
+
+def test_solve_homodimerization_irreversible():
+    # Single reaction 2 A -> P,
+    # compared against the exact analytic solution obtained in test_reaction_simulator.py
+
+    rxn_reg = ReactionRegistry()
+
+    kF = 8.0
+
+    rxn_reg.add_reaction(
+        reactants=[(2, "A")],
+        products="P",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": kF}
+    )
+
+    # Deliberately reverse the usual species ordering.
+    species_map = SpeciesIndexMap(species_ids=["P", "A"])
+
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    # Ordering: P, A
+    y0 = np.array([0.0, 10.0])
+
+    # Previously validated half-time from Life123's
+    # MassAction_Analysis.half_time_homodimerization()
+    half_time = 0.00625
+
+    result = solver.solve(
+        initial_concentrations=y0,
+        t_span=(0.0, half_time),
+        method="RK45",
+        t_eval=np.array([0.0, half_time]),
+        rtol=1e-10,
+        atol=1e-12
+    )
+
+    assert result.success, result.message
+
+    expected = np.array([
+        [0.0, 2.5],       # P
+        [10.0, 5.0]       # A
+    ])
+    # Numeric values are the exact analytic values
+    # that originate from test_single_compartment_react_2()
+
+    np.testing.assert_allclose(
+        result.y, expected,
+        rtol=1e-8, atol=1e-11
+    )
+
+    # Check the conserved quantity: A + 2 P
+    np.testing.assert_allclose(
+        result.y[1, :] + 2 * result.y[0, :],
+        10.0,
+        rtol=1e-10
+    )
+
+
+
+########################################################################
+
+# HELPER FUNCTION
+def _compare_scipy_against_heun(
+        rxn_reg,
+        initial_conc :dict,
+        target_end_time :float,
+        heun_step :float,
+        rtol=1e-5, atol=1e-3):
+    """
+
+    :param rxn_reg:
+    :param initial_conc:
+    :param target_end_time:
+    :param heun_step:
+    :param rtol:
+    :param atol:
+    :return:
+    """
+    REFERENCE_METHOD = "heun"
+
+    # Set up the reference simulation
+    heun_sim = ReactionSimulator(
+        reaction_registry=rxn_reg,
+        method=REFERENCE_METHOD
+    )
+
+    heun_sim.set_conc(conc=initial_conc)
+
+    species_map = heun_sim.species_index_map
+    species_ids = tuple(species_map.index_to_species)
+
+    # Convert the initial concentrations into the required vector ordering
+    y0 = np.array(
+        [initial_conc[s] for s in species_ids],
+        dtype=float
+    )
+
+    # Set up and run SciPy
+    solver = ScipyODE_Solver(
+        reaction_registry=rxn_reg,
+        species_index_map=species_map
+    )
+
+    result = solver.solve(
+        initial_concentrations=y0,
+        t_span=(0.0, target_end_time),
+        method="RK45",
+        t_eval=np.array([0.0, target_end_time]),
+        rtol=1e-10,
+        atol=1e-12
+    )
+
+    assert result.success, result.message
+
+    # Run the independent Life123 Heun simulation
+    heun_sim.single_compartment_react(
+        initial_step=heun_step,
+        target_end_time=target_end_time,
+        variable_steps=False,
+        silent=True
+    )
+
+    # Retrieve the final Heun state as a dictionary
+    heun_final_dict = heun_sim.get_all_conc()
+
+    # Convert it to the same ordering as SciPy
+    heun_final = np.array(
+        [heun_final_dict[s] for s in species_ids]
+    )
+
+    # Compare the final states.
+    np.testing.assert_allclose(
+        result.y[:, -1],
+        heun_final,
+        rtol=rtol,
+        atol=atol
+    )
+
+    return result, species_ids
+
+
+########################################################################
+
+
+def test_solve_reaction_pair_unimolecular():
+
+    rxn_reg = ReactionRegistry(species_registry=SpeciesRegistry())
+
+    # Reaction 0: A <-> B
+    rxn_reg.add_reaction(
+        reactants="A",
+        products="B",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 9.0, "kR": 3.0}
+    )
+
+    # Reaction 1: B <-> C
+    rxn_reg.add_reaction(
+        reactants="B",
+        products="C",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 8.0, "kR": 4.0}
+    )
+
+    initial_conc = {
+        "A": 100.0,
+        "B": 0.0,
+        "C": 0.0
+    }
+
+    result, species_ids = _compare_scipy_against_heun(
+        rxn_reg=rxn_reg,
+        initial_conc=initial_conc,
+        target_end_time=0.01,
+        heun_step=0.0001,
+        rtol=1e-2, atol=1e-3
+    )
+    # Also worked in manual test:
+    #           target_end_time=0.0035,
+    #           heun_step=0.00000001,
+    #           rtol=1e-6, atol=1e-6
+
+    assert result.y.shape == (3, 2)
+
+    # Verify conservation of total material
+    np.testing.assert_allclose(
+        result.y.sum(axis=0),
+        100.0,
+        rtol=1e-10,
+        atol=1e-10
+    )
+
+
+def test_solve_reaction_pair_bimolecular():
+
+    rxn_reg = ReactionRegistry(species_registry=SpeciesRegistry())
+
+    # Reaction 0: A + B <-> C
+    rxn_reg.add_reaction(
+        reactants=["A", "B"],
+        products="C",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 0.02, "kR": 0.1}
+    )
+
+    # Reaction 1: C <-> D
+    rxn_reg.add_reaction(
+        reactants="C",
+        products="D",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 4.0, "kR": 0.5}
+    )
+
+    initial_conc = {
+        "A": 10.0,
+        "B": 8.0,
+        "C": 2.0,
+        "D": 1.0
+    }
+
+    result, species_ids = _compare_scipy_against_heun(
+        rxn_reg=rxn_reg,
+        initial_conc=initial_conc,
+        target_end_time=0.05,
+        heun_step=0.0005,
+        rtol=1e-4, atol=1e-5
+    )
+    # Also worked in manual test:
+    #         target_end_time=0.05,
+    #         heun_step=0.0000001,
+    #         rtol=1e-7, atol=1e-7
+
+    assert result.y.shape == (4, 2)
+
+    # Verify two independent conservation relationships:
+    #
+    # A + C + D = constant
+    # B + C + D = constant
+
+    species_idx = {s: i for i, s in enumerate(species_ids)}
+
+    A = result.y[species_idx["A"], :]
+    B = result.y[species_idx["B"], :]
+    C = result.y[species_idx["C"], :]
+    D = result.y[species_idx["D"], :]
+
+    np.testing.assert_allclose(
+        A + C + D,
+        13.0,
+        rtol=1e-10,
+        atol=1e-10
+    )
+
+    np.testing.assert_allclose(
+        B + C + D,
+        11.0,
+        rtol=1e-10,
+        atol=1e-10
     )
