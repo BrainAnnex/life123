@@ -718,12 +718,13 @@ def _compare_scipy_against_heun(
     :param atol:
     :return:
     """
-    REFERENCE_METHOD = "heun"
+    REFERENCE_METHOD = "heun"   # Or "forward_euler" or "analytic"
 
     # Set up the reference simulation
     heun_sim = ReactionSimulator(
         reaction_registry=rxn_reg,
-        method=REFERENCE_METHOD
+        method=REFERENCE_METHOD,
+        history_frequency=None
     )
 
     heun_sim.set_conc(conc=initial_conc)

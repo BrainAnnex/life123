@@ -217,7 +217,8 @@ class ReactionSimulator:
 
         self.reaction_step_diagnostics = None   # Internal data about a single reaction step
                                                 #   (taken in full OR aborted!)
-                                                #   Object of dataclass "ReactionStep"
+                                                #   Helper object of dataclass "ReactionStep"
+                                                #   that gets re-instantiated at every simulation step
 
         if history_frequency is None:
             self.conc_history = HistoryUniformConcentration(active=False)
@@ -408,9 +409,21 @@ class ReactionSimulator:
 
     def capture_conc_snapshot(self, caption="", step_count=None, extra=False) -> None:
         """
+        Make a record of the concentration values of all the species, and save it in the
+        system's concentration history.
+        Typically invoked at the end of a simulation step (after all concentrations have been updated),
+        or after manually setting or adjusting species concentrations.
 
-        :param caption:     [OPTIONAL]
-        :param step_count:  [OPTIONAL] Step count in the simulation
+        Previously-specified criteria (such as frequency of capture) are considered
+        as to weather to skip this capture, unless the `extra=True` argument is used to force a capture regardless.
+
+        The captured data is managed by the "HistoryUniformConcentration" object stored in `self.conc_history`
+
+        :param caption:     [OPTIONAL] String to save as a "caption" field,
+                                alongside the concentration values in the captured record
+        :param step_count:  [OPTIONAL] Step count in the simulation (used as a criterion as to weather
+                                to actually perform this capture,
+                                i.e. to possibly pare down the frequency of snapshot saving)
         :param extra:       [OPTIONAL] If True, it means that this is a special extra capture;
                                 the capture frequency will NOT considered in the
                                 decision about saving it, but a check will be performed
@@ -422,6 +435,7 @@ class ReactionSimulator:
         if not self.conc_history.to_capture(step_count, extra=extra):
             return
 
+        # The "HistoryUniformConcentration" object is consulted about which species we're saving history for
         data_snapshot = self.system.get_conc_as_dict(species_ids=self.conc_history.restrict_chemicals)
         '''
            EXAMPLE of data_snapshot:
@@ -440,11 +454,16 @@ class ReactionSimulator:
         stored as a dict in the object property `self.reaction_step_diagnostics.system_rxn_rates`,
         and save them in the ongoing table storing the "rate history".
 
+        The captured data is managed by the "HistoryReactionRate" object stored in `self.rate_history`
+
         Note: reaction rate history is regarded as akin to concentration history - something to periodically
               sample and record, separate from diagnostics
 
-        :param step_count:  [OPTIONAL] Step count in the simulation; used to possibly pare down the frequency of snapshot saving
-        :param caption:     [OPTIONAL] String to save as a caption field, alongside the rate fields
+        :param step_count:  [OPTIONAL] Step count in the simulation (used as a criterion as to weather
+                                to actually perform this capture,
+                                i.e. to possibly pare down the frequency of snapshot saving)
+        :param caption:     [OPTIONAL] String to save as a "caption" field,
+                                alongside the rate values in the captured record
         :param force:       [OPTIONAL] If True, take a snapshot regardless of step_count; default is False
         :param system_time: [OPTIONAL] If not specified, use the current SYSTEM TIME
         :return:            None
