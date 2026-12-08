@@ -3,7 +3,7 @@ import numpy as np
 from life123.scipy_ode_solver import ScipyODE_Solver
 from life123.species_index_map import SpeciesIndexMap
 from life123.reaction_registry import ReactionRegistry
-from life123.species_registry import SpeciesRegistry
+
 
 
 def test_CONSTRUCTOR_1():
@@ -18,7 +18,6 @@ def test_CONSTRUCTOR_1():
     assert solver.species_to_index == {}
     assert solver.reactions == ()
     assert solver.stoichiometric_matrix.shape == (0, 0)
-    assert solver._reaction_species == ()
 
 
     # Add a single species; still no reactions
@@ -31,7 +30,6 @@ def test_CONSTRUCTOR_1():
     assert solver.species_to_index == {"X": 0}
     assert solver.reactions == ()
     assert solver.stoichiometric_matrix.shape == (1, 0)
-    assert solver._reaction_species == ()
 
 
     # Add a reaction, not involving the previously-added species
@@ -56,14 +54,12 @@ def test_CONSTRUCTOR_1():
                      [ 1]   # B
                    ]
     assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
-    assert solver._reaction_species == (
-                                            {'A': 1, 'B': 2},    # For reaction 0
-                                       )
+
 
 
 def test_CONSTRUCTOR_multiple_reactions():
-    # Test whether the columns of the stoichiometric matrix, the reactions tuple, and the entries in _reaction_species
-    # all remain properly aligned.
+    # Test whether the columns of the stoichiometric matrix, and the reactions tuple,
+    # all remain properly aligned
 
     rxn_reg = ReactionRegistry()
 
@@ -133,22 +129,12 @@ def test_CONSTRUCTOR_multiple_reactions():
     assert solver.stoichiometric_matrix.shape == (5, 2)
     assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
 
-    # Species needed by each reaction's kinetic model.
-    #
-    # The species within each reaction are sorted alphabetically,
-    # independently of their ordering in SpeciesIndexMap.
-
-    assert solver._reaction_species == (
-        {"A": 3, "B": 1, "C": 4},       # Reaction 0
-        {"C": 4, "D": 0}                # Reaction 1
-    )
 
 
 def test_CONSTRUCTOR_catalysts():
     #   For a catalyzed reaction such as A + E -> B + E
     #   E is catalyst.  Consequently:
-    #       * E does not appear in the stoichiometric matrix.
-    #       * E MUST appear in _reaction_species, because its concentration may be required by the kinetic model.
+    #       * E does not appear in the stoichiometric matrix
 
     rxn_reg = ReactionRegistry()
 
@@ -166,12 +152,7 @@ def test_CONSTRUCTOR_catalysts():
         species_index_map=species_map
     )
 
-    # `E` must be included among the species needed for rate calculations
-    assert solver._reaction_species == (
-        {"A": 2, "B": 1, "E": 0} ,
-    )
-
-    # But the catalyst must have zero net stoichiometric coefficient.
+    # The catalyst must have zero net stoichiometric coefficient.
     expected_mat = np.array([
         [ 0],       # E
         [ 1],       # B
@@ -184,7 +165,7 @@ def test_CONSTRUCTOR_catalysts():
     # because the kinetic model might need its concentration.
     incomplete_map = SpeciesIndexMap(species_ids=["A", "B"])
 
-    with pytest.raises(ValueError, match="absent from SpeciesIndexMap"):
+    with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
         ScipyODE_Solver(
             reaction_registry=rxn_reg,
             species_index_map=incomplete_map
@@ -255,19 +236,11 @@ def test_CONSTRUCTOR_expanded_reaction():
     assert solver.stoichiometric_matrix.shape == (4, 2)
     assert np.array_equal(solver.stoichiometric_matrix, expected_mat)
 
-    # Each generated reaction must have all its participating
-    # species available to its kinetic model.
-
-    assert solver._reaction_species == (
-        {"E": 3, "ES*": 2, "S": 1},     # Reaction 0
-        {"E": 3, "ES*": 2, "P": 0}      # Reaction 1
-    )
-
 
 
 def test_compute_derivatives_no_reactions():
-    # Empty reaction registry
-    # This verifies both the empty-reaction case
+    # Empty reaction registry.
+    # This verifies both the empty-reaction case,
     # and the slightly more interesting case of an entirely empty system
 
     rxn_reg = ReactionRegistry()
@@ -299,7 +272,7 @@ def test_compute_derivatives_no_reactions():
 
 
 def test_compute_derivatives_single_irreversible_reaction():
-    # One irreversible mass-action reaction:
+    # One irreversible mass-action reaction A -> B:
     #   k_F=2.5 and A0=2
     #   Therefore: v = 5,  dA/dt = -5 , dB/dt = 5
 
@@ -320,7 +293,7 @@ def test_compute_derivatives_single_irreversible_reaction():
         species_index_map=species_map
     )
 
-    # [B] = 0.3, [X] = 9.0, [A] = 2.0
+    # [B] = 0.3,  [X] = 9.0,  [A] = 2.0
     y = np.array([0.3, 9.0, 2.0])
 
     dydt = solver.compute_derivatives(t=0.0, concentrations=y)
@@ -339,6 +312,7 @@ def test_compute_derivatives_single_reversible_reaction():
     # kF = 3, kR = 2
     # A0 = 2, B0 = 4
     # Therefore:   v = 3 * 2 - 2 * 4 = -2
+    # The reaction proceeds in the reverse direction.  So, dA/dt = 2 , dB/dt = -2
 
     rxn_reg = ReactionRegistry()
 
@@ -349,7 +323,7 @@ def test_compute_derivatives_single_reversible_reaction():
         kinetic_parameters={"kF": 3.0, "kR": 2.0}
     )
 
-    species_map = SpeciesIndexMap(species_ids=["B", "A"])
+    species_map = SpeciesIndexMap(species_ids=["B", "A"])   # Funky order on purpose
 
     solver = ScipyODE_Solver(
         reaction_registry=rxn_reg,
@@ -371,6 +345,7 @@ def test_compute_derivatives_single_reversible_reaction():
 
 def test_compute_derivatives_multiple_reactions():
     # 2 A + B -> C  and   C -> D
+    # Initial concentrations:    [A]=3, [B]=4, [C]=10, [D]=1
 
     rxn_reg = ReactionRegistry()
 
@@ -380,15 +355,15 @@ def test_compute_derivatives_multiple_reactions():
         products="C",
         reaction_model="mass action",
         kinetic_parameters={"kF": 2.0}
-    )
+    )       # dC/dt = 2.0 * 3**2 * 4 = 72.  ; dB/dt = -72.  ; dA/dt = -144.
 
-    # Reaction 1: C -> D
+    # Reaction 1:  C -> D
     rxn_reg.add_reaction(
         reactants="C",
         products="D",
         reaction_model="mass action",
         kinetic_parameters={"kF": 0.5}
-    )
+    )       # dD/dt = 0.5 * 10 = 5.  ; dC/dt = -5.
 
     assert rxn_reg.number_of_reactions() == 2
 
@@ -413,7 +388,7 @@ def test_compute_derivatives_multiple_reactions():
          0.0,       # X (uninvolved)
        -144.0,      # A
         +67.0       # C
-    ])
+    ])      # Note: the value for dC/dt is 72. - 5.
 
     np.testing.assert_allclose(dydt, expected)
 
@@ -451,5 +426,7 @@ def test_compute_derivatives_michaelis_menten():
          0.0,       # E (catalyst)
         -1.0        # S
     ])
+    # Note: V_max = 3. * 0.5 = 1.5
+    #       dP/dt = (V_max * S_conc) / (kM + S_conc) = (1.5 * 4) / (2. + 4.) = 1.0
 
     np.testing.assert_allclose(dydt, expected)

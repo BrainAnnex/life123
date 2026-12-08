@@ -22,7 +22,7 @@ class ScipyODE_Solver:
         # An integer that represents a "mutation counter update" in the Reaction Registry
         self._registry_version = reaction_registry.version
 
-        # Snapshot the species ordering used by the concentration vector
+        # Snapshot the species ORDERING used by the concentration vector
         self.species_ids = tuple(species_index_map.index_to_species)    # EXAMPLE: ("X", "A", "B")
 
         self.species_to_index = {
@@ -54,43 +54,20 @@ class ScipyODE_Solver:
                 f"{self.stoichiometric_matrix.shape}; expected {expected_shape}"
             )
 
-        # Precompile the species/index pairs needed by each reaction's kinetic model.
-        # This includes catalysts, which are needed for rate calculations even though
-        # they do not appear in the stoichiometric matrix
-        # EXAMPLE:
-        #    (
-        #        {"A": 1, "B": 12, "C": 4},     # Reaction 0
-        #        {"C": 4, "D": 0}               # Reaction 1
-        #    )
 
-        # NOTE about catalysts:
-        #   For a catalyzed reaction such as A + E -> B + E
-        #   E is catalyst.  Consequently:
-        #       * E does not appear in the stoichiometric matrix.
-        #       * E MUST appear in _reaction_species, because its concentration may be required by the kinetic model.
-        self._reaction_species = []
+        # Ensure that every species involved in each reaction,
+        # including catalysts, is represented in SpeciesIndexMap.
+        for reaction_idx, rxn in enumerate(self.reactions):
 
-        for rxn_idx, rxn in enumerate(self.reactions):
+            involved_species = rxn.stoichiometry.get_all_species_ids()  # A set
 
-            involved_species = rxn.stoichiometry.get_all_species_ids()
-
-            missing_species = sorted(
-                involved_species.difference(self.species_to_index)
-            )
+            missing_species = involved_species.difference(self.species_to_index.keys())
 
             if missing_species:
                 raise ValueError(
-                    f"ScipyODE_Solver instantiation: Reaction {rxn_idx} references species {missing_species} "
-                    f"that are absent from SpeciesIndexMap"
+                    f"ScipyODE_Solver instantiation: Reaction {reaction_idx} references species {sorted(missing_species)}, "
+                    f"which are absent from the SpeciesIndexMap"
                 )
-
-            species_indices = { species_id : self.species_to_index[species_id]
-                                    for species_id in sorted(involved_species)
-                              }
-
-            self._reaction_species.append(species_indices)
-
-        self._reaction_species = tuple(self._reaction_species)
 
 
 
@@ -107,50 +84,55 @@ class ScipyODE_Solver:
 
 
 
-    def compute_derivatives(self, t, concentrations) -> np.ndarray:
+    def compute_derivatives(self, t, concentrations :np.ndarray) -> np.ndarray:
         """
         Compute the instantaneous derivatives of all species concentrations.
 
         This is the function supplied to SciPy's solve_ivp().
 
         :param t:                 Current simulation time (required by SciPy).
-                                  Currently unused: the Life123 kinetic models
+                                  Currently UNUSED: the Life123 kinetic models
                                   are autonomous (no explicit time dependence).
 
         :param concentrations:    1-D array of current species concentrations,
                                   in SpeciesIndexMap ordering.
+                                  (as stored in self.species_ids)
 
-        :return:                  1-D NumPy array of concentration derivatives,
+        :return:                  1-D NumPy array of concentration time derivatives,
                                   in the same species ordering.
         """
 
         self._check_registry_version()
 
         y = np.asarray(concentrations, dtype=float)
+        # Converts an array-like input (such as a list, tuple, or existing array) into a NumPy ndarray
+        # without making a copy in memory if the input is already a compatible ndarray.
+        # Used to guarantee that a variable is a NumPy array,
+        # while avoiding the performance and memory overhead of duplicating existing arrays
 
         if y.ndim != 1 or len(y) != len(self.species_ids):
             raise ValueError(
-                f"Expected a 1-D concentration vector containing "
+                f"compute_derivatives(): Expected a 1-D concentration vector containing "
                 f"{len(self.species_ids)} species; received shape {y.shape}"
             )
 
-        # Calculate the instantaneous velocity of every reaction.
+        # Convert the entire system state into a dictionary:
+        # species ID -> current concentration
+        conc_dict = {
+            species_id: y[index]
+            for index, species_id in enumerate(self.species_ids)
+        }
+
+
+        # Calculate the instantaneous velocity of every reaction
         reaction_rates = np.empty(len(self.reactions), dtype=float)
 
-        for j, (rxn, species_indices) in enumerate(
-                zip(self.reactions, self._reaction_species)):
-
-            # Construct the concentration dictionary for this reaction.
-            # species_indices is a dictionary: species ID -> vector index.
-            conc_dict = {
-                species_id: y[index]
-                for species_id, index in species_indices.items()
-            }
-
-            # Determine this reaction's instantaneous net velocity.
+        for j, rxn in enumerate(self.reactions):
+            # Determine this reaction's instantaneous net velocity
             reaction_rates[j] = rxn.determine_reaction_rate(
                 conc_dict=conc_dict
             )
+
 
         # Combine the reaction velocities into the system-wide
         # concentration derivatives
