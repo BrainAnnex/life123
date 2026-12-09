@@ -708,6 +708,8 @@ class ReactionSimulator:
 
 
 
+
+
     ###########   THE MAIN SIMULATION SEQUENCE STARTS HERE   ###########
 
 
@@ -724,34 +726,41 @@ class ReactionSimulator:
 
         Collect up concentration/rate history, and optionally diagnostic data
 
-        :param duration:        [OPTIONAL] The overall time advance for the reactions (it may be exceeded in case of variable steps)
-        :param target_end_time: [OPTIONAL] The final time at which to stop the reaction; it may be exceeded in case of variable steps
-                                    If both `target_end_time` and `duration` are specified, an error will result
+        :param duration:
+                [OPTIONAL] The overall time advance for the reactions (it may be exceeded in case of variable steps)
+        :param target_end_time:
+                [OPTIONAL] The final time at which to stop the reaction; it may be exceeded in case of variable steps
+                If both `target_end_time` and `duration` are specified, an error will result
 
-        :param initial_step:    [OPTIONAL] The suggested size of the first step (it might be reduced automatically,
-                                    in case of "hard" errors resulting from overly-large steps)
+        :param initial_step:
+                [OPTIONAL] The suggested size of the first step (it might be reduced automatically,
+                in case of "hard" errors resulting from overly-large steps).
+                If using SciPy solvers, this value is used as used as the initial step size (`first_step`)
 
-        :param stop:            [OPTIONAL] Pair of the form (termination_keyword, termination_parameter), to indicate
-                                    the criterion to use to stop the reaction.
-                                    Only applicable to Life123 native solvers
-                                    EXAMPLES:
-                                        ("conc_below", (chem_name, conc))  Stop when conc first dips below
-                                        ("conc_above", (chem_name, conc))  Stop when conc first rises above
+        :param stop:
+                [OPTIONAL] Pair of the form (termination_keyword, termination_parameter), to indicate
+                the criterion to use to stop the reaction.
+                Only applicable to Life123 native solvers
+                EXAMPLES:
+                    ("conc_below", (chem_name, conc))  Stop when conc first dips below
+                    ("conc_above", (chem_name, conc))  Stop when conc first rises above
 
-                                        TODO: add more options, such as
-                                        ("before_time", t)                  Stop just before the given target time
-                                        ("after_time", t)                   Stop just after the given target time
-                                        ("equilibrium", tolerance)          Stop when equilibrium reached
+                    TODO: add more options, such as
+                    ("before_time", t)                  Stop just before the given target time
+                    ("after_time", t)                   Stop just after the given target time
+                    ("equilibrium", tolerance)          Stop when equilibrium reached
 
-        :param n_steps:         [OPTIONAL] The desired number of steps
-                                    Only applicable to Life123 native solvers
+        :param n_steps:
+                [OPTIONAL] The desired number of steps.
+                Only applicable to Life123 native solvers
 
-        :param max_steps:       [OPTIONAL] Max numbers of steps; if reached, it'll terminate regardless of any other criteria
-                                    Only applicable to Life123 native solvers
+        :param max_steps:
+                [OPTIONAL] Max numbers of steps; if reached, it'll terminate regardless of any other criteria.
+                Only applicable to Life123 native solvers
 
         :param variable_steps:
                 [OPTIONAL] If True (default), the steps sizes will get automatically adjusted, based on thresholds.
-                Only applicable to Life123 native solvers: SciPy solvers are, for now, all variable-steps
+                Only applicable to Life123 native solvers: SciPy solvers, for now, always adaptive time stepping
         :param explain_variable_steps:
                 [OPTIONAL] If not None, a brief explanation is printed about how the variable step sizes were chosen,
                 when the System time inside that range;
@@ -764,9 +773,15 @@ class ReactionSimulator:
                 to inform the user of the current status
 
         :return:
-                If `variable_steps` is True, return a dictionary containing the key "recommended_next_step";
+                If `variable_steps` is True, or if using one of the SciPy solvers,
+                return a dictionary containing the key "recommended_next_step";
                 otherwise, return None
-                Note: the object attributes self.system.system_state and self.system_time get updated
+                In the case of SciPy solvers, this value is NOT not an actual next-step recommendation from SciPy;
+                it is the last accepted step size, which serves as a simply a sensible initial guess for a subsequent simulation interval
+
+                Note: the object attributes `self.system.system_state` and `self.system_time` get updated.
+                If using one of the SciPy solvers, the complete SciPy OdeResult is available
+                through `self.scipy_result`
         """
 
         # Default values
@@ -783,6 +798,18 @@ class ReactionSimulator:
             if stop is not None:
                 raise NotImplementedError(
                     f"single_compartment_react(): The `stop` argument is not "
+                    f"yet supported with the SciPy-based methods (such as '{self.method}')"
+                )
+
+            if n_steps is not None:
+                raise NotImplementedError(
+                    f"single_compartment_react(): The `n_steps` argument is not "
+                    f"yet supported with the SciPy-based methods (such as '{self.method}')"
+                )
+
+            if max_steps is not None:
+                raise NotImplementedError(
+                    f"single_compartment_react(): The `max_steps` argument is not "
                     f"yet supported with the SciPy-based methods (such as '{self.method}')"
                 )
 
@@ -864,6 +891,19 @@ class ReactionSimulator:
         t_start = time.perf_counter()
         t_report = t_start
         report_interval *= 60.      # Convert to seconds
+
+
+
+        # SciPy integration follows a separate pathway:
+        # it performs the entire integration in one call, then transfers
+        # the accepted intermediate states into the Life123 system/history.
+        if self.solver == "scipy":
+            return self._single_compartment_react_scipy(
+                target_end_time=target_end_time,
+                initial_step=initial_step,
+                silent=silent,
+                start_wall_time=t_start
+            )
 
 
         try:
@@ -966,6 +1006,191 @@ class ReactionSimulator:
 
         if variable_steps:
             return {"recommended_next_step": f"{recommended_next_step:.5g}"}
+
+
+
+    def _single_compartment_react_scipy(self,
+                                        target_end_time,
+                                        initial_step=None,
+                                        silent=False,
+                                        start_wall_time=None):
+        """
+        Helper function to run SciPy and transfer the accepted states into Life123.
+
+        Perform a complete single-compartment reaction simulation using
+        SciPy's solve_ivp() with the RK45 integration method.
+
+        SciPy determines its own adaptive integration steps. Each accepted
+        step is subsequently transferred into the Life123 system state,
+        with the corresponding concentration and reaction-rate histories
+        being captured.
+
+        :param target_end_time: Final simulation time.
+        :param initial_step:    [OPTIONAL] Initial step size, passed to SciPy
+                                    as its `first_step` parameter.
+        :param silent:          Suppress the final summary message.
+        :param start_wall_time: [OPTIONAL] Starting wall-clock time,
+                                    for reporting elapsed execution time.
+
+        :return: Dictionary containing `recommended_next_step`, based on
+                     the last accepted SciPy step size.
+                     The full SciPy OdeResult is also saved as self.scipy_result.
+        """
+
+        # Ensure that the system's species indexing reflects the latest
+        # contents of the ReactionRegistry.
+        self.ensure_synchronized_with_reaction_registry()
+
+        # Instantiate a fresh solver for the current reaction network.
+        scipy_solver = ScipyODE_Solver(
+            reaction_registry=self.reaction_registry,
+            species_index_map=self.species_index_map
+        )
+
+        # Capture the initial system state and time.
+        t_start = self.system_time
+        y0 = self.system.system_state.copy()
+
+        # Pass the user's initial_step to SciPy, if supplied.
+        solver_options = {}
+
+        if initial_step is not None:
+            solver_options["first_step"] = min(
+                initial_step, target_end_time - t_start
+            )
+
+        # Perform the complete integration.
+        # IMPORTANT: t_eval=None means that SciPy returns its accepted
+        # internal integration points, which we want to preserve.
+        result = scipy_solver.solve(
+            initial_concentrations=y0,
+            t_span=(t_start, target_end_time),
+            method="RK45",
+            t_eval=None,
+            **solver_options
+        )
+
+        # Keep the original SciPy result available for later inspection,
+        # including in case the integration fails partway through.
+        self.scipy_result = result
+
+        # Number of successfully accepted integration steps transferred
+        # into the Life123 simulation so far.
+        step_count = 0
+
+        # Process each accepted SciPy integration step.
+        for i in range(1, len(result.t)):
+
+            t_previous = result.t[i - 1]
+            t_current = result.t[i]
+            delta_time = t_current - t_previous
+
+            # State at the BEGINNING of this accepted integration step.
+            concentrations_before = result.y[:, i - 1]
+
+            # State at the END of this accepted integration step.
+            concentrations_after = result.y[:, i]
+
+            # ---------------------------------------------------------
+            #  PART 1:  Capture the reaction rates at the START of step
+            # ---------------------------------------------------------
+
+            # Re-instantiate the ReactionStep helper, as done in
+            # the existing Life123 stepping machinery.
+            self.reaction_step_diagnostics = ReactionStep(
+                delta_time=delta_time
+            )
+
+            # Calculate the instantaneous rate of every reaction,
+            # using the system state at the beginning of this step.
+            reaction_rates = scipy_solver.compute_reaction_rates(
+                concentrations_before
+            )
+
+            # Store the rates, indexed by their reaction indexes.
+            # Note: the reaction rates are recalculated at the beginning of each accepted step.
+            # We don't need to record every rate evaluation made internally by RK45;
+            # those include intermediate Runge-Kutta stages that aren't actual accepted system states.
+            self.reaction_step_diagnostics.system_rxn_rates = {
+                rxn_index: float(rate)
+                for rxn_index, rate in enumerate(reaction_rates)
+            }
+
+            # Keep the system time aligned with the beginning of the step.
+            self.system_time = t_previous
+
+            # Always save the initial rate snapshot.
+            # Subsequent snapshots follow the existing history frequency.
+            self.capture_rate_snapshot(
+                step_count=step_count,
+                force=(step_count == 0),
+                system_time=t_previous
+            )
+
+            # ---------------------------------------------------------
+            #  PART 2:  Update the system state and system time
+            # ---------------------------------------------------------
+
+            # Preserve the previous state, as in the existing simulator.
+            self.previous_system = self.system.system_state.copy()
+
+            # Update the system concentrations in place
+            # Note: this is used in lieu of invoking set_system_state().
+            # This avoids introducing an extra non-negativity assertion at every accepted SciPy step.
+            # TODO: Positivity enforcement remains a separate issue to be addressed.
+            self.system.system_state[:] = concentrations_after
+
+            # Advance the global simulation time.
+            self.system_time = t_current
+
+            step_count += 1
+
+            # ---------------------------------------------------------
+            #  PART 3:  Capture concentrations at the END of the step
+            # ---------------------------------------------------------
+
+            self.capture_conc_snapshot(step_count=step_count)
+
+        # Check whether SciPy successfully completed the requested interval.
+        # In case of failure, the accepted intermediate states above have
+        # already been transferred into Life123.
+        if not result.success:
+            raise RuntimeError(
+                f"ScipyODE_Solver failed to complete the integration: "
+                f"{result.message}"
+            )
+
+        # One final concentration snapshot, following the convention
+        # of the existing single_compartment_react() method.
+        self.capture_conc_snapshot(
+            step_count=step_count,
+            caption="last reaction step",
+            extra=True
+        )
+
+        self.conc_history.set_caption_last_snapshot("last reaction step")
+
+        # The last accepted step size is a convenient starting-point
+        # estimate if another integration interval is subsequently requested.
+        # This is the last accepted interval, not an actual next-step recommendation from SciPy;
+        # solve_ivp() doesn't expose that recommendation through its public result object.
+        # This is simply a sensible initial guess for a subsequent simulation interval.
+
+        recommended_next_step = result.t[-1] - result.t[-2]
+
+        if not silent:
+            if start_wall_time is not None:
+                elapsed = time.perf_counter() - start_wall_time
+                print(
+                    f"{step_count} accepted RK45 steps taken "
+                    f"in {elapsed:.3f} sec"
+                )
+
+            print(f"System Time is now: {self.system_time:,.5g}")
+
+        return {
+            "recommended_next_step": float(recommended_next_step)
+        }
 
 
 

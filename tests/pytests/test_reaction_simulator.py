@@ -3267,3 +3267,134 @@ def test_norm_D():
     delta =    np.array([-2.56160549,   -0.03542113,   2.59702662,   1.36089356,  -1.36089356])
     result = rd.norm_D(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
     assert np.allclose(result, 37.64942285399873)
+
+
+
+
+############################################################################3
+
+def test_single_compartment_react_scipy():
+    # This test will verify not just the final answer,
+    # but also that the intermediate SciPy steps have actually been transferred
+    # into Life123's two history objects (for concentrations and reaction rates)
+    # and in `reaction_step_diagnostics`
+
+    rxns = ReactionRegistry()
+
+    # Reversible reaction A <-> P
+    rxns.add_reaction(
+        reactants="A",
+        products="P",
+        reaction_model="mass action",
+        kinetic_parameters={"kF": 3.0, "kR": 2.0}
+    )
+
+    sim = ReactionSimulator(
+        reaction_registry=rxns,
+        method="RK45",
+        history_frequency=1
+    )
+
+    sim.set_conc(conc={"A": 80.0, "P": 10.0})
+
+    # Use a short integration interval.
+    # Also verify that `variable_steps=False`
+    # do not interfere with SciPy's adaptive stepping.
+    return_data = sim.single_compartment_react(
+        target_end_time=0.2,
+        variable_steps=False,
+        silent=True
+    )
+
+    result = sim.scipy_result
+
+    assert result.success, result.message
+
+    # -----------------------------------------------------
+    # 1. Overall integration
+    # -----------------------------------------------------
+
+    assert sim.system_time == pytest.approx(0.2)
+
+    assert result.t[0] == pytest.approx(0.0)
+    assert result.t[-1] == pytest.approx(0.2)
+
+    assert result.y.shape == (2, len(result.t))
+
+    # Species order: A, P
+    a_idx = sim.species_index_map.index_of("A")
+    p_idx = sim.species_index_map.index_of("P")
+
+    # Compare with the independently known analytic solution.
+    expected_P = 54.0 - 44.0 * np.exp(-5.0 * 0.2)
+    expected_A = 90.0 - expected_P
+
+    final_state = sim.system.system_state
+
+    assert final_state[a_idx] == pytest.approx(expected_A, rel=1e-3)
+    assert final_state[p_idx] == pytest.approx(expected_P, rel=1e-3)
+
+    # Check that the simulator's final state matches SciPy's result.
+    np.testing.assert_allclose(
+        final_state,
+        result.y[:, -1]
+    )
+
+    # -----------------------------------------------------
+    # 2. Concentration history
+    # -----------------------------------------------------
+
+    conc_history = sim.get_history()
+
+    # With history_frequency=1, we expect:
+    # - One initial snapshot (from set_conc)
+    # - One snapshot for every accepted SciPy step
+    assert len(conc_history) == len(result.t)
+
+    assert conc_history["SYSTEM TIME"].iloc[0] == pytest.approx(0.0)
+    assert conc_history["SYSTEM TIME"].iloc[-1] == pytest.approx(0.2)
+
+    # -----------------------------------------------------
+    # 3. Reaction-rate history
+    # -----------------------------------------------------
+
+    rate_history = sim.get_rate_history()
+
+    # One rate snapshot for each accepted step.
+    assert len(rate_history) == len(result.t) - 1
+
+    # The first rate is recorded at t=0.
+    # The last rate corresponds to the beginning of the last step.
+    np.testing.assert_allclose(
+        rate_history["SYSTEM TIME"].to_numpy(),
+        result.t[:-1]
+    )
+
+    # -----------------------------------------------------
+    # 4. Last-step diagnostics
+    # -----------------------------------------------------
+
+    last_delta_time = result.t[-1] - result.t[-2]
+
+    assert sim.reaction_step_diagnostics.delta_time == pytest.approx(
+        last_delta_time
+    )
+
+    # The recorded rate corresponds to the state at the
+    # beginning of the last accepted step.
+    A_before = result.y[a_idx, -2]
+    P_before = result.y[p_idx, -2]
+
+    expected_rate = 3.0 * A_before - 2.0 * P_before
+
+    assert sim.reaction_step_diagnostics.system_rxn_rates[0] == pytest.approx(
+        expected_rate
+    )
+
+    # -----------------------------------------------------
+    # 5. Return value
+    # -----------------------------------------------------
+
+    assert "recommended_next_step" in return_data
+    assert return_data["recommended_next_step"] == pytest.approx(last_delta_time)
+
