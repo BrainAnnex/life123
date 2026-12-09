@@ -137,15 +137,21 @@ class UniformCompartment:
 
 
 
-    def get_system_conc(self) -> np.array:
+    def get_system_conc(self, clone=False) -> np.array:
         """
         Retrieve the concentrations of ALL the species as a Numpy array
+
+        :param clone:   [OPTIONAL] If True, an independent copy of the array is made first.
+                            Default is False
 
         :return:        A Numpy array with the concentrations of ALL the species,
                         in their index order
                             EXAMPLE:  array([12.3, 4.56, 0.12])
                                       The 0-th chemical has concentration 12.3, and so on...
         """
+        if clone:
+            return self.system_state.copy()
+
         return self.system_state
 
 

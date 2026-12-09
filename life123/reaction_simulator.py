@@ -297,9 +297,9 @@ class ReactionSimulator:
             self.system = uniform_compartment
         else:
             self.system = UniformCompartment(species_index_map=self.species_index_map,
-                                            species_registry=self.species_registry,
-                                            sync_func=self.ensure_synchronized_with_reaction_registry,
-                                            macromolecules=macromolecules)
+                                             species_registry=self.species_registry,
+                                             sync_func=self._ensure_synchronized_with_reaction_registry,
+                                             macromolecules=macromolecules)
 
 
         # Build the needed indexes, based on the reactions, and on macromolecules
@@ -358,7 +358,7 @@ class ReactionSimulator:
         :param species_id:  The id of a species
         :return:            The current system concentration of the above species
         """
-        self.ensure_synchronized_with_reaction_registry()
+        self._ensure_synchronized_with_reaction_registry()
         return self.system.get_species_conc(species_id)
 
 
@@ -539,14 +539,14 @@ class ReactionSimulator:
     #####################################################################################################
 
 
-    def ensure_synchronized_with_reaction_registry(self) -> None:
+    def _ensure_synchronized_with_reaction_registry(self) -> None:
         """
-        For "lazy synchronization" with external mutation in the reaction registry
+        For "lazy synchronization" (i.e. "as needed") with external mutation in the reaction registry.
 
-        :return:
+        :return:    None
         """
         if self._reaction_registry_version != self.reaction_registry.version:
-            #print("************ ensure_synchronized_with_reaction_registry(): OUT OF SYNCH DETECTED!")
+            #print("************ _ensure_synchronized_with_reaction_registry(): OUT OF SYNCH DETECTED!")
             self._synchronize_species()
             self._reaction_registry_version = self.reaction_registry.version
 
@@ -1013,15 +1013,16 @@ class ReactionSimulator:
                                         target_end_time,
                                         initial_step=None,
                                         silent=False,
+                                        method="RK45",
                                         start_wall_time=None):
         """
         Helper function to run SciPy and transfer the accepted states into Life123.
 
         Perform a complete single-compartment reaction simulation using
-        SciPy's solve_ivp() with the RK45 integration method.
+        SciPy's solve_ivp() with the specified integration method.
 
-        SciPy determines its own adaptive integration steps. Each accepted
-        step is subsequently transferred into the Life123 system state,
+        SciPy determines its own adaptive integration steps. Each "ACCEPTED STEP" 
+        is subsequently transferred into the Life123 system state,
         with the corresponding concentration and reaction-rate histories
         being captured.
 
@@ -1029,19 +1030,20 @@ class ReactionSimulator:
         :param initial_step:    [OPTIONAL] Initial step size, passed to SciPy
                                     as its `first_step` parameter.
         :param silent:          Suppress the final summary message.
+        :param method:          [OPTIONAL] Currently only "RK45" is supported
         :param start_wall_time: [OPTIONAL] Starting wall-clock time,
                                     for reporting elapsed execution time.
 
-        :return: Dictionary containing `recommended_next_step`, based on
+        :return: Dictionary containing the key `recommended_next_step`, based on
                      the last accepted SciPy step size.
                      The full SciPy OdeResult is also saved as self.scipy_result.
         """
 
         # Ensure that the system's species indexing reflects the latest
         # contents of the ReactionRegistry.
-        self.ensure_synchronized_with_reaction_registry()
+        self._ensure_synchronized_with_reaction_registry()
 
-        # Instantiate a fresh solver for the current reaction network.
+        # Instantiate a fresh Scipy solver for the current reaction network
         scipy_solver = ScipyODE_Solver(
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map
@@ -1049,26 +1051,26 @@ class ReactionSimulator:
 
         # Capture the initial system state and time.
         t_start = self.system_time
-        y0 = self.system.system_state.copy()
+        y0 = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array of concentrations
 
-        # Pass the user's initial_step to SciPy, if supplied.
+        # Used to pass the user's `initial_step` to SciPy
         solver_options = {}
 
         if initial_step is not None:
             solver_options["first_step"] = min(
                 initial_step, target_end_time - t_start
-            )
+            )   # The initial_step cannot exceed the requested simulation duration!
 
         # Perform the complete integration.
         # IMPORTANT: t_eval=None means that SciPy returns its accepted
-        # internal integration points, which we want to preserve.
+        # internal integration points ("accepted steps"), which we want to preserve
         result = scipy_solver.solve(
             initial_concentrations=y0,
             t_span=(t_start, target_end_time),
-            method="RK45",
+            method=method,
             t_eval=None,
             **solver_options
-        )
+        )   # SciPy OdeResult object, containing the numerical solution and integration diagnostics
 
         # Keep the original SciPy result available for later inspection,
         # including in case the integration fails partway through.
@@ -1079,23 +1081,23 @@ class ReactionSimulator:
         step_count = 0
 
         # Process each accepted SciPy integration step.
-        for i in range(1, len(result.t)):
+        for i in range(1, len(result.t)):   # Iterate from 1 to length-1
 
             t_previous = result.t[i - 1]
             t_current = result.t[i]
             delta_time = t_current - t_previous
 
-            # State at the BEGINNING of this accepted integration step.
+            # Array of values at the BEGINNING of this accepted integration step.
             concentrations_before = result.y[:, i - 1]
 
-            # State at the END of this accepted integration step.
+            # Array of values at the END of this accepted integration step.
             concentrations_after = result.y[:, i]
 
-            # ---------------------------------------------------------
-            #  PART 1:  Capture the reaction rates at the START of step
-            # ---------------------------------------------------------
+            # -------------------------------------------------------------
+            #  PART 1:  Capture the reaction rates at the START of the step
+            # -------------------------------------------------------------
 
-            # Re-instantiate the ReactionStep helper, as done in
+            # Re-instantiate the `ReactionStep` helper class, as done in
             # the existing Life123 stepping machinery.
             self.reaction_step_diagnostics = ReactionStep(
                 delta_time=delta_time
@@ -1105,15 +1107,15 @@ class ReactionSimulator:
             # using the system state at the beginning of this step.
             reaction_rates = scipy_solver.compute_reaction_rates(
                 concentrations_before
-            )
+            )       # 1-D array of reaction rates, in ReactionRegistry ordering
 
             # Store the rates, indexed by their reaction indexes.
-            # Note: the reaction rates are recalculated at the beginning of each accepted step.
-            # We don't need to record every rate evaluation made internally by RK45;
-            # those include intermediate Runge-Kutta stages that aren't actual accepted system states.
+            # Note: the reaction rates are recalculated at the beginning of each SciPy "accepted step".
+            # We don't need to record every rate evaluation made internally by the SciPy method
+            # (such as intermediate Runge-Kutta stages that aren't actual accepted system states)
             self.reaction_step_diagnostics.system_rxn_rates = {
                 rxn_index: float(rate)
-                for rxn_index, rate in enumerate(reaction_rates)
+                    for rxn_index, rate in enumerate(reaction_rates)
             }
 
             # Keep the system time aligned with the beginning of the step.
@@ -1132,7 +1134,7 @@ class ReactionSimulator:
             # ---------------------------------------------------------
 
             # Preserve the previous state, as in the existing simulator.
-            self.previous_system = self.system.system_state.copy()
+            self.previous_system = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array
 
             # Update the system concentrations in place
             # Note: this is used in lieu of invoking set_system_state().
@@ -1232,7 +1234,7 @@ class ReactionSimulator:
 
 
         # Update the System State
-        self.previous_system = self.system.system_state.copy()   # Clone the earlier state (note: this is used for adaptive time steps. TODO: maybe jettison for fixed steps)
+        self.previous_system = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array   # Clone the earlier state (note: this is used for adaptive time steps. TODO: maybe jettison for fixed steps)
         self.system.system_state += delta_concentrations
         if min(self.system.system_state) < 0:    # Check for negative concentrations. TODO: redundant, since reaction_step_common() now does that
             print(f"***********  SYSTEM STATE ERROR: FAILED TO CATCH negative concentration "
@@ -2327,7 +2329,7 @@ class ReactionSimulator:
         #species_id_set = self.reaction_registry.get_species_in_single_reaction(rxn_index)
         #self.system.add_species(species_id_set)
 
-        self.ensure_synchronized_with_reaction_registry()
+        self._ensure_synchronized_with_reaction_registry()
         return rxn_index
 
 

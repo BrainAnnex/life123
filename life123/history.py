@@ -86,19 +86,20 @@ class History:
 
 
 
-    def to_capture(self, step_count=None, extra=False) -> bool:
+    def to_capture(self, step_count:int|None =None, extra=False) -> bool:
         """
-        Return True if various criteria indicate that a snapshot should be taken at the give step_count;
+        Return True if various criteria indicate that a snapshot should be taken at the give `step_count`;
         False otherwise
 
         Note that when step_count is 0 there's no capture, unless the frequency is 1
 
         :param step_count:  None means always capture
-        :param extra:       [OPTIONAL] If True, it means that this is a special extra capture;
+        :param extra:       [OPTIONAL] If True, it means that this is a "special extra capture";
                                 the capture frequency will NOT considered in the
-                                decision about saving it, but an extra check will be performed
+                                decision about saving it, but an additional check will be performed
                                 to make sure it's not a duplicate of the earlier capture
-        :return:
+        :return:            True if, based on various criteria, a snapshot should be taken at the give `step_count`;
+                                False otherwise
         """
         if step_count is None:
             return True
@@ -107,7 +108,7 @@ class History:
             return False
 
         if extra and (step_count == self.step_of_last_snapshot):
-            return False     # In the case of special extra snapshots, make sure we didn't already take it
+            return False     # In the case of a "special extra" snapshot, make sure we didn't already take it
 
         if (self.capture_frequency == 1) or extra:
             return True
