@@ -126,31 +126,41 @@ class ReactionSimulator:
                                 If passed, cannot pass either of the args `reactions` (an object that contains `species_data`)
                                 nor `names` (names are contained in the `species_data` object)
 
-        :param diagnostics: [OPTIONAL] Object of type "Diagnostics".
-                                If not passed, and if `enable_diagnostics` is True, it gets automatically instantiated.
-        :param enable_diagnostics: [OPTIONAL] If True, the diagnostics mode is turned on - and will remain on unless explicitly
-                                        disabled by a call to pause_diagnostics();
-                                        if False (default), no action taken
-        :param history_frequency:   [OPTIONAL] If not None, both concentration and rate history are turned on;
-                                        the number indicates how often to capture a snapshot of the data.
-                                        For finer control, use the method enable_history()
-        :param method:      [OPTIONAL] One of the following strings:
-                                Solvers provided natively by Life123:
-                                    * "forward_euler"
-                                    * "heun"
-                                    * "analytic"
-                                Solvers based on SciPy:
-                                    * "RK45"
-                                If "analytic", exact analytical solutions are used whenever possible, on a reaction-by-reaction case;
-                                failing that, fall back to forward Euler
-        :param preset:      [OPTIONAL] String with name of a standard preset
-                                that can be specified to make the time resolution finer or coarser;
-                                it will stay in effect from now on, unless explicitly changed later.
-                                Available values (in generally-increasing speed):
-                                    'heavy_brakes', 'slower', 'slow', 'mid' (default), 'fast'
-        :param temp:        [OPTIONAL] Temperature in Kelvins.  Default is 298.15 K (25 C)
-        :param species_ids: [OPTIONAL] A single id, or list or tuple of id's, of the species.
-                                (note: providing a list allows one to make the species appear in a particular desired order)
+        :param diagnostics:
+                [OPTIONAL] Object of type "Diagnostics".
+                If not passed, and if `enable_diagnostics` is True, it gets automatically instantiated.
+                Only applicable to the solvers provided natively by Life123
+        :param enable_diagnostics:
+                [OPTIONAL] If True, the diagnostics mode is turned on - and will remain on unless explicitly
+                disabled by a call to pause_diagnostics();
+                if False (default), no action taken.
+                Only applicable to the solvers provided natively by Life123
+        :param history_frequency:
+                [OPTIONAL] If not None, both concentration and rate history are turned on;
+                the number indicates how often to capture a snapshot of the data.
+                For finer control, use the method enable_history()
+        :param method:
+                [OPTIONAL] One of the following strings:
+                Solvers provided natively by Life123:
+                    * "forward_euler"
+                    * "heun"
+                    * "analytic"
+                Solvers based on SciPy's solve_ivp(), with adaptive time steps:
+                    * "RK45"
+                If "analytic", exact analytical solutions are used whenever possible, on a reaction-by-reaction case;
+                failing that, fall back to forward Euler
+        :param preset:
+                [OPTIONAL] String with name of a standard preset
+                that can be specified to make the time resolution finer or coarser;
+                it will stay in effect from now on, unless explicitly changed later.
+                Available values (in generally-increasing speed):
+                    'heavy_brakes', 'slower', 'slow', 'mid' (default), 'fast'
+                Only applicable to the solvers provided natively by Life123
+        :param temp:
+                [OPTIONAL] Temperature in Kelvins.  Default is 298.15 K (25 C)
+        :param species_ids:
+                [OPTIONAL] A single id, or list or tuple of id's, of the species.
+                (note: providing a list allows one to make the species appear in a particular desired order)
         """
         self.species_registry :SpeciesRegistry = species_registry       # Object of with data about all the species
 
@@ -212,7 +222,17 @@ class ReactionSimulator:
         assert method in AVAILABLE_METHODS, \
             f"ReactionSimulator() instantiation: the argument `method` must take one of the following values: {AVAILABLE_METHODS}"
 
+        if method in ["forward_euler", "heun", "analytic"]:
+            self.solver = "life123"
+        else:
+            self.solver = "scipy"
+
         self.method :str = method
+
+        self.scipy_result = None    # Most recent SciPy OdeResult, if applicable
+                                    # This makes the underlying OdeResult available to users
+                                    # who want to inspect nfev, message, and other numerical diagnostics
+
 
         self.system_time = 0.       # Global time of the system, from initialization
         self.previous_system = None # Concentration data of all the species at the previous simulation step
@@ -712,7 +732,8 @@ class ReactionSimulator:
                                     in case of "hard" errors resulting from overly-large steps)
 
         :param stop:            [OPTIONAL] Pair of the form (termination_keyword, termination_parameter), to indicate
-                                    the criterion to use to stop the reaction
+                                    the criterion to use to stop the reaction.
+                                    Only applicable to Life123 native solvers
                                     EXAMPLES:
                                         ("conc_below", (chem_name, conc))  Stop when conc first dips below
                                         ("conc_above", (chem_name, conc))  Stop when conc first rises above
@@ -723,21 +744,29 @@ class ReactionSimulator:
                                         ("equilibrium", tolerance)          Stop when equilibrium reached
 
         :param n_steps:         [OPTIONAL] The desired number of steps
+                                    Only applicable to Life123 native solvers
 
         :param max_steps:       [OPTIONAL] Max numbers of steps; if reached, it'll terminate regardless of any other criteria
+                                    Only applicable to Life123 native solvers
 
-        :param variable_steps:          [OPTIONAL] If True (default), the steps sizes will get automatically adjusted, based on thresholds
-        :param explain_variable_steps:  [OPTIONAL] If not None, a brief explanation is printed about how the variable step sizes were chosen,
-                                            when the System time inside that range;
-                                            only applicable if variable_steps is True
+        :param variable_steps:
+                [OPTIONAL] If True (default), the steps sizes will get automatically adjusted, based on thresholds.
+                Only applicable to Life123 native solvers: SciPy solvers are, for now, all variable-steps
+        :param explain_variable_steps:
+                [OPTIONAL] If not None, a brief explanation is printed about how the variable step sizes were chosen,
+                when the System time inside that range;
+                only applicable to Life123 native solvers, if variable_steps is True
 
-        :param silent:                  [OPTIONAL] If True, less output is generated
-        :param report_interval:         [OPTIONAL] How frequently, in terms of elapsed running time, in minutes,
-                                            to inform the user of the current status
+        :param silent:
+                [OPTIONAL] If True, less output is generated
+        :param report_interval:
+                [OPTIONAL] How frequently, in terms of elapsed running time, in minutes,
+                to inform the user of the current status
 
-        :return:                        If `variable_steps` is True, return a dictionary containing the key "recommended_next_step";
-                                            otherwise, return None
-                                            Note: the object attributes self.system.system_state and self.system_time get updated
+        :return:
+                If `variable_steps` is True, return a dictionary containing the key "recommended_next_step";
+                otherwise, return None
+                Note: the object attributes self.system.system_state and self.system_time get updated
         """
 
         # Default values
@@ -748,14 +777,35 @@ class ReactionSimulator:
         #assert self.system.system is not None, "ReactionSimulator.single_compartment_react(): " \
         #                                "the concentration values of the various chemicals must be set first"
 
-        if variable_steps and (n_steps is not None):
-            raise Exception("ReactionSimulator.single_compartment_react(): if `variable_steps` is True, cannot specify `n_steps` "
-                            "(because the number of steps will vary); specify `duration` or `target_end_time` instead")
+        # SciPy always uses adaptive time steps.
+        # The existing variable_steps setting is therefore ignored.
+        if self.solver == "scipy":
+            if stop is not None:
+                raise NotImplementedError(
+                    f"single_compartment_react(): The `stop` argument is not "
+                    f"yet supported with the SciPy-based methods (such as '{self.method}')"
+                )
 
-        if stop is not None:
-            assert type(stop) == tuple and len(stop) == 2, \
-                f"ReactionSimulator.single_compartment_react(): the argument `stop`, if passed, " \
-                f"must be a pair of values, of the form (termination_keyword, termination_parameter)"
+            if duration is None and target_end_time is None:
+                raise ValueError(
+                    f"single_compartment_react(): With the SciPy-based methods (such as '{self.method}'), "
+                    f"specify either `duration` or `target_end_time`, not both"
+                )
+
+            variable_steps = True
+
+
+        else:
+            # The Life123 native methods
+            if variable_steps and (n_steps is not None):
+                raise Exception("ReactionSimulator.single_compartment_react(): if `variable_steps` is True, cannot specify `n_steps` "
+                                "(because the number of steps will vary); specify `duration` or `target_end_time` instead")
+
+            if stop is not None:
+                assert type(stop) == tuple and len(stop) == 2, \
+                    f"ReactionSimulator.single_compartment_react(): the argument `stop`, if passed, " \
+                    f"must be a pair of values, of the form (termination_keyword, termination_parameter)"
+
 
         assert self.reaction_registry.number_of_reactions() > 0, \
             f"ReactionSimulator.single_compartment_react(): no reactions are present.  Make sure to first add them with add_reaction()"
