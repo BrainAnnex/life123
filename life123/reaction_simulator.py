@@ -20,6 +20,7 @@ from life123.diagnostics import Diagnostics
 from life123.history import HistoryUniformConcentration, HistoryReactionRate
 from life123.numerical import Numerical
 from life123.uniform_compartment import UniformCompartment
+from life123.scipy_ode_solver import ScipyODE_Solver
 
 from life123.visualization.plotly_helper import PlotlyHelper
 
@@ -93,6 +94,10 @@ class ReactionSimulator:
     """
     Used to simulate the dynamics of reactions (in a single compartment.)
     This might be thought of as a "zero-dimensional system".
+
+    OUR CONVENTION IN HISTORY REPORTING:
+        1) reaction rates are associated with the beginning of a step
+        2) concentrations with its end
     """
     
     def __init__(self, initial_state=None, initial_conc=None,
@@ -129,8 +134,15 @@ class ReactionSimulator:
         :param history_frequency:   [OPTIONAL] If not None, both concentration and rate history are turned on;
                                         the number indicates how often to capture a snapshot of the data.
                                         For finer control, use the method enable_history()
-        :param method:      [OPTIONAL] One of the following strings:  "forward_euler", "heun" or "analytic".
-                                If "analytic", use exact analytical solutions whenever possible; failing that, fall back to forward Euler
+        :param method:      [OPTIONAL] One of the following strings:
+                                Solvers provided natively by Life123:
+                                    * "forward_euler"
+                                    * "heun"
+                                    * "analytic"
+                                Solvers based on SciPy:
+                                    * "RK45"
+                                If "analytic", exact analytical solutions are used whenever possible, on a reaction-by-reaction case;
+                                failing that, fall back to forward Euler
         :param preset:      [OPTIONAL] String with name of a standard preset
                                 that can be specified to make the time resolution finer or coarser;
                                 it will stay in effect from now on, unless explicitly changed later.
@@ -196,6 +208,9 @@ class ReactionSimulator:
             self.species_index_map.add_species(species_ids)     # No harm if already present
 
 
+        AVAILABLE_METHODS = ["forward_euler", "heun", "analytic", "RK45"]
+        assert method in AVAILABLE_METHODS, \
+            f"ReactionSimulator() instantiation: the argument `method` must take one of the following values: {AVAILABLE_METHODS}"
 
         self.method :str = method
 

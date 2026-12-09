@@ -90,22 +90,15 @@ class ScipyODE_Solver:
 
 
 
-    def compute_derivatives(self, t, concentrations :np.ndarray) -> np.ndarray:
+    def compute_reaction_rates(self, concentrations: np.ndarray) -> np.ndarray:
         """
-        Compute the instantaneous derivatives of all species concentrations.
-
-        This is the function supplied to SciPy's solve_ivp().
-
-        :param t:                 Current simulation time (required by SciPy).
-                                  Currently UNUSED: the Life123 kinetic models
-                                  are autonomous (no explicit time dependence).
+        Compute the instantaneous rates of all the registered simulation reactions.
 
         :param concentrations:    1-D array of current species concentrations,
                                   in SpeciesIndexMap ordering.
                                   (as stored in self.species_ids)
 
-        :return:                  1-D NumPy array of concentration time derivatives,
-                                  in the same species ordering.
+        :return:    1-D array of reaction rates, in ReactionRegistry ordering
         """
 
         self._check_registry_version()
@@ -129,20 +122,36 @@ class ScipyODE_Solver:
             for index, species_id in enumerate(self.species_ids)
         }
 
-
         # Calculate the instantaneous velocity of every reaction
-        reaction_rates = np.empty(len(self.reactions), dtype=float)
+        return np.array([
+            rxn.determine_reaction_rate(conc_dict=conc_dict)
+            for rxn in self.reactions
+        ], dtype=float)
 
-        for j, rxn in enumerate(self.reactions):
-            # Determine this reaction's instantaneous net velocity
-            reaction_rates[j] = rxn.determine_reaction_rate(
-                conc_dict=conc_dict
-            )
 
+
+    def compute_derivatives(self, t, concentrations: np.ndarray) -> np.ndarray:
+        """
+        Compute the instantaneous derivatives of all species concentrations.
+
+        This is the function supplied to SciPy's solve_ivp().
+
+        :param t:                 Current simulation time (required by SciPy).
+                                  Currently UNUSED: the Life123 kinetic models
+                                  are autonomous (no explicit time dependence).
+
+        :param concentrations:    1-D array of current species concentrations,
+                                  in SpeciesIndexMap ordering.
+                                  (as stored in self.species_ids)
+
+        :return:                  1-D NumPy array of concentration time derivatives,
+                                  in the same species ordering.
+        """
+        reaction_rates = self.compute_reaction_rates(concentrations)
 
         # Combine the reaction velocities into the system-wide
         # concentration derivatives
-        return self.stoichiometric_matrix @ reaction_rates   #  Matrix multiplication
+        return self.stoichiometric_matrix @ reaction_rates  #  Matrix multiplication
 
 
 
@@ -167,8 +176,8 @@ class ScipyODE_Solver:
 
         :param t_eval:
             [OPTIONAL] Array of requested output times.
-            When t_eval is not supplied, SciPy returns values at its internally selected time points.
-            When t_eval is supplied, t and y correspond to the requested output times -
+            When `t_eval` is not supplied, SciPy returns values at its internally selected time points.
+            When `t_eval` is supplied, `t` and `y` correspond to the requested output times -
             not necessarily the integrator's internal steps.
 
 
@@ -214,7 +223,7 @@ class ScipyODE_Solver:
                 f"{len(self.species_ids)} species; received shape {y0.shape}"
             )
 
-        return solve_ivp(
+        result = solve_ivp(
             fun=self.compute_derivatives,
             t_span=t_span,
             y0=y0,
@@ -222,3 +231,16 @@ class ScipyODE_Solver:
             t_eval=t_eval,
             **solver_options
         )
+        # EXAMPLE:
+        """
+            result.t = [0.0, 0.001, 0.0025, 0.004, 0.01]
+            
+            result.y = [
+                # concentrations of species A
+                [10.0, 9.99, 9.97, 9.95, 9.8],
+            
+                # concentrations of species B
+                [0.0, 0.01, 0.03, 0.05, 0.2]
+            ]
+        """
+        return result
