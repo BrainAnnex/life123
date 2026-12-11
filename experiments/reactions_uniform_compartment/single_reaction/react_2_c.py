@@ -78,7 +78,7 @@ dynamics_variable.describe_state()
 # ### Run the reaction (VARIABLE adaptive time steps)
 
 # %%
-dynamics_variable.single_compartment_react(initial_step=0.1, target_end_time=1.2,
+dynamics_variable.single_compartment_react(first_step=0.1, target_end_time=1.2,
                                            variable_steps=True)
 # Specifying variable_steps=True for emphasis; it's the default
 

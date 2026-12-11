@@ -102,7 +102,7 @@ uc.find_equilibrium_conc(rxn_index=0)    # This is an EXACT equilibrium solution
 # ## Run the reaction
 
 # %%
-uc.single_compartment_react(initial_step=0.002, duration=0.03)    # Variable steps is the default
+uc.single_compartment_react(first_step=0.002, duration=0.03)    # Variable steps is the default
 
 # %% [markdown]
 # ### Note how the (tentative) original time step that we provide, 0.002, turned out to be so large that the simulation backtracks several times, because of "hard" aborts (negative concentrations) or "soft" aborts (concentration changes surpassing the thresholds we provided)

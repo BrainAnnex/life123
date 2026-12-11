@@ -74,7 +74,7 @@ uc.set_conc({"A": 40., "B": 10.})  # Set the initial concentrations
 uc.describe_state()
 
 # %%
-uc.single_compartment_react(initial_step=0.01, duration=0.5,
+uc.single_compartment_react(first_step=0.01, duration=0.5,
                             variable_steps=True)
 
 # %% [markdown]

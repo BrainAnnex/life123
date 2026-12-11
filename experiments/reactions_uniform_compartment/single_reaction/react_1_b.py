@@ -113,7 +113,7 @@ If you run experiment `react_1_a`, you can determine what the next time step wou
 
     and you will get:  [0.211700785152, 0.225460199424]
 
-    Their difference is the initial_step we're using here.
+    Their difference is the first_step we're using here.
 ''';
 
 # %%

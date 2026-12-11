@@ -56,7 +56,7 @@ uc.describe_reactions()
 # ### Simulate the reaction to equilibrium
 
 # %%
-uc.single_compartment_react(initial_step=0.005, duration=0.08, variable_steps=False)
+uc.single_compartment_react(first_step=0.005, duration=0.08, variable_steps=False)
 
 # %%
 df = uc.get_history()

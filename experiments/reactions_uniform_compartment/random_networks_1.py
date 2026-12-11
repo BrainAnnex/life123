@@ -146,7 +146,7 @@ sim.describe_reactions()
 # %%
 
 # %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, first_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -171,7 +171,7 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, first_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -193,7 +193,7 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=1e-8, variable_steps=True, initial_step=1e-10)
+sim.single_compartment_react(target_end_time=1e-8, variable_steps=True, first_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -222,7 +222,7 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, initial_step=1e-10)
+sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, first_step=1e-10)
 
 # %% [markdown]
 # ## Note: only about 1/35 of the steps taken with Forward Euler or Heun !

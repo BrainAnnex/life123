@@ -111,7 +111,7 @@ uc.describe_state()
 
 # Perform the reactions
 uc.single_compartment_react(duration=4.0,
-                            initial_step=0.1)
+                            first_step=0.1)
 
 # %%
 uc.plot_history(show_intervals=True, title_prefix="With ZERO enzyme")
@@ -160,7 +160,7 @@ uc.describe_state()
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
 uc.single_compartment_react(duration=1.3,
-                            initial_step=0.00005)
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -235,8 +235,8 @@ uc.describe_state()
 
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
-uc.single_compartment_react(duration=0.4, 
-                            initial_step=0.00005)
+uc.single_compartment_react(duration=0.4,
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -302,7 +302,7 @@ uc.describe_state()
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
 uc.single_compartment_react(duration=0.2,
-                            initial_step=0.00005)
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -368,7 +368,7 @@ uc.describe_state()
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
 uc.single_compartment_react(duration=0.05,
-                            initial_step=0.00005)
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -436,8 +436,8 @@ uc.describe_state()
 
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
-uc.single_compartment_react(duration=0.02, 
-                            initial_step=0.00005)
+uc.single_compartment_react(duration=0.02,
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -504,8 +504,8 @@ uc.describe_state()
 
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
-uc.single_compartment_react(duration=0.01, 
-                            initial_step=0.00005)
+uc.single_compartment_react(duration=0.01,
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -573,7 +573,7 @@ uc.describe_state()
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
 uc.single_compartment_react(duration=0.005,
-                            initial_step=0.00005)
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium
@@ -632,7 +632,7 @@ uc.describe_state()
 # %%
 # Perform the reactions (The duration of the run was manually adjusted for optimal visibility)
 uc.single_compartment_react(duration=0.003,
-                            initial_step=0.00005)
+                            first_step=0.00005)
 
 # %%
 # Verify that the reactions have reached equilibrium

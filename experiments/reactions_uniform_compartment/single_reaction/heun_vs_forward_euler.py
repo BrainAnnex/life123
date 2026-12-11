@@ -71,7 +71,7 @@ sim_euler.set_conc({"A": 10., "B": 50., "P": 20.})
 # ### Run the reaction
 
 # %%
-sim_euler.single_compartment_react(initial_step=0.004, duration=0.02, variable_steps=False) # NOT using variable steps!
+sim_euler.single_compartment_react(first_step=0.004, duration=0.02, variable_steps=False) # NOT using variable steps!
 
 # %%
 sim_euler.get_history()
@@ -105,7 +105,7 @@ sim_heun.set_conc({"A": 10., "B": 50., "P": 20.})
 
 # %%
 # NOT using variable steps!   Same fixed step as before
-sim_heun.single_compartment_react(initial_step=0.004, duration=0.02, variable_steps=False) 
+sim_heun.single_compartment_react(first_step=0.004, duration=0.02, variable_steps=False)
 
 # %%
 sim_heun.get_history()
@@ -131,7 +131,7 @@ sim_exact = ReactionSimulator(reaction_registry=sim_euler.get_reactions(),
 sim_exact.set_conc({"A": 10., "B": 50., "P": 20.})
 
 # %%
-sim_exact.single_compartment_react(initial_step=0.0005, duration=0.02, variable_steps=False) 
+sim_exact.single_compartment_react(first_step=0.0005, duration=0.02, variable_steps=False)
 # Here we use smaller steps to more accurately depict the exact solution in the whole interval
 
 # %%

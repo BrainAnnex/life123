@@ -100,7 +100,7 @@ uc.adaptive_steps.show_adaptive_parameters()
 # #### Passing True to _variable_steps_ automatically adjusts up or down the time steps
 
 # %%
-uc.single_compartment_react(initial_step=0.1, target_end_time=1.2,
+uc.single_compartment_react(first_step=0.1, target_end_time=1.2,
                             variable_steps=True)
 
 # %%

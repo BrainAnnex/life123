@@ -210,6 +210,19 @@ class ScipyODE_Solver:
                 t_events	Times at which specified integration events occurred
                 y_events	System states at those event times
 
+            EXAMPLE:
+                success: True
+                status: 0
+                t: [ 0.000e+00  4.180e-02  2.000e-01]
+                y: [[ 8.000e+01  7.170e+01  5.219e+01]
+                    [ 1.000e+01  1.830e+01  3.781e+01]]
+                sol: None
+                t_events: None
+                y_events: None
+                nfev: 14
+                njev: 0
+                nlu: 0
+
             For more details, see: https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.integrate.solve_ivp.html
         """
 

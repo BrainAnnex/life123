@@ -112,7 +112,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=0.05, initial_step=0.01)  # A much-shorter duration than in previous experiments in the series
+uc.single_compartment_react(duration=0.05, first_step=0.01)  # A much-shorter duration than in previous experiments in the series
 
 # %%
 uc.plot_history(show_intervals=True, 

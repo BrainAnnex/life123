@@ -139,15 +139,14 @@ class History:
 
 
 
-    def save_snapshot_common(self, system_time, data_snapshot, step_count=None, caption="") -> str:
+    def save_snapshot_common(self, system_time: float, data_snapshot, step_count=None, caption="") -> str:
         """
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:   Data format will vary in different child classes
-        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
                                      or other stepwise changes.
-                                     Since they are optional, they are treated as strings,
-                                     and missing values will be empty strings
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot; if not provided,
                                     the object property self.initial_caption is used, if that was set
         :return:                The caption that was actually used
@@ -240,9 +239,11 @@ class HistoryBinConcentration(History):
                 { (0,0): {"A": 1.3, "B": 3.9},
                   (3,5): {"A": 4.6, "B": 2.7}
                 }
-        :param system_time:     The time of this data snapshot
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """
@@ -393,15 +394,18 @@ class HistoryReactionRate(History):
 
 
 
-    def save_snapshot(self, system_time, data_snapshot, step_count=None, caption="") -> None:
+    def save_snapshot(self, system_time: float, data_snapshot: dict, step_count: int|None=None, caption: str="") -> None:
         """
-
+        Store the given data snapshot, as well as the specified system time, step count and caption,
+        
            EXAMPLE of data_snapshot:
                 {"rxn1_rate": 6.3, "rxn2_rate": 14.3}
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """
@@ -457,10 +461,11 @@ class HistoryUniformConcentration(History):
     def save_snapshot(self, system_time, data_snapshot, step_count=None, caption="") -> None:
         """
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:   EXAMPLE: {"A": 1.3, "B": 4.9}
-        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation
-                                     or other stepwise changes
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """

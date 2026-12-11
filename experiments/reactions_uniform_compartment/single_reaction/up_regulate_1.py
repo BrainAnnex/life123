@@ -77,7 +77,7 @@ rs.describe_state()
 # ### Take the initial system to equilibrium
 
 # %%
-rs.single_compartment_react(initial_step=0.0005, duration=0.015)
+rs.single_compartment_react(first_step=0.0005, duration=0.015)
 
 # %%
 rs.plot_history(show_intervals=True)
@@ -113,7 +113,7 @@ rs.get_history(tail=5)
 # ### Again, take the system to equilibrium
 
 # %%
-rs.single_compartment_react(initial_step=0.0005, target_end_time=0.035)
+rs.single_compartment_react(first_step=0.0005, target_end_time=0.035)
 
 # %%
 rs.plot_history(show_intervals=True)
@@ -146,7 +146,7 @@ rs.get_history(tail=5)
 # ### Yet again, take the system to equilibrium
 
 # %%
-rs.single_compartment_react(initial_step=0.0005, target_end_time=0.070)
+rs.single_compartment_react(first_step=0.0005, target_end_time=0.070)
 
 # %%
 rs.plot_history(show_intervals=True)

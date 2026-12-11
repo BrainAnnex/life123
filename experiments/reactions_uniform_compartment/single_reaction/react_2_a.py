@@ -124,7 +124,7 @@ ThermoDynamics.compute_reaction_quotient(reactant_data=["A"], product_data=["B"]
 
 # %%
 # First step of reaction
-uc.single_compartment_react(initial_step=0.1, n_steps=1, variable_steps=False) # NOT using variable steps!
+uc.single_compartment_react(first_step=0.1, n_steps=1, variable_steps=False) # NOT using variable steps!
 
 # %%
 uc.get_history()
@@ -134,7 +134,7 @@ uc.get_history()
 
 # %%
 # Numerous more fixed steps
-uc.single_compartment_react(initial_step=0.1, n_steps=10, variable_steps=False)  # Again, fixed steps used
+uc.single_compartment_react(first_step=0.1, n_steps=10, variable_steps=False)  # Again, fixed steps used
 
 # %%
 uc.get_history()

@@ -136,7 +136,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=1.5, initial_step=0.05)
+uc.single_compartment_react(duration=1.5, first_step=0.05)
 
 # %%
 uc.plot_history(show_intervals=True, 

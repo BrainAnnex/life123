@@ -80,7 +80,7 @@ uc.set_conc({"A": 50.})  # Set the initial concentrations
 uc.describe_state()
 
 # %%
-uc.single_compartment_react(initial_step=0.01, duration=0.8)
+uc.single_compartment_react(first_step=0.01, duration=0.8)
 
 # %%
 uc.plot_history(show_intervals=True)

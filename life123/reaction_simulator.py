@@ -426,10 +426,11 @@ class ReactionSimulator:
 
 
 
-    def set_system_state(self, conc : np.ndarray | list | tuple) -> None:
+    def set_system_state(self, conc : np.ndarray|list|tuple) -> None:
         """
         A Numpy array with the initial concentrations of all species.
-        The significance of the array index positions will be determined by the index->species mapping
+        The significance of the array index positions
+        is determined by the index->species mapping
         specified by the object stored in `self.species_index_map`.
 
         Unless you're working with previously-established array indexes, use set_conc() instead.
@@ -659,13 +660,13 @@ class ReactionSimulator:
 
     def specify_steps(self, duration=None, initial_step=None, n_steps=None) -> (float, int):
         """
-        If either the `initial_step` or `n_steps` is not provided (but at least 1 of them must be present),
+        If either the `first_step` or `n_steps` is not provided (but at least 1 of them must be present),
         determine the other one from `duration`
 
         Their desired relationship is: total_duration = time_step * n_steps
 
         No more than 2 of the arguments can be passed.
-        At least 1 of the arguments `duration` and `initial_step` must be provided.
+        At least 1 of the arguments `duration` and `first_step` must be provided.
 
         If not enough arguments are given, then: DEFAULT_N_STEPS = 10
 
@@ -680,21 +681,21 @@ class ReactionSimulator:
 
         assert (not duration or not initial_step or not n_steps), \
             "ReactionSimulator.specify_steps(): cannot specify all 3 arguments: " \
-            "`duration`, `initial_step`, `n_steps` (specify at most 2 of them)"
+            "`duration`, `first_step`, `n_steps` (specify at most 2 of them)"
 
         assert (duration or initial_step), \
-            "ReactionSimulator.specify_steps(): at least 1 of the arguments `duration` and `initial_step` must be provided"
+            "ReactionSimulator.specify_steps(): at least 1 of the arguments `duration` and `first_step` must be provided"
 
         if (not initial_step) and (not n_steps):    # If only `duration` is provided
             n_steps = DEFAULT_N_STEPS
             initial_step = duration
             return (initial_step, n_steps)
 
-        if (not duration) and (not n_steps):        # If only `initial_step` is provided
+        if (not duration) and (not n_steps):        # If only `first_step` is provided
             n_steps = DEFAULT_N_STEPS
             return (initial_step, n_steps)
 
-        # If we get this far, both `duration` and `initial_step` must be present
+        # If we get this far, both `duration` and `first_step` must be present
 
         if not initial_step:
             initial_step = duration / n_steps
@@ -714,7 +715,7 @@ class ReactionSimulator:
 
 
     def single_compartment_react(self, duration=None, target_end_time=None, stop=None,
-                                 initial_step=None, n_steps=None, max_steps=None,
+                                 first_step=None, n_steps=None, max_steps=None,
                                  variable_steps=True, explain_variable_steps=None,
                                  silent=False, report_interval=0.5) -> dict|None:
         """
@@ -732,7 +733,7 @@ class ReactionSimulator:
                 [OPTIONAL] The final time at which to stop the reaction; it may be exceeded in case of variable steps
                 If both `target_end_time` and `duration` are specified, an error will result
 
-        :param initial_step:
+        :param first_step:
                 [OPTIONAL] The suggested size of the first step (it might be reduced automatically,
                 in case of "hard" errors resulting from overly-large steps).
                 If using SciPy solvers, this value is used as used as the initial step size (`first_step`)
@@ -760,7 +761,7 @@ class ReactionSimulator:
 
         :param variable_steps:
                 [OPTIONAL] If True (default), the steps sizes will get automatically adjusted, based on thresholds.
-                Only applicable to Life123 native solvers: SciPy solvers, for now, always adaptive time stepping
+                Only applicable to Life123 native solvers: SciPy solvers, for now, always use adaptive time stepping
         :param explain_variable_steps:
                 [OPTIONAL] If not None, a brief explanation is printed about how the variable step sizes were chosen,
                 when the System time inside that range;
@@ -813,6 +814,12 @@ class ReactionSimulator:
                     f"yet supported with the SciPy-based methods (such as '{self.method}')"
                 )
 
+            if variable_steps is False:
+                raise NotImplementedError(
+                    f"single_compartment_react(): With the SciPy-based methods (such as '{self.method}'), "
+                    f"the option `variable_steps=False` is not supported.  Only variable steps are currently supported"
+                )
+
             if duration is None and target_end_time is None:
                 raise ValueError(
                     f"single_compartment_react(): With the SciPy-based methods (such as '{self.method}'), "
@@ -846,11 +853,11 @@ class ReactionSimulator:
         """
 
         if stop is not None:
-            assert initial_step > 0, \
-                "single_compartment_react(): when using the `stop` argument, an `initial_step` argument must be provided"
+            assert first_step > 0, \
+                "single_compartment_react(): when using the `stop` argument, an `first_step` argument must be provided"
             assert max_steps is not None, \
                 "single_compartment_react(): when using the `stop` argument, a `max_steps` argument must be provided"
-            time_step = initial_step
+            time_step = first_step
 
         else:
             if target_end_time is not None:
@@ -866,7 +873,7 @@ class ReactionSimulator:
             # TODO: if the following call results in an Exception, the reported arguments are confusing because
             #       the names don't match
             time_step, n_steps = self.specify_steps(duration=duration,
-                                                    initial_step=initial_step,
+                                                    initial_step=first_step,
                                                     n_steps=n_steps)
             #print(f"time_step: {time_step} , n_steps: {n_steps}")
             # Note: if variable steps are requested then `n_steps` stops being particularly meaningful; it becomes a
@@ -900,12 +907,13 @@ class ReactionSimulator:
         if self.solver == "scipy":
             return self._single_compartment_react_scipy(
                 target_end_time=target_end_time,
-                initial_step=initial_step,
+                first_step=first_step,
                 silent=silent,
                 start_wall_time=t_start
             )
 
 
+        # TODO: turn the remain code of this method into a separate function, parallel to _single_compartment_react_scipy()
         try:
             while True:     # Loop until one of various criteria becomes applicable
 
@@ -961,7 +969,7 @@ class ReactionSimulator:
         # --- END while ---
 
         except KeyboardInterrupt:
-            print("\n*** KeyboardInterrupt exception caught")
+            print("\n*** single_compartment_react(): KeyboardInterrupt exception caught")
 
 
 
@@ -982,11 +990,14 @@ class ReactionSimulator:
             t_now = time.perf_counter()
             step_type_str = "variable " if variable_steps else "fixed "
             time_taken = t_now - t_start
+
+            # TODO: turn this converter (appearing in two places) into a function
             if time_taken < 60:
                 display_time_taken = f"{time_taken:.3f} sec"
             else:
                 display_time_taken = f"{time_taken/60.:.2f} min"
             print(f"{n_steps_taken} total {step_type_str}step(s) taken in {display_time_taken}")
+
             if variable_steps:
                 if self.number_neg_concs:
                     print(f"Number of step re-do's because of negative concentrations: {self.number_neg_concs}")
@@ -999,7 +1010,7 @@ class ReactionSimulator:
 
 
         # One final snapshot, unless already taken for the last step done
-        self.capture_conc_snapshot(step_count=step_count, caption=final_step_caption, extra=True)
+        self.capture_conc_snapshot(step_count=step_count, extra=True)       # caption=final_step_caption,
 
         # Add a caption to the very last entry in the system history
         self.conc_history.set_caption_last_snapshot(final_step_caption)
@@ -1011,7 +1022,7 @@ class ReactionSimulator:
 
     def _single_compartment_react_scipy(self,
                                         target_end_time,
-                                        initial_step=None,
+                                        first_step=None,
                                         silent=False,
                                         method="RK45",
                                         start_wall_time=None):
@@ -1027,7 +1038,7 @@ class ReactionSimulator:
         being captured.
 
         :param target_end_time: Final simulation time.
-        :param initial_step:    [OPTIONAL] Initial step size, passed to SciPy
+        :param first_step:      [OPTIONAL] Initial step size, passed to SciPy
                                     as its `first_step` parameter.
         :param silent:          Suppress the final summary message.
         :param method:          [OPTIONAL] Currently only "RK45" is supported
@@ -1053,13 +1064,13 @@ class ReactionSimulator:
         t_start = self.system_time
         y0 = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array of concentrations
 
-        # Used to pass the user's `initial_step` to SciPy
+        # Used to pass the user's `first_step` to SciPy
         solver_options = {}
 
-        if initial_step is not None:
+        if first_step is not None:
             solver_options["first_step"] = min(
-                initial_step, target_end_time - t_start
-            )   # The initial_step cannot exceed the requested simulation duration!
+                first_step, target_end_time - t_start
+            )   # The first_step cannot exceed the requested simulation duration!
 
         # Perform the complete integration.
         # IMPORTANT: t_eval=None means that SciPy returns its accepted
@@ -1129,6 +1140,7 @@ class ReactionSimulator:
                 system_time=t_previous
             )
 
+
             # ---------------------------------------------------------
             #  PART 2:  Update the system state and system time
             # ---------------------------------------------------------
@@ -1137,9 +1149,9 @@ class ReactionSimulator:
             self.previous_system = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array
 
             # Update the system concentrations in place
-            # Note: this is used in lieu of invoking set_system_state().
-            # This avoids introducing an extra non-negativity assertion at every accepted SciPy step.
-            # TODO: Positivity enforcement remains a separate issue to be addressed.
+            # Note: this is used in lieu of invoking set_system_state(),
+            #       to avoid introducing an extra non-negativity assertion at every accepted SciPy step.
+            #       TODO: Positivity enforcement remains a separate issue to be addressed.
             self.system.system_state[:] = concentrations_after
 
             # Advance the global simulation time.
@@ -1147,15 +1159,18 @@ class ReactionSimulator:
 
             step_count += 1
 
+
             # ---------------------------------------------------------
             #  PART 3:  Capture concentrations at the END of the step
             # ---------------------------------------------------------
 
             self.capture_conc_snapshot(step_count=step_count)
 
+
+
         # Check whether SciPy successfully completed the requested interval.
         # In case of failure, the accepted intermediate states above have
-        # already been transferred into Life123.
+        # already been transferred into Life123
         if not result.success:
             raise RuntimeError(
                 f"ScipyODE_Solver failed to complete the integration: "
@@ -1166,11 +1181,12 @@ class ReactionSimulator:
         # of the existing single_compartment_react() method.
         self.capture_conc_snapshot(
             step_count=step_count,
-            caption="last reaction step",
             extra=True
-        )
+        )       # caption="last reaction step",
 
+        # Add a caption to the very last entry in the system history
         self.conc_history.set_caption_last_snapshot("last reaction step")
+
 
         # The last accepted step size is a convenient starting-point
         # estimate if another integration interval is subsequently requested.
@@ -1181,17 +1197,22 @@ class ReactionSimulator:
         recommended_next_step = result.t[-1] - result.t[-2]
 
         if not silent:
+            # Print out a summary, at the termination of the run
             if start_wall_time is not None:
-                elapsed = time.perf_counter() - start_wall_time
+                elapsed = time.perf_counter() - start_wall_time     # Time taken
+                if elapsed < 60:
+                    display_time_taken = f"{elapsed:.3f} sec"
+                else:
+                    display_time_taken = f"{elapsed/60.:.2f} min"
                 print(
-                    f"{step_count} accepted RK45 steps taken "
-                    f"in {elapsed:.3f} sec"
+                    f"{step_count} accepted '{method}' variable steps taken "
+                    f"in {display_time_taken}"
                 )
 
             print(f"System Time is now: {self.system_time:,.5g}")
 
         return {
-            "recommended_next_step": float(recommended_next_step)
+            "recommended_next_step": float(f"{recommended_next_step:.5g}")
         }
 
 
@@ -1268,7 +1289,7 @@ class ReactionSimulator:
                                 f"the variable-step computation is taking a very large number of steps (step count {step_count}), "
                                 f"relative to its target number of steps ({n_steps}); \n"
                                 f"probably from automatically trying to correct instability.  "
-                                f"If you passed a value to `initial_step`, try reducing it")
+                                f"If you passed a value to `first_step`, try reducing it")
 
 
         return step_count, recommended_next_step
@@ -1476,7 +1497,7 @@ class ReactionSimulator:
                             f"In spite of numerous automated reductions of the time step "
                             f"(reduced down to {delta_time:.5g} from the original {original_delta_time:.5g}), \n"
                             f"it continues to lead to concentration changes that are considered excessive. \n"
-                            f"Try reducing the original time step, or specifying one if you have opted for the default one; use the argument `initial_step=`")
+                            f"Try reducing the original time step, or specifying one if you have opted for the default one; use the argument `first_step=`")
                             #, and/or increasing the 'abort' thresholds with set_thresholds(). "
                             #f"Current values: {self.adaptive_steps.thresholds}")
 
@@ -2584,8 +2605,9 @@ class ReactionSimulator:
 
     def get_history(self, t_start=None, t_end=None, head=None, tail=None, t=None, columns=None) -> pd.DataFrame:
         """
-        Retrieve and return a Pandas dataframe with the system history that had been saved
+        Retrieve and return a Pandas dataframe with the system concentration history that had been saved
         using capture_conc_snapshot().
+
         Optionally, restrict the result with a start and/or end times,
         or by limiting to a specified numbers of rows at the end
 
@@ -2602,7 +2624,8 @@ class ReactionSimulator:
         :param columns: [OPTIONAL] Name, or list of names, of the column(s) to return; if not specified, all are returned.
                                    Make sure to include "SYSTEM TIME" in the list, if the time variable needs to be included
 
-        :return:        A Pandas dataframe
+        :return:        A Pandas dataframe with the following columns:
+                            SYSTEM TIME  |  [...each individual species id...]  |  step  |  caption
         """
         #TODO: allow searches also for columns other than "SYSTEM TIME"
         #TODO: offer the option of specifying a subset of data points (e.g. every 3 points)
@@ -2658,7 +2681,7 @@ class ReactionSimulator:
 
 
 
-    def get_rate_history(self):
+    def get_rate_history(self) -> pd.DataFrame:
         """
         Return a Pandas dataframe with all the saved reaction rate history, for all reactions.
 
@@ -2668,11 +2691,10 @@ class ReactionSimulator:
         For reactants, flip the signs.
 
         :return:    A Pandas dataframe with the following columns:
-                        'SYSTEM TIME', 'rxn0_rate', 'rxn1_rate', ...
+                        'SYSTEM TIME', 'rxn0_rate', 'rxn1_rate', ... , 'step' [and possibly also 'caption' but not currently used]
         """
         # TODO: add the option to select a subset of the reactions
         return self.rate_history.get_history().get_dataframe()
-
 
 
 

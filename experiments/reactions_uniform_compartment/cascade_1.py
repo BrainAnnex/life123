@@ -112,7 +112,7 @@ dynamics.get_history()
 # ## Run the reaction
 
 # %%
-dynamics.single_compartment_react(initial_step=0.02, duration=0.4)
+dynamics.single_compartment_react(first_step=0.02, duration=0.4)
 
 # %% [markdown]
 # ### <a name="cascade_1_plot"> Plots of changes of concentration with time</a>
@@ -205,7 +205,7 @@ dynamics2.set_conc({"A": 50.})
 
 # %%
 # Notice that we're using FIXED steps this time
-dynamics2.single_compartment_react(initial_step=0.0005, duration=0.4,
+dynamics2.single_compartment_react(first_step=0.0005, duration=0.4,
                                    variable_steps=False
                                    )
 

@@ -125,7 +125,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=1.2, initial_step=0.05)
+uc.single_compartment_react(duration=1.2, first_step=0.05)
 
 # %%
 history_exact = uc.get_history()    # Let's save the historical data for a comparison at the very end
@@ -196,7 +196,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=1.2, initial_step=0.05)
+uc.single_compartment_react(duration=1.2, first_step=0.05)
 
 # %%
 history_underest = uc.get_history()    # Let's save the historical data for a comparison at the very end
@@ -260,7 +260,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=1.2, initial_step=0.05)
+uc.single_compartment_react(duration=1.2, first_step=0.05)
 
 # %%
 history_overest = uc.get_history()    # Let's save the historical data for a comparison at the very end

@@ -100,7 +100,7 @@ sim.describe_state()
 # # 1. Take the initial system to equilibrium
 
 # %%
-sim.single_compartment_react(initial_step=0.03, target_end_time=0.5)
+sim.single_compartment_react(first_step=0.03, target_end_time=0.5)
 
 # %%
 sim.get_history()
@@ -145,7 +145,7 @@ sim.get_history(tail=3)
 # ### Again, take the system to equilibrium
 
 # %%
-sim.single_compartment_react(initial_step=0.03, target_end_time=1)
+sim.single_compartment_react(first_step=0.03, target_end_time=1)
 
 # %%
 #sim.get_history()
@@ -179,7 +179,7 @@ sim.get_history(tail=3)
 # ### Yet again, take the system to equilibrium
 
 # %%
-sim.single_compartment_react(initial_step=0.03, target_end_time=1.6)
+sim.single_compartment_react(first_step=0.03, target_end_time=1.6)
 
 # %%
 #sim.get_history()
@@ -213,7 +213,7 @@ sim.get_history(tail=3)
 # ### Take the system to equilibrium
 
 # %%
-sim.single_compartment_react(initial_step=0.03, target_end_time=2.3)
+sim.single_compartment_react(first_step=0.03, target_end_time=2.3)
 
 # %%
 #sim.get_history()

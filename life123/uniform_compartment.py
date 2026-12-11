@@ -248,11 +248,15 @@ class UniformCompartment:
 
 
 
-    def set_system_state(self, conc : np.ndarray | list | tuple) -> None:
+    def set_system_state(self, conc : np.ndarray|list|tuple) -> None:
         """
-        Completely set the entire system state, from the given concentration array or list/tuple.
+        Completely set (overwrite) the entire system state,
+        from the given concentration array or list/tuple.
         The array indexes must be present in `self.species_index_map` (i.e. have an assigned
         species correspondence).
+
+        If any value is negative, an Exception is raised
+
         IMPORTANT: make sure that the array is in the right order, according to the current species index map.
                    A safer function to use is set_conc(), where species id's are used, instead of their array indexes
 
@@ -274,8 +278,8 @@ class UniformCompartment:
         if isinstance(conc, (list, tuple)):
             self.system_state = np.array(conc, dtype='d')   # float64
         else:
-            self.system_state = conc.astype(dtype='d')    # Clone, while standardizing the data type
-
+            self.system_state = conc.astype(dtype='d')      # Clone, while standardizing the data type
+             # TODO: maybe self.system_state[:] = conc
 
 
     def set_single_conc(self, conc, species_id=None, species_index=None,

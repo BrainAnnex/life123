@@ -757,7 +757,7 @@ def _compare_scipy_against_heun(
 
     # Run the independent Life123 Heun simulation
     heun_sim.single_compartment_react(
-        initial_step=heun_step,
+        first_step=heun_step,
         target_end_time=target_end_time,
         variable_steps=False,
         silent=True

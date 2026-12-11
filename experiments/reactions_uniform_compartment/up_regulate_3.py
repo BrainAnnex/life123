@@ -90,7 +90,7 @@ dynamics.set_conc(conc={"U": 50., "X": 100.})
 # %%
 dynamics.enable_diagnostics()       # To save diagnostic information about the call to single_compartment_react()
 
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=1.5,
+dynamics.single_compartment_react(first_step=0.01, target_end_time=1.5,
                                   variable_steps=True)
 
 #df = dynamics.get_history()
@@ -137,7 +137,7 @@ dynamics.use_adaptive_preset(preset="mid")
 #set_step_factors(upshift=1.2, downshift=0.5, abort=0.4)  # Needs to tighten the time advance, to prevent mild instability
 
 
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=3.0,
+dynamics.single_compartment_react(first_step=0.01, target_end_time=3.0,
                                   variable_steps=True)
 
 #df = dynamics.get_history()
@@ -174,7 +174,7 @@ dynamics.get_history(tail=3)
 # ### Yet again, take the system to equilibrium
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=4.5,
+dynamics.single_compartment_react(first_step=0.01, target_end_time=4.5,
                                   variable_steps=True)
 
 #dynamics.get_history()
@@ -212,7 +212,7 @@ dynamics.get_history(tail=3)
 # ### Take the system to equilibrium
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=6.,
+dynamics.single_compartment_react(first_step=0.01, target_end_time=6.,
                                   variable_steps=True)
 
 # %%

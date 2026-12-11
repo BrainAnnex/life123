@@ -66,7 +66,7 @@ dynamics.set_conc({"A": 50.}, snapshot_funct=True)
 dynamics.describe_state()
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, duration=0.8,
+dynamics.single_compartment_react(first_step=0.01, duration=0.8,
                                   variable_steps=True)
 
 # %%

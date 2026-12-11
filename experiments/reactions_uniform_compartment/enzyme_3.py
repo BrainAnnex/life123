@@ -117,7 +117,7 @@ uc.describe_state()
 # %%
 # Perform the reactions  
 # (Note: by default, concentration and rate history is kept for each step; we'll later reduce this frequency)
-uc.single_compartment_react(duration=0.0015, initial_step=0.00001)
+uc.single_compartment_react(duration=0.0015, first_step=0.00001)
 
 # %%
 uc.plot_history(show_intervals=True, 
@@ -156,7 +156,7 @@ uc.get_rate_history()
 uc.enable_history(frequency=10)
 
 # Continue the reactions
-uc.single_compartment_react(duration=40., initial_step=0.00001)
+uc.single_compartment_react(duration=40., first_step=0.00001)
 
 # %%
 uc.plot_history(title_prefix="Small amout of E relative to S(0)")

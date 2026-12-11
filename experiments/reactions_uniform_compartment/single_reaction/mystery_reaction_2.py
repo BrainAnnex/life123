@@ -76,7 +76,7 @@ dynamics.describe_state()
 # %%
 dynamics.enable_diagnostics()         # To save diagnostic information for the simulation run, below
 
-dynamics.single_compartment_react(initial_step=0.001, duration=0.05,
+dynamics.single_compartment_react(first_step=0.001, duration=0.05,
                                   snapshots={"initial_caption": "1st reaction step",
                                              "final_caption": "last reaction step"},
                                   variable_steps=True)

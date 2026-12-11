@@ -102,7 +102,7 @@ uc.describe_state()
 
 # %%
 # The changes of concentrations vary very rapidly early on; automated variable timesteps will take care of that
-uc.single_compartment_react(initial_step=0.001, duration=0.3)
+uc.single_compartment_react(first_step=0.001, duration=0.3)
 
 # %%
 uc.get_history()
@@ -169,7 +169,7 @@ uc.describe_state()
 
 # %%
 # The changes of concentrations vary very rapidly early on; automated variable timesteps will take care of that
-uc.single_compartment_react(initial_step=0.001, duration=0.3)
+uc.single_compartment_react(first_step=0.001, duration=0.3)
 
 # %%
 #species_data.set_value(species_id="S", field_name="plot_color", value="red")
@@ -227,7 +227,7 @@ uc_new.describe_state()
 
 # %%
 # The changes of concentrations vary very rapidly early on; automated variable timesteps will take care of that
-uc_new.single_compartment_react(initial_step=0.005, duration=7.0)
+uc_new.single_compartment_react(first_step=0.005, duration=7.0)
 
 # %%
 # The plot now simply uses the previously-assigned colors

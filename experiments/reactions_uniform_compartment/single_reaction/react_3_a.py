@@ -104,7 +104,7 @@ rs.find_equilibrium_conc(rxn_index=0)    # This is an EXACT solution
 # # Run the reaction
 
 # %%
-rs.single_compartment_react(initial_step=0.004, duration=0.06,
+rs.single_compartment_react(first_step=0.004, duration=0.06,
                             variable_steps=True)
 
 # %%
@@ -118,7 +118,7 @@ rs.get_diagnostics().conc_data.explain_time_advance()
 
 # %% [markdown]
 # ### Notice how the reaction proceeds in smaller steps in the early times, when the concentrations are changing much more rapidly.
-# #### The argument argument _variable_steps=True_ (which is the default) dynamically adjusts the initial_step (which is initially found to be too large, leading to some backtracking)
+# #### The argument argument _variable_steps=True_ (which is the default) dynamically adjusts the first_step (which is initially found to be too large, leading to some backtracking)
 
 # %%
 rs.plot_step_sizes(show_intervals=True)

@@ -86,7 +86,7 @@ dynamics.set_step_factors(upshift=2.0, downshift=0.5, abort=0.5, error=0.5)    #
 dynamics.show_adaptive_parameters()
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=2.0, 
+dynamics.single_compartment_react(first_step=0.01, target_end_time=2.0,
                                   variable_steps=True, explain_variable_steps=[0, 0.5])  # Detailed printout for the early steps
 
 # %%

@@ -75,7 +75,7 @@ uc.describe_state()
 # # 1. Take the initial system to equilibrium
 
 # %%
-uc.single_compartment_react(initial_step=0.0005, duration=0.015)
+uc.single_compartment_react(first_step=0.0005, duration=0.015)
 
 # %% [markdown]
 # A, as the scarse limiting reagent, stops the reaction.  
@@ -125,7 +125,7 @@ uc.get_history(tail=5)
 # ### Again, take the system to equilibrium
 
 # %%
-uc.single_compartment_react(initial_step=0.0005, target_end_time=0.055)
+uc.single_compartment_react(first_step=0.0005, target_end_time=0.055)
 
 # %%
 uc.plot_history(title="Changes in concentrations (reaction A + 2 B <-> Y)")  # The colors set earlier will be used
@@ -155,7 +155,7 @@ uc.get_history(tail=5)
 # ### Yet again, take the system to equilibrium
 
 # %%
-uc.single_compartment_react(initial_step=0.001, target_end_time=0.09)
+uc.single_compartment_react(first_step=0.001, target_end_time=0.09)
 
 # %%
 uc.plot_history(title="Changes in concentrations (reaction A + 2 B <-> Y)")
@@ -180,8 +180,8 @@ uc.set_single_conc(species_id="A", conc=0., snapshot=True)   # Completely elimin
 uc.describe_state()
 
 # %%
-uc.single_compartment_react(initial_step=0.001, target_end_time=0.16,
-                                  variable_steps=True)
+uc.single_compartment_react(first_step=0.001, target_end_time=0.16,
+                            variable_steps=True)
 
 
 # %%

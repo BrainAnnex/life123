@@ -100,7 +100,7 @@ dynamics.describe_state()
 # %%
 dynamics.enable_diagnostics()       # To save diagnostic information about the call to single_compartment_react()
 
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=2.0,
+dynamics.single_compartment_react(first_step=0.01, target_end_time=2.0,
                                   variable_steps=False)   # To avoid extra complexity, we're sticking to simple fixed-time steps
 
 
@@ -177,7 +177,7 @@ chem_data.describe_reactions()
 # ### Now, let's continue with this "legit" set of reactions, from where we left off in our fantasy world at time t=2:
 
 # %%
-dynamics.single_compartment_react(initial_step=0.005, target_end_time=4.0,
+dynamics.single_compartment_react(first_step=0.005, target_end_time=4.0,
                                   variable_steps=False)
 
 #dynamics.explain_time_advance()

@@ -10,4 +10,4 @@ jupyterlab==3.6.8
 jupytext==1.15.2
 ipynbname==2024.1.0.0
 
-pytest==6.2.5
+pytest==7.4.4

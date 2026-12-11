@@ -83,7 +83,7 @@ rs_approx.enable_diagnostics()  # To save diagnostic information about the call 
 # #### Passing True (default) to _variable_steps_ automatically adjusts up or down the time steps
 
 # %%
-rs_approx.single_compartment_react(initial_step=0.1, target_end_time=1.5,
+rs_approx.single_compartment_react(first_step=0.1, target_end_time=1.5,
                                    variable_steps=True)
 
 # %%
@@ -135,7 +135,7 @@ rs_exact.enable_diagnostics() # To save diagnostic information about the call to
 # ### Run the reaction (still with the default adaptive variable time steps, but now using the _exact_ solver)
 
 # %%
-rs_exact.single_compartment_react(initial_step=0.1, target_end_time=1.5,
+rs_exact.single_compartment_react(first_step=0.1, target_end_time=1.5,
                                   variable_steps=True)
 
 # %%

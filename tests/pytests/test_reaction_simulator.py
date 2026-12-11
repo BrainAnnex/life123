@@ -288,7 +288,7 @@ def test_single_compartment_react_1():
     assert np.allclose(sim.system.system_state, [100., 0., 0., 1000. , 0.])
 
 
-    sim.single_compartment_react(initial_step=0.0005, target_end_time=0.0035, variable_steps=False)
+    sim.single_compartment_react(first_step=0.0005, target_end_time=0.0035, variable_steps=False)
     assert np.allclose(sim.system.system_state, sim.system.system_state)    # TODO: meaningless!  Fix
 
     run1 = sim.system.get_system_conc()
@@ -327,7 +327,7 @@ def test_single_compartment_react_1():
     assert np.allclose(sim2.system.system_state, [100., 0., 0., 1000. , 0.])
 
     for i in range(7):
-        sim2.single_compartment_react(initial_step=0.0005, n_steps=1, variable_steps=False)
+        sim2.single_compartment_react(first_step=0.0005, n_steps=1, variable_steps=False)
         assert math.isclose(sim2.system_time, 0.0005*(i+1))
         #print("   SYSTEM TIME NOW: ", sim2.system_time, "\n")
 
@@ -367,21 +367,21 @@ def test_single_compartment_react_2():
 
     sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler")
     sim.set_conc(conc=initial_conc)
-    sim.single_compartment_react(initial_step=time_step, target_end_time=half_time,
+    sim.single_compartment_react(first_step=time_step, target_end_time=half_time,
                                  variable_steps=False, silent=True)
     #print(sim.system.get_system_conc())
     assert np.allclose(sim.system.get_system_conc(), [4.98607973, 2.50696014])
 
     sim = ReactionSimulator(reaction_registry=rxns, method="heun")
     sim.set_conc(conc=initial_conc)
-    sim.single_compartment_react(initial_step=time_step, target_end_time=half_time,
+    sim.single_compartment_react(first_step=time_step, target_end_time=half_time,
                                  variable_steps=False, silent=True)
     #print(sim.system.get_system_conc())
     assert np.allclose(sim.system.get_system_conc(), [5.00004024, 2.49997988])
 
     sim = ReactionSimulator(reaction_registry=rxns, method="analytic")
     sim.set_conc(conc=initial_conc)
-    sim.single_compartment_react(initial_step=time_step, target_end_time=half_time,
+    sim.single_compartment_react(first_step=time_step, target_end_time=half_time,
                                  variable_steps=False, silent=True)
     #print(sim.system.get_system_conc())
     assert np.allclose(sim.system.get_system_conc(), [5.,  2.5])
@@ -413,7 +413,7 @@ def test_single_compartment_react__catch_neg_conc():
 
 
     # Perform a first reaction step
-    sim.single_compartment_react(initial_step=0.25, n_steps=1, variable_steps=False)
+    sim.single_compartment_react(first_step=0.25, n_steps=1, variable_steps=False)
 
     assert np.allclose(sim.system_time, 0.25)
     assert np.allclose(sim.system.system_state, [ 125., 25.,  25. ])   # "S", "U", "X"
@@ -423,7 +423,7 @@ def test_single_compartment_react__catch_neg_conc():
     # Attempt a second reaction step
     with pytest.raises(ExcessiveTimeStepHard) as ex:
         # This step would make [S] negative
-        sim.single_compartment_react(initial_step=0.25, n_steps=1, variable_steps=False)
+        sim.single_compartment_react(first_step=0.25, n_steps=1, variable_steps=False)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -445,7 +445,7 @@ DETAILS received from the low-level function `_validate_increment()`:
     assert np.allclose(sim.system.system_state, [ 125., 25.,  25. ])
 
     # A smaller step saves the day!
-    sim.single_compartment_react(initial_step=0.03, n_steps=1, variable_steps=False)
+    sim.single_compartment_react(first_step=0.03, n_steps=1, variable_steps=False)
     assert np.allclose(sim.system_time, 0.28)    # 0.25 + 0.03
     assert np.allclose(sim.system.system_state, [47.75, 53.5,  45.25])
 
@@ -479,7 +479,7 @@ def test_single_compartment_react__variable_steps():
     sim.adaptive_steps.set_thresholds(norm="norm_A", low=0.25, high=0.64, abort=1.44)
     sim.adaptive_steps.set_step_factors(abort=0.5, downshift=0.5, upshift=2.0)
 
-    sim.single_compartment_react(initial_step=0.01, target_end_time=0.2,
+    sim.single_compartment_react(first_step=0.01, target_end_time=0.2,
                                  variable_steps=True)
 
     df = sim.get_history()
@@ -2270,7 +2270,7 @@ def test_analytic_solver_single_rxn_3():
 
     # First, simulate the time advance numerically...
     sim.set_conc(conc=conc_init)
-    sim.single_compartment_react(initial_step=0.00001, target_end_time=delta_time,
+    sim.single_compartment_react(first_step=0.00001, target_end_time=delta_time,
                                  variable_steps=False, silent=True)
     final_state = sim.system.get_conc_as_dict()
     #print(final_state)      # {'A': 11.986791103710114, 'P': 29.00660444814495}
@@ -2294,7 +2294,7 @@ def test_analytic_solver_single_rxn_3():
 
     # First, simulate the time advance numerically...
     sim.set_conc(conc=conc_init)
-    sim.single_compartment_react(initial_step=0.00001, target_end_time=delta_time,
+    sim.single_compartment_react(first_step=0.00001, target_end_time=delta_time,
                                  variable_steps=False, silent=True)
     final_state = sim.system.get_conc_as_dict()
     #print(final_state)      # {'A': 12.265070421957171, 'P': 28.8674647890214}
@@ -3297,42 +3297,73 @@ def test_single_compartment_react_scipy():
 
     sim.set_conc(conc={"A": 80.0, "P": 10.0})
 
-    # Use a short integration interval.
-    # Also verify that `variable_steps=False`
-    # do not interfere with SciPy's adaptive stepping.
+
+    # Several single_compartment_react() options are not currently implemented
+    # in the context of SciPy's adaptive stepping
+    with pytest.raises(NotImplementedError):
+        sim.single_compartment_react(
+            target_end_time=0.2,
+            variable_steps=False
+        )
+
+    with pytest.raises(NotImplementedError):
+        sim.single_compartment_react(
+            target_end_time=0.2,
+            max_steps=1000
+        )
+
+    # TODO: verify more Exceptions being correctly raised
+
+
+    # Use a short integration interval
     return_data = sim.single_compartment_react(
         target_end_time=0.2,
-        variable_steps=False,
         silent=True
     )
 
     result = sim.scipy_result
 
-    assert result.success, result.message
+    assert result.success, result.message   # If `result.success` is False, raise an Exception with `result.message`
+
+    #print(result)  # Using scipy~=1.17.1
+    """
+        success: True
+        status: 0
+        t: [ 0.000e+00  4.180e-02  2.000e-01]
+        y: [[ 8.000e+01  7.170e+01  5.219e+01]
+            [ 1.000e+01  1.830e+01  3.781e+01]]
+        sol: None
+        t_events: None
+        y_events: None
+        nfev: 14
+        njev: 0
+        nlu: 0       
+    """
+
 
     # -----------------------------------------------------
     # 1. Overall integration
     # -----------------------------------------------------
 
-    assert sim.system_time == pytest.approx(0.2)
+    assert sim.system_time == pytest.approx(0.2)    # 0.2 was the `target_end_time`
 
     assert result.t[0] == pytest.approx(0.0)
     assert result.t[-1] == pytest.approx(0.2)
 
-    assert result.y.shape == (2, len(result.t))
+    assert result.y.shape == (2, len(result.t))     # (2, 3)
 
     # Species order: A, P
     a_idx = sim.species_index_map.index_of("A")
     p_idx = sim.species_index_map.index_of("P")
 
-    # Compare with the independently known analytic solution.
-    expected_P = 54.0 - 44.0 * np.exp(-5.0 * 0.2)
-    expected_A = 90.0 - expected_P
+    # Compare with the independently known analytic solution at the final endpoint
+    expected_final_P = 54.0 - 44.0 * np.exp(-5.0 * 0.2)
+    expected_final_A = 90.0 - expected_final_P
 
-    final_state = sim.system.system_state
+    final_state = sim.system.get_system_conc()
 
-    assert final_state[a_idx] == pytest.approx(expected_A, rel=1e-3)
-    assert final_state[p_idx] == pytest.approx(expected_P, rel=1e-3)
+    assert final_state[a_idx] == pytest.approx(expected_final_A, rel=1e-3)
+    assert final_state[p_idx] == pytest.approx(expected_final_P, rel=1e-3)
 
     # Check that the simulator's final state matches SciPy's result.
     np.testing.assert_allclose(
@@ -3340,39 +3371,82 @@ def test_single_compartment_react_scipy():
         result.y[:, -1]
     )
 
+
     # -----------------------------------------------------
     # 2. Concentration history
     # -----------------------------------------------------
 
-    conc_history = sim.get_history()
+    conc_history = sim.get_history()    # A Pandas dataframe
 
     # With history_frequency=1, we expect:
     # - One initial snapshot (from set_conc)
     # - One snapshot for every accepted SciPy step
     assert len(conc_history) == len(result.t)
 
+    # print(conc_history)
+    """
+        SYSTEM TIME     A          P     step             caption
+    0     0.000000  80.000000  10.000000        Set concentration
+    1     0.041798  71.701677  18.298323    1   1st reaction step
+    2     0.200000  52.190373  37.809627    2  last reaction step
+    """
+    # First row
     assert conc_history["SYSTEM TIME"].iloc[0] == pytest.approx(0.0)
+    assert conc_history["A"].iloc[0] == pytest.approx(80.)
+    assert conc_history["P"].iloc[0] == pytest.approx(10.)
+    assert conc_history["step"].iloc[0] == ""
+    assert conc_history["caption"].iloc[0] == "Set concentration"
+
+    # Last row
     assert conc_history["SYSTEM TIME"].iloc[-1] == pytest.approx(0.2)
+    assert conc_history["A"].iloc[-1] == pytest.approx(expected_final_A, rel=1e-3)
+    assert conc_history["P"].iloc[-1] == pytest.approx(expected_final_P, rel=1e-3)
+    assert conc_history["step"].iloc[-1] == str(len(result.t)-1)
+    assert conc_history["caption"].iloc[-1] == "last reaction step"
+
 
     # -----------------------------------------------------
     # 3. Reaction-rate history
     # -----------------------------------------------------
 
-    rate_history = sim.get_rate_history()
+    rate_history = sim.get_rate_history()   # A Pandas dataframe
 
-    # One rate snapshot for each accepted step.
+    # One rate snapshot for each accepted step
     assert len(rate_history) == len(result.t) - 1
 
-    # The first rate is recorded at t=0.
-    # The last rate corresponds to the beginning of the last step.
+    #print(rate_history)
+    """
+       SYSTEM TIME   rxn0_rate   step
+    0     0.000000  220.000000    0
+    1     0.041798  178.508383    1    
+    """
+
+    # Test the "SYSTEM TIME" column, to match all the returned times, minus the last one
+    # (sice the last rate corresponds to the BEGINNING of the last step)
     np.testing.assert_allclose(
         rate_history["SYSTEM TIME"].to_numpy(),
         result.t[:-1]
     )
 
+    # First row
+    rate_expected = 3.0 * 80. - 2.0 * 10.   # 220
+    assert rate_history["rxn0_rate"].iloc[0] == pytest.approx(rate_expected)
+    assert rate_history["step"].iloc[0] == "0"
+
+    # Last row
+    semifinal_P = conc_history["P"].iloc[-2]    # 18.298323455037377
+    semifinal_A = conc_history["A"].iloc[-2]    # 71.70167654496262
+    rate_expected = 3.0 * semifinal_A - 2.0 * semifinal_P   # 178.508383
+    assert rate_history["rxn0_rate"].iloc[-1] == pytest.approx(rate_expected)
+    assert rate_history["step"].iloc[-1] == str(len(rate_history) - 1)
+
+
     # -----------------------------------------------------
     # 4. Last-step diagnostics
     # -----------------------------------------------------
+
+    #print(sim.reaction_step_diagnostics)
+    #ReactionStep(delta_time=0.1582015966265718, system_rxn_rates={0: 178.50838272481312}, norms=None, decision_data=None)
 
     last_delta_time = result.t[-1] - result.t[-2]
 
@@ -3381,7 +3455,7 @@ def test_single_compartment_react_scipy():
     )
 
     # The recorded rate corresponds to the state at the
-    # beginning of the last accepted step.
+    # beginning of the last accepted step
     A_before = result.y[a_idx, -2]
     P_before = result.y[p_idx, -2]
 
@@ -3391,10 +3465,10 @@ def test_single_compartment_react_scipy():
         expected_rate
     )
 
+
     # -----------------------------------------------------
     # 5. Return value
     # -----------------------------------------------------
 
     assert "recommended_next_step" in return_data
-    assert return_data["recommended_next_step"] == pytest.approx(last_delta_time)
-
+    assert math.isclose(return_data["recommended_next_step"], last_delta_time, abs_tol=1e-5)

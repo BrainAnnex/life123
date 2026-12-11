@@ -80,7 +80,7 @@ dynamics.describe_state()
 # %%
 dynamics.enable_diagnostics()       # To save diagnostic information about the call to single_compartment_react()
 
-dynamics.single_compartment_react(initial_step=0.0001, target_end_time=0.35, 
+dynamics.single_compartment_react(first_step=0.0001, target_end_time=0.35,
                                   variable_steps=False)
 
 df = dynamics.get_history()

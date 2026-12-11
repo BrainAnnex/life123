@@ -73,7 +73,7 @@ uc_fast.set_conc({"A": 10., "B": 50., "P": 20.})
 # ### Run the reaction
 
 # %%
-uc_fast.single_compartment_react(initial_step=0.004, duration=0.06, variable_steps=True)
+uc_fast.single_compartment_react(first_step=0.004, duration=0.06, variable_steps=True)
 
 # %%
 uc_fast.get_history()
@@ -103,7 +103,7 @@ uc_slow = ReactionSimulator(reaction_registry=uc_fast.get_reactions(), preset="s
 uc_slow.set_conc({"A": 10., "B": 50., "P": 20.})
 
 # %%
-uc_slow.single_compartment_react(initial_step=0.004, duration=0.06, variable_steps=True)
+uc_slow.single_compartment_react(first_step=0.004, duration=0.06, variable_steps=True)
 
 # %% [markdown]
 # ### Note that **80 steps** were now used, instead of the earlier 23
@@ -130,7 +130,7 @@ uc_exact = ReactionSimulator(preset="slow", reaction_registry=uc_fast.get_reacti
 uc_exact.set_conc({"A": 10., "B": 50., "P": 20.})
 
 # %%
-uc_exact.single_compartment_react(initial_step=0.004, duration=0.06, variable_steps=True)
+uc_exact.single_compartment_react(first_step=0.004, duration=0.06, variable_steps=True)
 
 # %%
 uc_exact.get_history() 

@@ -87,7 +87,7 @@ dynamics.adaptive_steps.set_step_factors(upshift=2.0, downshift=0.5, abort=0.5, 
 dynamics.adaptive_steps.show_adaptive_parameters()
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=2.0, 
+dynamics.single_compartment_react(first_step=0.01, target_end_time=2.0,
                                   variable_steps=True, explain_variable_steps=[0, 2])
 
 # %% [markdown]
@@ -155,7 +155,7 @@ dynamics.adaptive_steps.set_step_factors(upshift=2.0, downshift=0.5, abort=0.5, 
 dynamics.adaptive_steps.show_adaptive_parameters()
 
 # %%
-dynamics.single_compartment_react(initial_step=0.01, target_end_time=2.0, 
+dynamics.single_compartment_react(first_step=0.01, target_end_time=2.0,
                                   variable_steps=True, explain_variable_steps=[0,2])
 
 # %% [markdown]

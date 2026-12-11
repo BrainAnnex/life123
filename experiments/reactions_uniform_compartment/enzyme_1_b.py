@@ -111,7 +111,7 @@ uc.describe_state()
 
 # %%
 # Perform the reactions
-uc.single_compartment_react(duration=0.2, initial_step=0.05)  # A much-shorter duration than the 1.5 of experiment `enzyme_1`
+uc.single_compartment_react(duration=0.2, first_step=0.05)  # A much-shorter duration than the 1.5 of experiment `enzyme_1`
 
 # %%
 uc.plot_history(show_intervals=True, 
