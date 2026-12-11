@@ -146,7 +146,7 @@ class ReactionSimulator:
                     * "heun"
                     * "analytic"
                 Solvers based on SciPy's solve_ivp(), with adaptive time steps:
-                    * "RK45"
+                    * One of: "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"
                 If "analytic", exact analytical solutions are used whenever possible, on a reaction-by-reaction case;
                 failing that, fall back to forward Euler
         :param preset:
@@ -218,7 +218,7 @@ class ReactionSimulator:
             self.species_index_map.add_species(species_ids)     # No harm if already present
 
 
-        AVAILABLE_METHODS = ["forward_euler", "heun", "analytic", "RK45"]
+        AVAILABLE_METHODS = ["forward_euler", "heun", "analytic", "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
         assert method in AVAILABLE_METHODS, \
             f"ReactionSimulator() instantiation: the argument `method` must take one of the following values: {AVAILABLE_METHODS}"
 
@@ -717,7 +717,8 @@ class ReactionSimulator:
     def single_compartment_react(self, duration=None, target_end_time=None, stop=None,
                                  first_step=None, n_steps=None, max_steps=None,
                                  variable_steps=True, explain_variable_steps=None,
-                                 silent=False, report_interval=0.5) -> dict|None:
+                                 silent=False, report_interval=0.5,
+                                 rtol=None, atol=None) -> dict|None:
         """
         Simulate ALL the (previously-registered) reactions in a single uniform ("well-stirred") compartment -
         based on the INITIAL concentrations stored in `self.system.system_state`
@@ -772,6 +773,17 @@ class ReactionSimulator:
         :param report_interval:
                 [OPTIONAL] How frequently, in terms of elapsed running time, in minutes,
                 to inform the user of the current status
+
+        :param rtol:
+                [OPTIONAL] ONLY applicable to SciPy solvers.
+                Relative tolerance controlling the local integration error.
+                If None, SciPy's default (1e-3) is used.
+
+        :param atol:
+                [OPTIONAL] ONLY applicable to SciPy solvers.  Absolute tolerance.
+                Absolute tolerance controlling the local integration error.
+                If None, SciPy's default (1e-6) is used.
+                The solver keeps the local error estimates less than atol + rtol * abs(y)
 
         :return:
                 If `variable_steps` is True, or if using one of the SciPy solvers,
@@ -840,6 +852,18 @@ class ReactionSimulator:
                     f"ReactionSimulator.single_compartment_react(): the argument `stop`, if passed, " \
                     f"must be a pair of values, of the form (termination_keyword, termination_parameter)"
 
+            if rtol is not None:
+                raise NotImplementedError(
+                    f"single_compartment_react(): The `rtol` argument is not "
+                    f"yet supported with the '{self.method}' method"
+                )
+
+            if atol is not None:
+                raise NotImplementedError(
+                    f"single_compartment_react(): The `atol` argument is not "
+                    f"yet supported with the '{self.method}' method"
+                )
+
 
         assert self.reaction_registry.number_of_reactions() > 0, \
             f"ReactionSimulator.single_compartment_react(): no reactions are present.  Make sure to first add them with add_reaction()"
@@ -907,9 +931,11 @@ class ReactionSimulator:
         if self.solver == "scipy":
             return self._single_compartment_react_scipy(
                 target_end_time=target_end_time,
+                method=self.method,
                 first_step=first_step,
                 silent=silent,
-                start_wall_time=t_start
+                start_wall_time=t_start,
+                rtol=rtol, atol=atol
             )
 
 
@@ -1022,10 +1048,11 @@ class ReactionSimulator:
 
     def _single_compartment_react_scipy(self,
                                         target_end_time,
+                                        method: str,
                                         first_step=None,
                                         silent=False,
-                                        method="RK45",
-                                        start_wall_time=None):
+                                        start_wall_time=None,
+                                        rtol=None, atol=None):
         """
         Helper function to run SciPy and transfer the accepted states into Life123.
 
@@ -1037,13 +1064,16 @@ class ReactionSimulator:
         with the corresponding concentration and reaction-rate histories
         being captured.
 
-        :param target_end_time: Final simulation time.
+        :param target_end_time: Final simulation time
+        :param method:          One of:  "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"
         :param first_step:      [OPTIONAL] Initial step size, passed to SciPy
                                     as its `first_step` parameter.
-        :param silent:          Suppress the final summary message.
-        :param method:          [OPTIONAL] Currently only "RK45" is supported
+        :param silent:          [OPTIONAL] Suppress the final summary message.
         :param start_wall_time: [OPTIONAL] Starting wall-clock time,
                                     for reporting elapsed execution time.
+        :param rtol:            [OPTIONAL] Relative tolerance
+        :param atol:            [OPTIONAL] Absolute tolerance.
+                                    The solver keeps the local error estimates less than atol + rtol * abs(y)
 
         :return: Dictionary containing the key `recommended_next_step`, based on
                      the last accepted SciPy step size.
@@ -1064,13 +1094,18 @@ class ReactionSimulator:
         t_start = self.system_time
         y0 = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array of concentrations
 
-        # Used to pass the user's `first_step` to SciPy
+
+        # Used to pass some user options, if applicable, to SciPy
         solver_options = {}
 
         if first_step is not None:
             solver_options["first_step"] = min(
                 first_step, target_end_time - t_start
             )   # The first_step cannot exceed the requested simulation duration!
+        if rtol is not None:
+            solver_options["rtol"] = rtol
+        if atol is not None:
+            solver_options["atol"] = atol
 
         # Perform the complete integration.
         # IMPORTANT: t_eval=None means that SciPy returns its accepted

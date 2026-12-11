@@ -10,6 +10,9 @@ class ScipyODE_Solver:
     """
     Use SciPy's general-purpose ODE integrators to simulate
     a reaction network represented by a ReactionRegistry.
+
+    For more information:
+        https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.integrate.solve_ivp.html
     """
 
     def __init__(self,
@@ -172,7 +175,11 @@ class ScipyODE_Solver:
 
         :param method:
             SciPy integration method.
+            One of:  "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"
             Default: "RK45"
+            Note: for the time being, we let SciPy manage its own computation of Jacobians,
+                  for methods that need them,
+            For details: https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.integrate.solve_ivp.html
 
         :param t_eval:
             [OPTIONAL] Array of requested output times.
