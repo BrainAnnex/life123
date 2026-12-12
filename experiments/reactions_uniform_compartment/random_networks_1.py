@@ -23,7 +23,7 @@
 # ### TAGS :  "random networks", "uniform compartment", "quick-start"
 
 # %%
-LAST_REVISED = "Dec. 4, 2026"
+LAST_REVISED = "Dec. 11, 2026"
 LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based on
 
 # %%
@@ -108,7 +108,7 @@ init_conc = [.031, 0.004, 0.018, 0.082, 0.008, 0.018]
 # %%
 
 # %% [markdown]
-# ## Forward Euler
+# # Forward Euler
 
 # %%
 sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler", 
@@ -149,15 +149,17 @@ sim.describe_reactions()
 sim.single_compartment_react(target_end_time=1.5e-6, variable_steps=True, first_step=1e-10)
 
 # %%
-sim.conc_history.capture_frequency
+sim.conc_history.capture_frequency      # Only 1 simulation data point out of every 100 was saved in the history
 
 # %%
 sim.plot_history(show_intervals=True)
 
 # %%
 
+# %%
+
 # %% [markdown]
-# ## Heun
+# # Heun
 
 # %% [markdown]
 # *for more details about the data structure, see the earlier section about "Forward Euler"*
@@ -193,7 +195,7 @@ sim.set_system_state(init_conc)
 sim.get_history()
 
 # %%
-sim.single_compartment_react(target_end_time=1e-8, variable_steps=True, first_step=1e-10)
+sim.single_compartment_react(target_end_time=5e-9, variable_steps=True, first_step=1e-10)
 
 # %%
 sim.conc_history.capture_frequency
@@ -203,8 +205,10 @@ sim.plot_history(show_intervals=True)
 
 # %%
 
+# %%
+
 # %% [markdown]
-# ## Analytic
+# # Analytic
 
 # %% [markdown]
 # Each reaction provides an exact solution during each time step;  
@@ -214,7 +218,7 @@ sim.plot_history(show_intervals=True)
 
 # %%
 sim = ReactionSimulator(reaction_registry=rxns, method="analytic", 
-                        history_frequency=2, preset="mid")  # `preset` is to guide the adaptive variable steps
+                        history_frequency=2, preset="slow")  # `preset` is to guide the adaptive variable steps
 
 sim.set_system_state(init_conc)
 
@@ -240,9 +244,6 @@ sim.plot_history(show_intervals=True)
 sim.single_compartment_react(target_end_time=8e-6, variable_steps=True)
 
 # %%
-sim.single_compartment_react(target_end_time=8e-6, variable_steps=True)
-
-# %%
 sim.plot_history(show_intervals=True)
 
 # %%
@@ -253,8 +254,8 @@ sim.plot_history(show_intervals=True)
 # %% [markdown]
 # From the last plot, it might look like all the concentrations are nicely equilibrated...  
 # BUT let's look at the half-times of the reactions at the current concentrations (i.e. at the time we stopped the last simulation.)  
-# Notice a number of much-larger half-times: a sign of a "stiff" system of ordinary differential equations.   
-# In particular, let's visually investigate the the next time scale, namely the **1.184e-03 sec half-time** of reaction 2 : `2 F <-> C`  We'll advance our simulation until a bit past that time...
+# Notice some much-larger **half-times** : a sign of a "stiff" system of ordinary differential equations.   
+# In particular, let's visually investigate the the next time scale, namely the **1.184e-03 sec half-time** of reaction 1 : `2 F <-> C`  We'll advance our simulation until a bit past that time...
 
 # %%
 sim.describe_reactions()
@@ -268,7 +269,8 @@ sim.single_compartment_react(target_end_time=2e-4, variable_steps=False, n_steps
 sim.plot_history(show_intervals=True)
 
 # %% [markdown]
-# ### Notice how the reaction `2 F <-> C` is manifesting itself at this time scale
+# ### Notice how the reaction `2 F <-> C` (gray and green concentration trajectories) is manifesting itself at this time scale.  
+# Let's advance even more...
 
 # %%
 sim.single_compartment_react(target_end_time=5e-3, variable_steps=False, n_steps=10)
@@ -278,5 +280,52 @@ sim.plot_history(show_intervals=True)
 
 # %% [markdown]
 # ### At this latest time scale, the reaction `2 F <-> C` appears to be equilibrating
+
+# %%
+
+# %%
+
+# %% [markdown]
+# # With "Stiff" ODE solver
+
+# %% [markdown]
+# Let's bring in a reaction solver that specializes in "stiff" systems of ordinary differential equations, well-suited for highly-variable time scales
+
+# %%
+sim = ReactionSimulator(reaction_registry=rxns, method="BDF", 
+                        history_frequency=2) 
+sim.set_system_state(init_conc)
+
+# %%
+sim.get_history()
+
+# %%
+sim.single_compartment_react(target_end_time=5e-9,
+                             rtol=1e-5, atol=1e-7)
+
+# %%
+sim.conc_history.capture_frequency
+
+# %%
+sim.plot_history(show_intervals=True)
+
+# %%
+sim.single_compartment_react(target_end_time=1.5e-6,
+                             rtol=1e-4)
+
+# %%
+sim.plot_history(show_intervals=True)
+
+# %%
+sim.single_compartment_react(target_end_time=2e-4, rtol=1e-4)
+
+# %%
+sim.plot_history(show_intervals=True)
+
+# %%
+sim.single_compartment_react(target_end_time=5e-3, rtol=1e-4)
+
+# %%
+sim.plot_history(show_intervals=True)
 
 # %%

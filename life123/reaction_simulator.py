@@ -139,6 +139,7 @@ class ReactionSimulator:
                 [OPTIONAL] If not None, both concentration and rate history are turned on;
                 the number indicates how often to capture a snapshot of the data.
                 For finer control, use the method enable_history()
+
         :param method:
                 [OPTIONAL] One of the following strings:
                 Solvers provided natively by Life123:
@@ -149,6 +150,7 @@ class ReactionSimulator:
                     * One of: "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"
                 If "analytic", exact analytical solutions are used whenever possible, on a reaction-by-reaction case;
                 failing that, fall back to forward Euler
+
         :param preset:
                 [OPTIONAL] String with name of a standard preset
                 that can be specified to make the time resolution finer or coarser;
@@ -218,9 +220,24 @@ class ReactionSimulator:
             self.species_index_map.add_species(species_ids)     # No harm if already present
 
 
-        AVAILABLE_METHODS = ["forward_euler", "heun", "analytic", "RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
-        assert method in AVAILABLE_METHODS, \
-            f"ReactionSimulator() instantiation: the argument `method` must take one of the following values: {AVAILABLE_METHODS}"
+
+        AVAILABLE_METHODS = (
+            "forward_euler",
+            "heun",
+            "analytic",
+            "RK45",
+            "RK23",
+            "DOP853",
+            "Radau",
+            "BDF",
+            "LSODA"
+        )
+
+        try:
+            method = self._normalize_method_name(method=method, available_options=AVAILABLE_METHODS)
+        except Exception as ex:
+            raise Exception(f"ReactionSimulator() instantiation: bad value for the argument `method`; {ex}\n"
+                            f"It must take (caSe-inSenSiTive) one of the following values: {AVAILABLE_METHODS}")
 
         if method in ["forward_euler", "heun", "analytic"]:
             self.solver = "life123"
@@ -540,6 +557,38 @@ class ReactionSimulator:
     #####################################################################################################
 
 
+    def _normalize_method_name(self, method: str, available_options: tuple) -> str:
+        """
+        Normalize a solver method name to its canonical spelling.
+        Matching is case-insensitive. Leading/trailing whitespace is ignored.
+
+        :param method:
+                User-supplied name of the desired solver
+        :param available_options:
+                List of standard solver method names
+        :return:
+                A normalized (standard) solver method name, if a match was found;
+                an Exception is raised otherwise
+        """
+        # Case-insensitive lookup: lowercase input -> canonical method name
+        METHOD_LOOKUP = {name.casefold(): name
+                                for name in available_options
+                         }   # EXAMPLE: {"rk45": "RK45", "radau": "Radau", etc.}
+
+        if not isinstance(method, str):
+            raise TypeError(
+                f"solver method must be a string; received {type(method).__name__} ."
+            )
+
+        key = method.strip().casefold()
+
+        if key not in METHOD_LOOKUP:
+            raise ValueError(f"unknown solver method {method!r}")
+
+        return METHOD_LOOKUP[key]
+
+
+
     def _ensure_synchronized_with_reaction_registry(self) -> None:
         """
         For "lazy synchronization" (i.e. "as needed") with external mutation in the reaction registry.
@@ -646,18 +695,6 @@ class ReactionSimulator:
     
 
 
-
-
-
-    #####################################################################################################
-
-    '''                            ~  TO PERFORM THE REACTIONS  ~                                     '''
-
-    def ________TO_PERFORM_THE_REACTIONS________(DIVIDER):
-        pass         # Used to get a better structure view in IDEs such asPycharm
-    #####################################################################################################
-
-
     def specify_steps(self, duration=None, initial_step=None, n_steps=None) -> (float, int):
         """
         If either the `first_step` or `n_steps` is not provided (but at least 1 of them must be present),
@@ -710,8 +747,13 @@ class ReactionSimulator:
 
 
 
+    #####################################################################################################
 
-    ###########   THE MAIN SIMULATION SEQUENCE STARTS HERE   ###########
+    '''                            ~  TO PERFORM THE REACTIONS  ~                                     '''
+
+    def ________TO_PERFORM_THE_REACTIONS________(DIVIDER):
+        pass         # Used to get a better structure view in IDEs such asPycharm
+    #####################################################################################################
 
 
     def single_compartment_react(self, duration=None, target_end_time=None, stop=None,

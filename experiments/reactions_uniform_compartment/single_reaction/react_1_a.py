@@ -22,7 +22,7 @@
 # ### TAGS :   "quick-start", "uniform compartment"
 
 # %%
-LAST_REVISED = "Nov. 30, 2026"
+LAST_REVISED = "Dec. 11, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -47,7 +47,7 @@ life123.check_version(LIFE123_VERSION)    # To check compatibility
 
 # %%
 # Instantiate the simulator and specify the reaction and the chemicals
-# Accepting the default:  method="forward_euler"
+# Accepting the default:  method="forward_euler" [note: this default is likely to change in later versions.  Many other options exist, such as "heun", "analytic", "RK45", "BDF", etc]
 rs = life123.ReactionSimulator() 
 
 # Elementary Reaction A <-> B
