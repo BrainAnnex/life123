@@ -11,8 +11,93 @@ def _new_mass_action_model():
     return MassAction_Model(stoichiometry=st)
 
 
+###########################################################################
 
-def test_rate_MassAction_Model():
+def test_reset_parameters():
+
+    ma = _new_mass_action_model()
+
+    # Initial setup: kF and K_c supplied; kR derived.
+    ma.set_parameters({"kF": 6., "K_c": 3.})
+
+    assert ma.get_parameters() == {
+        "kF": 6.,
+        "kR": 2.,
+        "K_c": 3.,
+        "reversible": True
+    }
+    assert ma.derived_pars == {"kR", "reversible"}
+
+    # Reset with a different combination: K_c now derived.
+    ma.reset_parameters({"kF": 8., "kR": 4.})
+
+    assert ma.get_parameters() == {
+        "kF": 8.,
+        "kR": 4.,
+        "K_c": 2.,
+        "reversible": True
+    }
+    assert ma.derived_pars == {"K_c", "reversible"}
+
+
+def test_reset_parameters_no_partial_update_on_error():
+
+    ma = _new_mass_action_model()
+
+    ma.set_parameters({"kF": 7., "kR": 3.})
+
+    old_parameters = ma.get_parameters().copy()
+    old_derived = ma.derived_pars.copy()
+
+    with pytest.raises(ValueError, match="Both kF and kR cannot be zero"):
+        ma.reset_parameters({"kF": 0., "kR": 0.})
+
+    assert ma.get_parameters() == old_parameters
+    assert ma.derived_pars == old_derived
+
+
+
+def test_set_parameters():
+
+    ma = _new_mass_action_model()
+
+    ma.set_parameters({"kF": 8., "kR": 4.})
+
+    assert ma.get_parameters() == {
+        "kF": 8.,
+        "kR": 4.,
+        "K_c": 2.,
+        "reversible": True
+    }
+
+    assert ma.derived_pars == {"K_c", "reversible"}
+
+
+def test_set_parameters_no_partial_update_on_error():
+
+    ma = _new_mass_action_model()
+
+    ma.set_parameters(
+        {"kF": 7., "kR": 3.},
+        derived_pars={"upstream"}
+    )
+
+    old_parameters = ma.get_parameters().copy()
+    old_derived = ma.derived_pars.copy()
+
+    with pytest.raises(ValueError, match="Both kF and kR cannot be zero"):
+        ma.set_parameters(
+            {"kF": 0., "kR": 0.},
+            derived_pars={"should_not_be_added"}
+        )
+
+    assert ma.get_parameters() == old_parameters
+    assert ma.derived_pars == old_derived
+
+
+
+
+def test_rate():
 
     # Reaction  P <-> R
     st = Stoichiometry({"P": -1, "R": 1})

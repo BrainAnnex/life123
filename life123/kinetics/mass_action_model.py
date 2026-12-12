@@ -20,7 +20,8 @@ class MassAction_Model:
         """
         self.kF: float | None = None
         self.kR: float | None = None
-        self.K_c: float | None = None   # Note: all references to kinetic "K" were changed to "K_c" (See https://goldbook.iupac.org/terms/view/E02177)
+        self.K_c: float | None = None   # Note: all references to kinetic "K" were changed to "K_c"
+                                        # (See https://goldbook.iupac.org/terms/view/E02177)
 
         self.reversible: bool = False   # Model metadata/state
 
@@ -38,6 +39,7 @@ class MassAction_Model:
     def get_parameters(self) -> dict:
         """
         Return the model's parameters
+
         :return:    A dictionary with the model's parameters
         """
         # TODO: maybe take out "reversible", and implement is_reversible() instead??
@@ -45,44 +47,72 @@ class MassAction_Model:
 
 
 
-    def reset_parameters(self, parameters :dict, derived_pars=None) -> None:
+    def reset_parameters(self, parameters: dict, derived_pars=None) -> None:
         """
-        Clear all parameters, and then set the passed ones
+        Clear all parameters, and then set the passed ones.
+
+        If the operation fails, restore the original model state.
 
         :param parameters:
+                A dictionary with parameters we want to set,
+                upon first clearing all the old values
         :param derived_pars:
+                [OPTIONAL] Set of names of parameters that were derived
+                (i.e. not passed by the user)
         :return:
+                None
         """
-        # TODO: test
-        self.kF  = None
+
+        old_state = (
+            self.kF,
+            self.kR,
+            self.K_c,
+            self.reversible,
+            self.derived_pars
+        )
+
+        # Clear all parameters
+        self.kF = None
         self.kR = None
         self.K_c = None
         self.reversible = False
         self.derived_pars = set()
 
-        self.set_parameters(parameters, derived_pars=derived_pars)
+        try:
+            self.set_parameters(parameters, derived_pars=derived_pars)
+        except Exception:
+            # Restore all the old parameter, and then re-raise the Exception
+            (
+                self.kF,
+                self.kR,
+                self.K_c,
+                self.reversible,
+                self.derived_pars
+            ) = old_state
+
+            raise
 
 
 
-    def set_parameters(self, parameters :dict, derived_pars=None) -> None:
+    def set_parameters(self, parameters: dict, derived_pars=None) -> None:
         """
         Validate and set the passed kinetic parameters,
         as well as any others derivable from them.
 
-        Also set any other parameter that may be derivable from the existing ones.
-
         Any existing values will be updated as applicable.
         Unaffected values will be left unchanged.
 
-        :param parameters:      A dictionary with parameters we want to set (over-write, if applicable)
-        :param derived_pars:    [OPTIONAL] Set of names of parameters that were derived
-                                    (i.e. not passed by the user)
-        :return:                None
+        We're performing: merge, validate, harmonize, update metadata, commit
+
+        :param parameters:
+                A dictionary with parameters we want to set
+                (over-write, if applicable)
+        :param derived_pars:
+                [OPTIONAL] Set of names of parameters that were derived
+                (i.e. not passed by the user)
+        :return:
+                None
         """
-        if derived_pars:
-            self.derived_pars |= derived_pars   # Set union
-
-
 
         # --------------------------------------------------------------
         # 1. Merge current state with supplied values
@@ -107,122 +137,75 @@ class MassAction_Model:
             if value is None:
                 continue
 
-            if not isinstance(value, (int, float)):
-                raise TypeError(f"set_parameters(): `{name}` must be a number or None; value passed was of type {type(value)}")
+            if not isinstance(value, (int, float)) or math.isnan(value):
+                raise TypeError(
+                    f"set_parameters(): `{name}` must be a number or None; "
+                    f"value passed was {value}"
+                )
 
             if value < 0:
-                raise ValueError(f"set_parameters(): `{name}` must be non-negative; value passed was {value}")
+                raise ValueError(
+                    f"set_parameters(): `{name}` must be non-negative; "
+                    f"value passed was {value}"
+                )
 
 
         K_c = values["K_c"]
 
         if K_c is not None:
             if not isinstance(K_c, (int, float)) or math.isnan(K_c):
-                raise TypeError(f"set_parameters(): `K` must be a number or None or math.inf; value passed was of type {type(K_c)}")
+                raise TypeError(
+                    f"set_parameters(): `K_c` must be a number or None; "
+                    f"value passed was of type {type(K_c)}"
+                )
 
             if K_c < 0:
-                raise ValueError(f"set_parameters(): `K` must be non-negative; value passed was {K_c}")      # # +inf is explicitly allowed
-
-
-        # --------------------------------------------------------------
-        # 3. Resolve what can be resolved
-        # --------------------------------------------------------------
-
-        kF = values["kF"]
-        kR = values["kR"]
-
-
-        # 1. ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
-
-        if (kF is not None) and (kR is not None):
-
-            derived_K = None
-
-            if kF > 0 and kR > 0:
-                derived_K = kF / kR
-
-            elif kF > 0 and kR == 0:
-                derived_K = math.inf
-
-            if K_c is None:
-                K_c = derived_K
-                self.derived_pars.add("K_c")  # add an element to a set
-
-            elif not (math.isclose(K_c, derived_K)
-                      or (math.isinf(K_c) and math.isinf(derived_K))
-                     ):
                 raise ValueError(
-                    f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                    f"kF={kF}, kR={kR}, K={K_c}, derived_K={derived_K}"
+                    f"set_parameters(): `K_c` must be non-negative; "
+                    f"value passed was {K_c}"
                 )
 
 
-        # 2. ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
+        # --------------------------------------------------------------
+        # 3. Harmonize the three parameters
+        # --------------------------------------------------------------
 
-        elif (kF is not None) and (K_c is not None):
+        resolved, derived_parameter = self._harmonize_parameters(
+            kF=values["kF"],
+            kR=values["kR"],
+            K_c=K_c
+        )
 
-            if K_c > 0 and math.isfinite(K_c):
-                kR = kF / K_c
-                self.derived_pars.add("kR")  # add an element to a set
-
-            elif K_c == 0:
-                if kF > 0:
-                    raise ValueError(
-                        f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                        f"kF={kF} cannot coexist with K=0"
-                    )
-
-                # kF == 0, K == 0:
-                # kR is not uniquely determined.
-                kR = None
-
-            else:
-                # K == + infinity
-                if kF > 0:
-                    kR = 0.0
-                else:
-                    # kF == 0, K == infinity is impossible:
-                    # 0 / 0 is undefined.
-                    raise ValueError("set_parameters(): K=inf is inconsistent with kF=0")
-
-
-        # 3. ---- kR + K_c known: derive kF -------------------------------
-
-        elif (kR is not None) and (K_c is not None):
-
-            if K_c > 0 and math.isfinite(K_c):
-                kF = kR * K_c
-                self.derived_pars.add("kF")  # add an element to a set
-
-            elif K_c == 0:
-                if kR > 0:
-                    kF = 0.0
-                else:
-                    # kR == 0, K == 0:
-                    # 0 / 0 is undefined.
-                    raise ValueError("MassAction_Model.set_parameters(): K=0 is inconsistent with kR=0")
-
-            else:
-                # K == + infinity
-                if kR > 0:
-                    raise ValueError(f"MassAction_Model.set_parameters(): K=inf is inconsistent with kR={kR}")
-
-                # kR == 0, K == +inf:
-                # kF can be any positive value, so it cannot
-                # be uniquely derived.
-                kF = None
+        kF = resolved["kF"]
+        kR = resolved["kR"]
+        K_c = resolved["K_c"]
 
 
         # --------------------------------------------------------------
-        # Commit only after everything succeeds
+        # 4. Prepare the updated metadata
+        # --------------------------------------------------------------
+
+        new_derived_pars = self.derived_pars.copy()
+
+        if derived_pars is not None:
+            new_derived_pars.update(derived_pars)
+
+        if derived_parameter is not None:   # value that was returned by _harmonize_parameters()
+            new_derived_pars.add(derived_parameter)
+
+        reversible = (kR is not None and kR > 0)
+        new_derived_pars.add("reversible")
+
+
+        # --------------------------------------------------------------
+        # 5. Commit the changes (only after everything succeeds)
         # --------------------------------------------------------------
 
         self.kF = kF
         self.kR = kR
         self.K_c = K_c
-
-        self.reversible = True if (self.kR is not None and self.kR > 0) else False
-        self.derived_pars.add("reversible")  # add an element to a set
+        self.reversible = reversible
+        self.derived_pars = new_derived_pars
 
 
 
@@ -230,8 +213,11 @@ class MassAction_Model:
     def _harmonize_parameters(
             kF: float | None,
             kR: float | None,
-            K_c: float | None) -> tuple[dict, str | None]:
+            K_c: float | None) -> tuple[dict, str|None]:
         """
+        Overview: Resolve the kinetic parameters; detect inconsistencies;
+                  report the single derived parameter (if applicable)
+
         Harmonize the three kinetic parameters.
 
         If one or none of the arguments are passed, nothing can be derived.
@@ -241,6 +227,18 @@ class MassAction_Model:
         In all cases, return all their values (passed or derived) in a dictionary.
 
         If any value is derived (at most one can be derived, also return its name
+
+        Sample scenarios:
+            Given parameters	Derived parameter	Result
+            kF=0, kR=3	        K_c	                0
+            kF=4, kR=0	        K_c	                infinity
+            kF=4, K_c=infinity	kR	                0
+            kR=3, K_c=0	        kF	                0
+            kF=0, K_c=0	        None	            kR remains unknown
+            kR=0, K_c=infinity	None	            kF remains unknown
+        ~~~
+        EXAMPLE:
+            resolved, derived_parameter = self._harmonize_parameters(...)
 
         :param kF:
         :param kR:
