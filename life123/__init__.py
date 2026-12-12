@@ -29,10 +29,11 @@ from life123.history import (
     HistoryReactionRate
 )
 from life123.html_log import HtmlLog
-from life123.kinetics.kinetic_models import MichaelisMenten_Model, Custom_Model
+from life123.kinetics.kinetic_models import Custom_Model
 from life123.kinetics.mass_action_model import MassAction_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.kinetics.mass_action_parameter_estimator import MassAction_Parameter_Estimator
+from life123.kinetics.michaelis_menten_model import MichaelisMenten_Model
 from life123.numerical import Numerical
 from life123.random_reactions import RandomReactionNetwork
 from life123.reaction_registry import ReactionRegistry

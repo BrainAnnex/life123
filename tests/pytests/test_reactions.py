@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 from life123.species_registry import SpeciesRegistry
-from life123.kinetics.kinetic_models import Custom_Model, MichaelisMenten_Model
-from life123.kinetics.mass_action_model import MassAction_Model
+from life123.kinetics import MassAction_Model, MichaelisMenten_Model
+from life123.kinetics.kinetic_models import Custom_Model
 from life123.reactions import Stoichiometry, ReactionThermodynamics, \
             ReactionDefinition, SimulationReaction
 from tests.utilities.comparisons import *
