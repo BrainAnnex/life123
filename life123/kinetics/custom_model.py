@@ -3,15 +3,11 @@ import math
 
 
 class OrderedBiBi_Model:
-    pass
+    pass    # TODO
 
 class PingPongBiBi_Model:
-    pass
+    pass    # TODO
 
-
-
-
-################################################################################
 
 
 class Custom_Model:

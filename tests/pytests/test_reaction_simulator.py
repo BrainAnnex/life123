@@ -11,7 +11,7 @@ from life123.history import HistoryUniformConcentration, HistoryReactionRate
 from life123.uniform_compartment import UniformCompartment
 from life123.reactions import ReactionDefinition
 from life123.reaction_simulator import ExcessiveTimeStepHard
-from life123.kinetics.kinetic_models import Custom_Model
+from life123.kinetics import Custom_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.collections import CollectionTabular
 from life123.diagnostics import Diagnostics
