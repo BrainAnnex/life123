@@ -64,7 +64,7 @@ def test_reaction_step_1b():
         Kinetics - passed:  (kF = 3 | kR = 2)
         Kinetics - derived: 1 DERIVED reaction (as used by simulator)
                   [1]   A <-> B
-                        Type: "mass action"   (kF = 3 | kR = 2 | K = 1.5 | reversible = True)"""
+                        Type: "mass action"   (kF = 3 | kR = 2 | K_c = 1.5 | reversible = True)"""
 
     assert np.allclose(bio.system_state, [[10., 10., 10.] , [50., 50., 50.]])
 

@@ -68,17 +68,17 @@ def test_describe_SimulationReaction():
     sim_rxn = rxn_defn.get_simulation_reactions(0)
     assert sim_rxn.describe(detail="minimal") == "R <-> P"
     assert sim_rxn.describe(detail="summary") == ['R <-> P',
-                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)']
+                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)']
     assert sim_rxn.describe(detail="full") == ['R <-> P',
-                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)']
+                                               'Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)']
 
     #print(sim_rxn.describe(detail="summary", conc_dict={}))
     assert sim_rxn.describe(detail="summary", conc_dict={}) == \
                                         ['R <-> P',
-                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
+                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
     assert sim_rxn.describe(detail="full", conc_dict={"R": 100, "P": 100}) == \
                                         ['R <-> P',
-                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
+                                         'Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec']
 
 
 def test_determine_reaction_rate_1():
@@ -94,7 +94,7 @@ def test_determine_reaction_rate_1():
     assert np.allclose(result, 20. * 5. - 2. * 8.)  # 84.0
 
     # Now just the forward reaction
-    sim_rxn.model.set_parameters(parameters={"kR": 0, "K": None})
+    sim_rxn.model.set_parameters(parameters={"kR": 0, "K_c": None})
     result = sim_rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
     assert np.allclose(result, 20. * 5.)            # 100.0
 
@@ -140,12 +140,12 @@ def test_determine_reaction_rate_1():
     assert np.allclose(result, 5. * 4.5 **2 - 2. * 6.)  # 89.25
 
     # Make irreversible
-    sim_rxn.model.set_parameters({"kR": 0, "K": None})     # K was previously automatically set
+    sim_rxn.model.set_parameters({"kR": 0, "K_c": None})     # K was previously automatically set
     result = sim_rxn.determine_reaction_rate(conc_dict=init_conc)
     assert np.allclose(result, 5. * 4.5 **2)            # 101.25
 
     # Change the kinetic parameters and the concentration values
-    sim_rxn.model.set_parameters({"kF": 3, "kR": 2, "K": None})
+    sim_rxn.model.set_parameters({"kF": 3, "kR": 2, "K_c": None})
     result = sim_rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
     assert np.allclose(result, 59.)         # 3. * 5**2 - 2. * 8.
 
@@ -218,7 +218,7 @@ def test_determine_reaction_rate_2_b():
     assert np.allclose(result, 20. * 5. - 2. * 8.)  # 84.0
 
     # Make irreversible
-    sim_rxn.set_parameters({"kR": 0, "K": None})     # K was previously automatically set to 10.0
+    sim_rxn.set_parameters({"kR": 0, "K_c": None})     # K_c was previously automatically set to 10.0
 
     result = sim_rxn.determine_reaction_rate(conc_dict=initial_conc)
     assert np.allclose(result, 20. * 5.)            # 100.0
@@ -513,8 +513,8 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
     assert sim_rxn.source_definition_object.id == 942
     assert sim_rxn.derivation == "direct"
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"R": -1, "P": 1}, species_registry=sr)
-    assert sim_rxn.model.get_parameters() == {'kF': 20, 'kR': 4, 'K': 5.0, 'reversible': True}
-    assert sim_rxn.model.derived_pars == {'K', 'reversible'}
+    assert sim_rxn.model.get_parameters() == {'kF': 20, 'kR': 4, 'K_c': 5.0, 'reversible': True}
+    assert sim_rxn.model.derived_pars == {'K_c', 'reversible'}
 
     assert set(sr.get_all_species_ids()) == {"R", "P"}
 
@@ -540,7 +540,7 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
     assert sim_rxn.source_definition_object.id == 8
     assert sim_rxn.derivation == "direct"
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"A": -1, "B": 1}, species_registry=sr)
-    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 2, 'K': 5.0, 'reversible': True}
+    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 2, 'K_c': 5.0, 'reversible': True}
 
 
     with pytest.raises(Exception):
@@ -606,13 +606,13 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
     assert type(sim_rxn_1.model) == MassAction_Model
     assert sim_rxn_1.source_definition_object.id == 123
     assert sim_rxn_1.stoichiometry == Stoichiometry(vector={"S": -1, "E": -1, "ES*": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn_1.model.get_parameters() == {'kF': 10, 'kR': 2, 'K': 5.0, 'reversible': True}
+    assert sim_rxn_1.model.get_parameters() == {'kF': 10, 'kR': 2, 'K_c': 5.0, 'reversible': True}
 
     assert type(sim_rxn_2) == SimulationReaction
     assert type(sim_rxn_2.model) == MassAction_Model
     assert sim_rxn_2.source_definition_object.id == 123
     assert sim_rxn_2.stoichiometry == Stoichiometry(vector={"ES*": -1, "P": 1, "E": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn_2.model.get_parameters() == {'kF': 3, 'kR': None, 'K': None, 'reversible': False}
+    assert sim_rxn_2.model.get_parameters() == {'kF': 3, 'kR': None, 'K_c': None, 'reversible': False}
 
     assert sr.number_of_species() == 4    # 1 species was automatically added
     set_of_species = set(sr.get_all_species_ids())
@@ -635,12 +635,12 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert rxn_defn.source_kinetic_parameters == {}
 
 
-    # A -> B, with "mass action" (reversible)
+    # A <-> B, with "mass action" (reversible)
     sr = SpeciesRegistry(ids=["A", "B"])
     rxn_defn = ReactionDefinition(id=41, reactants="A", products="B", species_registry=sr,
                                   thermodynamic_parameters={"delta_H": -3, "K_standard": 5},
                                   reaction_model="mass action",
-                                  kinetic_parameters={"kF":10})
+                                  kinetic_parameters={"kF":10})     # Only kF is given, but others can be derived from the thermodynamics
     assert rxn_defn.species_registry == sr
     assert rxn_defn.stoichiometry == Stoichiometry(vector={"A": -1, "B": 1}, species_registry=rxn_defn.species_registry)
     assert rxn_defn.reaction_model == "mass action"
@@ -658,8 +658,8 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert sim_rxn.source_definition_object.id == 41
     assert sim_rxn.derivation == "direct"
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"A": -1, "B": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 2, 'K': 5.0, 'reversible': True}
-    assert sim_rxn.model.derived_pars == {'K', 'kR', 'reversible'}
+    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 2, 'K_c': 5.0, 'reversible': True}
+    assert sim_rxn.model.derived_pars == {'K_c', 'kR', 'reversible'}
 
 
     # A -> B, with "mass action" (irreversible)
@@ -678,8 +678,8 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert sim_rxn.source_definition_object.id == 42
     assert sim_rxn.derivation == "direct"
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"A": -1, "B": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 0, 'K': math.inf, 'reversible': False}
-    assert sim_rxn.model.derived_pars == {'K', 'reversible'}
+    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 0, 'K_c': math.inf, 'reversible': False}
+    assert sim_rxn.model.derived_pars == {'K_c', 'reversible'}
 
 
     # Reaction R -> P + Q, with "mass action"
@@ -773,13 +773,13 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert type(sim_rxn_1.model) == MassAction_Model
     assert sim_rxn_1.source_definition_object.id == 43
     assert sim_rxn_1.stoichiometry == Stoichiometry(vector={"S": -1, "E": -1, "ES*": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn_1.model.get_parameters() == {'kF': 10, 'kR': 2, 'K': 5.0, 'reversible': True}
+    assert sim_rxn_1.model.get_parameters() == {'kF': 10, 'kR': 2, 'K_c': 5.0, 'reversible': True}
 
     assert type(sim_rxn_2) == SimulationReaction
     assert type(sim_rxn_2.model) == MassAction_Model
     assert sim_rxn_2.source_definition_object.id == 43
     assert sim_rxn_2.stoichiometry == Stoichiometry(vector={"ES*": -1, "P": 1, "E": 1}, species_registry=rxn_defn.species_registry)
-    assert sim_rxn_2.model.get_parameters() == {'kF': 3, 'kR': None, 'K': None, 'reversible': False}
+    assert sim_rxn_2.model.get_parameters() == {'kF': 3, 'kR': None, 'K_c': None, 'reversible': False}
 
     assert sr.number_of_species() == 4    # 1 species was automatically added
     set_of_species = set(sr.get_all_species_ids())
@@ -826,8 +826,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.source_kinetic_parameters == {"kF": 10}
 
     sim_rxn = rxn_defn.sim_reactions[0]
-    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 5866.537706433048, 'K': 0.0017045829244452543, 'reversible': True}
-    assert sim_rxn.model.derived_pars == {'kR', 'K', 'reversible'}
+    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 5866.537706433048, 'K_c': 0.0017045829244452543, 'reversible': True}
+    assert sim_rxn.model.derived_pars == {'kR', 'K_c', 'reversible'}
 
 
     # Redundant but consistent thermodynamic/kinetic data
@@ -844,8 +844,8 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.source_kinetic_parameters == {"kF": 10, "kR": 5866.537706433048}
 
     sim_rxn = rxn_defn.sim_reactions[0]
-    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 5866.537706433048, 'K': 0.0017045829244452543, 'reversible': True}
-    assert sim_rxn.model.derived_pars == {'K', 'reversible'}
+    assert sim_rxn.model.get_parameters() == {'kF': 10, 'kR': 5866.537706433048, 'K_c': 0.0017045829244452543, 'reversible': True}
+    assert sim_rxn.model.derived_pars == {'K_c', 'reversible'}
 
 
 
@@ -867,11 +867,11 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.thermodynamics.derived_pars == {"delta_G", "K_standard"}
 
     sim_rxn = rxn_defn.sim_reactions[0]
-    assert math.isclose(sim_rxn.model.K, 1.046134699475)        # From thermodynamics
+    assert math.isclose(sim_rxn.model.K_c, 1.046134699475)        # From thermodynamics
     assert math.isclose(sim_rxn.model.kF, 10)
     assert math.isclose(sim_rxn.model.kR, 9.5589984779)         # 10. / 1.046134699475
     assert sim_rxn.model.reversible == True
-    assert sim_rxn.model.derived_pars == {'K', 'kR', 'reversible'}
+    assert sim_rxn.model.derived_pars == {'K_c', 'kR', 'reversible'}
 
 
 
@@ -882,7 +882,7 @@ def test_extract_rxn_properties():
                              thermodynamic_parameters={"delta_H": -30},
                              reaction_model="mass action", kinetic_parameters={"kF":10, "kR":2})
 
-    assert rxn.extract_rxn_properties() == {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
+    assert rxn.extract_rxn_properties() == {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K_c': 5, 'kF': 10, 'kR': 2, 'reversible': True}
 
 
 
@@ -905,7 +905,7 @@ def test_describe_ReactionDefinition_1():
         Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_standard = 0.38206 | Temp = -173.1 C)
         Kinetics: 1 DERIVED reaction (as used by simulator)
                   [1]   R <-> P
-                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)"""
+                        Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)"""
 
     assert rxn_defn.describe(detail="full") ==  \
         'R <-> P\n'  \
@@ -915,7 +915,7 @@ def test_describe_ReactionDefinition_1():
         '        Kinetics - passed:  (kF = 10)\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   R <-> P\n' \
-        '                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
+        '                        Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)'
 
 
     #print(rxn_defn.describe(detail="summary", conc_dict={}))
@@ -925,7 +925,7 @@ def test_describe_ReactionDefinition_1():
         Thermodynamics:  (delta_H = 0.5 kJ/mol | delta_S = -3 J/(mol·K) | delta_G = 0.8 kJ/mol | K_standard = 0.38206 | Temp = -173.1 C)
         Kinetics: 1 DERIVED reaction (as used by simulator)
                   [1]   R <-> P
-                        Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec"""
+                        Type: "mass action"   (kF = 10 | kR = 26.174 | K_c = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec"""
 
 
 
@@ -948,7 +948,7 @@ def test_describe_ReactionDefinition_2():
         Kinetics - passed:  (k1_F = 18 | k1_R = 100 | k2_F = 49)
         Kinetics - derived: 2 DERIVED reactions (as used by simulator)
                   [1]   S + E <-> ES*
-                        Type: "mass action"   (kF = 18 | kR = 100 | K = 0.18 | reversible = True)
+                        Type: "mass action"   (kF = 18 | kR = 100 | K_c = 0.18 | reversible = True)
                   [2]   ES* -> P + E
                         Type: "mass action"   (kF = 49 | reversible = False)"""
 
@@ -1013,7 +1013,7 @@ def test_describe_ReactionDefinition_2():
         '        Kinetics - passed:  (kF = 10 | kR = 2 | rate_function = kinetic_test_func())\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   CH4 + 2 O2 <-> CO2 + 2 H2O\n' \
-        '                        Type: "custom"   (kF = 10 | kR = 2 | K = 5 | rate_function = kinetic_test_func() | reversible = True)'
+        '                        Type: "custom"   (kF = 10 | kR = 2 | K_c = 5 | rate_function = kinetic_test_func() | reversible = True)'
 
     # Same reaction, with yet more parameters
     rxn_defn = ReactionDefinition(id=1001,
@@ -1029,7 +1029,7 @@ def test_describe_ReactionDefinition_2():
         '        Kinetics - passed:  (kF = 10 | kR = 2 | rate_function = kinetic_test_func())\n'  \
         '        Kinetics - derived: 1 DERIVED reaction (as used by simulator)\n'  \
         '                  [1]   CH4 + 2 O2 <-> CO2 + 2 H2O\n' \
-        '                        Type: "custom"   (kF = 10 | kR = 2 | K = 5 | rate_function = kinetic_test_func() | reversible = True)'
+        '                        Type: "custom"   (kF = 10 | kR = 2 | K_c = 5 | rate_function = kinetic_test_func() | reversible = True)'
 
 
 

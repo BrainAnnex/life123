@@ -467,14 +467,14 @@ class Reconciler:
             return      # Nothing to do
 
         if model.supports_equilibrium_constant:
-            if model.K is not None:
+            if model.K_c is not None:
                 # Check for inconsistency
-                assert math.isclose(model.K, thermodynamics_data.K_standard), \
+                assert math.isclose(model.K_c, thermodynamics_data.K_standard), \
                        "conflict between thermodynamic value K_standard and kinetic value K"
             else:
                 # Enrich the kinetic data, from thermodynamic values
                 # This will also update other values derivable from it
-                model.set_parameters(parameters={"K":thermodynamics_data.K_standard}, derived_pars={"K"})
+                model.set_parameters(parameters={"K_c":thermodynamics_data.K_standard}, derived_pars={"K_c"})
 
 
 
@@ -498,7 +498,7 @@ class ReactionCompiler_MassAction:
         #print("In compile() method of class 'ReactionCompiler_MassAction'")
         #print("analytic_solution_family: ", analytic_solution_family)
 
-        ALLOWED_KEYS = {"kR", "kF", "K"}
+        ALLOWED_KEYS = {"kR", "kF", "K_c"}
         unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
 
         if unexpected_keys:
@@ -511,14 +511,14 @@ class ReactionCompiler_MassAction:
 
         # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
         if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
-            if pars.get("K") is not None:
+            if pars.get("K_c") is not None:
                 # Check for inconsistency
-                assert np.allclose(pars["K"], thermodynamics_data.K_standard), \
-                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
+                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K_c"
             else:
                 # Enrich the kinetic data, from thermodynamic values
-                pars["K"] =  thermodynamics_data.K_standard
-                derived_pars = {"K"}
+                pars["K_c"] =  thermodynamics_data.K_standard
+                derived_pars = {"K_c"}
 
 
         m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
@@ -536,13 +536,13 @@ class ReactionCompiler_MassAction:
 
         # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
         if m.supports_equilibrium_constant:
-            if (m.K is not None) and (m.K != math.inf):     # If the kinetic value K is available
+            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
                 #print(m.K)
                 if thermodynamics_data.K_standard:
-                    assert np.allclose(m.K, thermodynamics_data.K_standard), \
+                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
                        "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
                 else:
-                    thermodynamics_data.K_standard = m.K      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
                     thermodynamics_data.derived_pars.add("K_standard")
                     thermodynamics_data.set_temperature(thermodynamics_data.temp)
         # TODO: END of part to replace
@@ -694,7 +694,7 @@ class ReactionCompiler_Custom:
         #print("In compile() method of class 'ReactionCompiler_Custom'")
         #print("analytic_solution_family: ", analytic_solution_family)
 
-        ALLOWED_KEYS = {"kR", "kF", "K", "rate_function"}
+        ALLOWED_KEYS = {"kR", "kF", "K_c", "rate_function"}
         unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
 
         if unexpected_keys:
@@ -707,14 +707,14 @@ class ReactionCompiler_Custom:
 
         # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
         if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
-            if pars.get("K") is not None:
+            if pars.get("K_c") is not None:
                 # Check for inconsistency
-                assert np.allclose(pars["K"], thermodynamics_data.K_standard), \
+                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
                        "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
             else:
                 # Enrich the kinetic data, from thermodynamic values
-                pars["K"] =  thermodynamics_data.K_standard
-                derived_pars = {"K"}
+                pars["K_c"] =  thermodynamics_data.K_standard
+                derived_pars = {"K_c"}
 
 
         m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
@@ -732,13 +732,13 @@ class ReactionCompiler_Custom:
 
         # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
         if m.supports_equilibrium_constant:
-            if (m.K is not None) and (m.K != math.inf):     # If the kinetic value K is available
+            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
                 #print(m.K)
                 if thermodynamics_data.K_standard:
-                    assert np.allclose(m.K, thermodynamics_data.K_standard), \
+                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
                        "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
                 else:
-                    thermodynamics_data.K_standard = m.K      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
                     thermodynamics_data.derived_pars.add("K_standard")
                     thermodynamics_data.set_temperature(thermodynamics_data.temp)
         # TODO: END of part to replace
@@ -1114,14 +1114,14 @@ class ReactionDefinition:
             return      # Nothing to do
 
         if model.supports_equilibrium_constant:
-            if model.K is not None:
+            if model.K_c is not None:
                 # Check for inconsistency
-                assert math.isclose(model.K, K_standard), \
+                assert math.isclose(model.K_c, K_standard), \
                        "reconcile_thermodynamics_kinetics(): conflict between thermodynamic value `K_standard` and kinetic value `K_c`"
             else:
                 # Enrich the kinetic data, from thermodynamic values
                 # This will also update other values derivable from it
-                model.set_parameters(parameters={"K":K_standard}, derived_pars={"K"})
+                model.set_parameters(parameters={"K_c":K_standard}, derived_pars={"K_c"})
 
 
 

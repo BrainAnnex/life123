@@ -196,10 +196,10 @@ def test_add_reaction():
 
     assert rxns.active_chemicals == {"A", "B"}
 
-    expected_kinetics = {'kF': 3, 'kR': 2, 'K': 1.5, 'reversible': True}
+    expected_kinetics = {'kF': 3, 'kR': 2, 'K_c': 1.5, 'reversible': True}
     # Note:  K derived as:  3/2
     assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
-    assert r.model.derived_pars == {'K', 'reversible'}
+    assert r.model.derived_pars == {'K_c', 'reversible'}
 
     expected_thermo = {'K_standard':  1.5}
     # Note:  K_standard derived from kinetics data
@@ -226,10 +226,10 @@ def test_add_reaction():
     assert r_1.stoichiometry == Stoichiometry({"B": -2, "C": 5}, species_registry=species_registry)
     assert r_defn_1.stoichiometry == Stoichiometry({"B": -2, "C": 5}, species_registry=species_registry)
 
-    expected_kinetics = {'kF': 9, 'kR': 7, 'K': 1.285714285714, 'reversible': True, 'rate_function': None}
+    expected_kinetics = {'kF': 9, 'kR': 7, 'K_c': 1.285714285714, 'reversible': True, 'rate_function': None}
     # Note:  K derived as:  9/7
     assert compare_dicts(r_1.get_kinetic_parameters(), expected_kinetics)
-    assert r.model.derived_pars == {'K', 'reversible'}
+    assert r.model.derived_pars == {'K_c', 'reversible'}
 
     expected_thermo = {'K_standard':  1.285714285714}
     # Note:  K_standard derived from kinetics data
@@ -254,10 +254,10 @@ def test_add_reaction():
     assert r_2.stoichiometry == Stoichiometry({"D": -2, "C": 1}, species_registry=species_registry)
     assert r_defn_2.stoichiometry == Stoichiometry({"D": -2, "C": 1}, species_registry=species_registry)
 
-    expected_kinetics = {'kF': 11, 'kR': 13, 'K': 0.84615384615, 'reversible': True}
+    expected_kinetics = {'kF': 11, 'kR': 13, 'K_c': 0.84615384615, 'reversible': True}
     # Note:  K derived as:  11/13
     assert compare_dicts(r_2.get_kinetic_parameters(), expected_kinetics)
-    assert r_2.model.derived_pars == {'K', 'reversible'}
+    assert r_2.model.derived_pars == {'K_c', 'reversible'}
 
     expected_thermo = {'K_standard':  0.84615384615, 'delta_G': 0.2777929884283404, 'temp': 200}
     # Note:  K_standard derived from kinetics data ;  delta_G derived from K_standard and temp : - RT log(K)
@@ -355,10 +355,10 @@ def test_register_reaction():
     assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
     assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
-    expected_kinetics = {'kF': 11.0, 'kR': 13.0, 'K': 0.8461538461538461, 'reversible': True}
-    # Note:  K derived as:  11. / 13.
+    expected_kinetics = {'kF': 11.0, 'kR': 13.0, 'K_c': 0.8461538461538461, 'reversible': True}
+    # Note:  K_c derived as:  11. / 13.
     assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
-    assert r.model.derived_pars == {'K', 'reversible'}
+    assert r.model.derived_pars == {'K_c', 'reversible'}
 
 
     # C -> D
@@ -387,10 +387,10 @@ def test_register_reaction():
     assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
     assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
-    expected_kinetics = {'kF': 10, 'kR': 9.558998477933914, 'K': 1.0461346994754837, 'reversible': True}
-    # Note -  K derived from thermodynamics;   kR derived from: 10. / 1.0461347154679432
+    expected_kinetics = {'kF': 10, 'kR': 9.558998477933914, 'K_c': 1.0461346994754837, 'reversible': True}
+    # Note -  K_c derived from thermodynamics;   kR derived from: 10. / 1.0461347154679432
     assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
-    assert r.model.derived_pars == {'K', 'kR', 'reversible'}
+    assert r.model.derived_pars == {'K_c', 'kR', 'reversible'}
 
 
 
@@ -637,7 +637,7 @@ def test_prepare_graph_network():
 
     expected_nodes = [{'name': 'A', 'id': 'C-0', '_node_labels': ['Chemical']},
                       {'name': 'B', 'id': 'C-1', '_node_labels': ['Chemical']},
-                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'K': '1.5', 'delta_G': '-1.00513', 'K_standard': '1.5', 'temp': '298.15', 'id': 'RXN-0',
+                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'K_c': '1.5', 'delta_G': '-1.00513', 'K_standard': '1.5', 'temp': '298.15', 'id': 'RXN-0',
                        'reversible': 'True', 'reaction_model': 'mass action', '_node_labels': ['Reaction'], 'formula': 'A <-> B'}
                       ]     # Note: 'diff_rate': None   is NOT included
 

@@ -98,7 +98,7 @@ def test_generate_random_reaction_network():
     #print(kinetic)  # {'kF': 11006.600415591303, 'kR': 0.0008985039969479825, 'K': 12249918.145025807, 'reversible': True}
     assert math.isclose(kinetic['kF'], 11006.600415591303)
     assert math.isclose(kinetic['kR'], 0.0008985039969479825)
-    assert math.isclose(kinetic['K'], 12249918.145025807)
+    assert math.isclose(kinetic['K_c'], 12249918.145025807)
     assert kinetic['reversible']
 
 
@@ -678,10 +678,10 @@ def test_assign_kinetics():
     kin_pars = rxn.get_kinetic_parameters()
     #print("kinetic_parameters:", kin_pars)
     # {'kF': 10379.920849763035, 'kR': 0.0011264485469609188, 'K': 9214731.447581297, 'reversible': True}
-    assert math.isclose(kin_pars["K"], thermo.K_standard)             # Propagated from thermodynamics data
+    assert math.isclose(kin_pars["K_c"], thermo.K_standard)             # Propagated from thermodynamics data
     assert math.isclose(kin_pars["kF"], 10379.920849763035)     # Plausible, given a sample median of 12124
                                                                 # as shown in test_sample_forward_rate_constant_from_delta_gibbs()
-    assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K"])     # Consistency
+    assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K_c"])     # Consistency
 
 
     # Another round
@@ -704,10 +704,10 @@ def test_assign_kinetics():
     kin_pars = rxn.get_kinetic_parameters()
     print("kinetic_parameters:", kin_pars)
     # {'kF': 0.3768282915740335, 'kR': 20.76176026983212, 'K': 0.01815011283612517, 'reversible': True}
-    assert math.isclose(kin_pars["K"], thermo.K_standard)             # Propagated from thermodynamics data
+    assert math.isclose(kin_pars["K_c"], thermo.K_standard)             # Propagated from thermodynamics data
     assert math.isclose(kin_pars["kF"], 0.3768282915740335)     # Plausible, given a sample median of 0.6605902686082537
                                                                 # as shown in test_sample_forward_rate_constant_from_delta_gibbs()
-    assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K"])     # Consistency
+    assert math.isclose(kin_pars["kR"], kin_pars["kF"] / kin_pars["K_c"])     # Consistency
 
 
 

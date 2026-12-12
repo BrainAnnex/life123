@@ -18,7 +18,7 @@ class Custom_Model:
     def __init__(self, stoichiometry):
         self.kF: float | None = None
         self.kR: float | None = None
-        self.K: float | None = None
+        self.K_c: float | None = None
         self.reversible: bool = False   # Model metadata/state
         self.rate_function = None
 
@@ -39,7 +39,7 @@ class Custom_Model:
         :return:
         """
         # TODO: maybe take out "reversible", and implement is_reversible() instead??
-        return {"kF": self.kF, "kR": self.kR, "K": self.K, "rate_function": self.rate_function,
+        return {"kF": self.kF, "kR": self.kR, "K_c": self.K_c, "rate_function": self.rate_function,
                 "reversible": self.reversible}
 
 
@@ -67,7 +67,7 @@ class Custom_Model:
         values = {
             "kF": self.kF,
             "kR": self.kR,
-            "K": self.K,
+            "K_c": self.K_c,
             "rate_function": self.rate_function
         }
 
@@ -91,7 +91,7 @@ class Custom_Model:
                 raise ValueError(f"Custom_Model.set_parameters(): `{name}` must be non-negative; value passed was {value}")
 
 
-        K = values["K"]
+        K = values["K_c"]
 
         if K is not None:
             if not isinstance(K, (int, float)) or math.isnan(K):
@@ -109,7 +109,7 @@ class Custom_Model:
         kR = values["kR"]
 
 
-        # ---- kF + kR known: derive K (and check consistency with the given K, if applicable) -------------------
+        # ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
 
         if (kF is not None) and (kR is not None):
 
@@ -123,7 +123,7 @@ class Custom_Model:
 
             if K is None:
                 K = derived_K
-                self.derived_pars.add("K")  # add an element to a set
+                self.derived_pars.add("K_c")  # add an element to a set
 
             elif not (math.isclose(K, derived_K)
                       or (math.isinf(K) and math.isinf(derived_K))
@@ -134,7 +134,7 @@ class Custom_Model:
                 )
 
 
-        # ---- kF + K known: derive kR (and check consistency with the given kR, if applicable) -------------------
+        # ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
 
         elif (kF is not None) and (K is not None):
 
@@ -164,7 +164,7 @@ class Custom_Model:
 
 
 
-        # ---- kR + K known: derive kF -------------------------------
+        # ---- kR + K_c known: derive kF -------------------------------
 
         elif (kR is not None) and (K is not None):
 
@@ -197,7 +197,7 @@ class Custom_Model:
 
         self.kF = kF
         self.kR = kR
-        self.K = K
+        self.K_c = K
         self.rate_function = values["rate_function"]
 
         self.reversible = True if (self.kR is not None and self.kR > 0) else False

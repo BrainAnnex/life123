@@ -20,8 +20,8 @@ class MassAction_Model:
         """
         self.kF: float | None = None
         self.kR: float | None = None
-        self.K: float | None = None     # TODO: change all references to kinetic K to "K_c" (https://goldbook.iupac.org/terms/view/E02177)
-                                        # TODO: change all references to thermodynamics K_eq to "K_standard"
+        self.K_c: float | None = None   # Note: all references to kinetic "K" were changed to "K_c" (See https://goldbook.iupac.org/terms/view/E02177)
+
         self.reversible: bool = False   # Model metadata/state
 
         self.derived_pars : set[str] = set()    # Set of names of parameters that were DERIVED - i.e.
@@ -41,7 +41,7 @@ class MassAction_Model:
         :return:    A dictionary with the model's parameters
         """
         # TODO: maybe take out "reversible", and implement is_reversible() instead??
-        return {"kF": self.kF, "kR": self.kR, "K": self.K, "reversible": self.reversible}
+        return {"kF": self.kF, "kR": self.kR, "K_c": self.K_c, "reversible": self.reversible}
 
 
 
@@ -56,7 +56,7 @@ class MassAction_Model:
         # TODO: test
         self.kF  = None
         self.kR = None
-        self.K = None
+        self.K_c = None
         self.reversible = False
         self.derived_pars = set()
 
@@ -91,8 +91,8 @@ class MassAction_Model:
         values = {
             "kF": self.kF,
             "kR": self.kR,
-            "K": self.K,
-        }   # TODO: rename "K" to "K_c"
+            "K_c": self.K_c,
+        }
 
         values.update(parameters)
 
@@ -114,14 +114,14 @@ class MassAction_Model:
                 raise ValueError(f"set_parameters(): `{name}` must be non-negative; value passed was {value}")
 
 
-        K = values["K"]
+        K_c = values["K_c"]
 
-        if K is not None:
-            if not isinstance(K, (int, float)) or math.isnan(K):
-                raise TypeError(f"set_parameters(): `K` must be a number or None or math.inf; value passed was of type {type(K)}")
+        if K_c is not None:
+            if not isinstance(K_c, (int, float)) or math.isnan(K_c):
+                raise TypeError(f"set_parameters(): `K` must be a number or None or math.inf; value passed was of type {type(K_c)}")
 
-            if K < 0:
-                raise ValueError(f"set_parameters(): `K` must be non-negative; value passed was {K}")      # # +inf is explicitly allowed
+            if K_c < 0:
+                raise ValueError(f"set_parameters(): `K` must be non-negative; value passed was {K_c}")      # # +inf is explicitly allowed
 
 
         # --------------------------------------------------------------
@@ -132,7 +132,7 @@ class MassAction_Model:
         kR = values["kR"]
 
 
-        # ---- kF + kR known: derive K (and check consistency with the given K, if applicable) -------------------
+        # ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
 
         # TODO: maybe introduce function  concentration_equilibrium_constant_from_rate_constants()
 
@@ -146,28 +146,28 @@ class MassAction_Model:
             elif kF > 0 and kR == 0:
                 derived_K = math.inf
 
-            if K is None:
-                K = derived_K
-                self.derived_pars.add("K")  # add an element to a set
+            if K_c is None:
+                K_c = derived_K
+                self.derived_pars.add("K_c")  # add an element to a set
 
-            elif not (math.isclose(K, derived_K)
-                      or (math.isinf(K) and math.isinf(derived_K))
+            elif not (math.isclose(K_c, derived_K)
+                      or (math.isinf(K_c) and math.isinf(derived_K))
                      ):
                 raise ValueError(
                     f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                    f"kF={kF}, kR={kR}, K={K}, derived_K={derived_K}"
+                    f"kF={kF}, kR={kR}, K={K_c}, derived_K={derived_K}"
                 )
 
 
-        # ---- kF + K known: derive kR (and check consistency with the given kR, if applicable) -------------------
+        # ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
 
-        elif (kF is not None) and (K is not None):
+        elif (kF is not None) and (K_c is not None):
 
-            if K > 0 and math.isfinite(K):
-                kR = kF / K
+            if K_c > 0 and math.isfinite(K_c):
+                kR = kF / K_c
                 self.derived_pars.add("kR")  # add an element to a set
 
-            elif K == 0:
+            elif K_c == 0:
                 if kF > 0:
                     raise ValueError(
                         f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
@@ -189,15 +189,15 @@ class MassAction_Model:
 
 
 
-        # ---- kR + K known: derive kF -------------------------------
+        # ---- kR + K_c known: derive kF -------------------------------
 
-        elif (kR is not None) and (K is not None):
+        elif (kR is not None) and (K_c is not None):
 
-            if K > 0 and math.isfinite(K):
-                kF = kR * K
+            if K_c > 0 and math.isfinite(K_c):
+                kF = kR * K_c
                 self.derived_pars.add("kF")  # add an element to a set
 
-            elif K == 0:
+            elif K_c == 0:
                 if kR > 0:
                     kF = 0.0
                 else:
@@ -222,7 +222,7 @@ class MassAction_Model:
 
         self.kF = kF
         self.kR = kR
-        self.K = K
+        self.K_c = K_c
 
         self.reversible = True if (self.kR is not None and self.kR > 0) else False
         self.derived_pars.add("reversible")  # add an element to a set
