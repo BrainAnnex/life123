@@ -98,7 +98,7 @@ class MassAction_Model:
 
 
         # --------------------------------------------------------------
-        # 2. Validate values
+        # 2. Validate the tentatively-updated values
         # --------------------------------------------------------------
 
         for name in ("kF", "kR"):
@@ -226,6 +226,107 @@ class MassAction_Model:
 
         self.reversible = True if (self.kR is not None and self.kR > 0) else False
         self.derived_pars.add("reversible")  # add an element to a set
+
+
+
+    def _harmonize_parameters(self, kF :float|None, kR :float|None, K_c :float|None) -> dict:
+        """
+        If one or none of the arguments are passed, nothing can be derived.
+        If two are passed, determine the third one.
+        If all arguments are passed, check their consistency.
+
+        In all cases, return all their values (passed or derived) in a dictionary.
+
+        If any value is derived, add the name of the derived parameter to the set `self.derived_pars`
+
+        :param kF:
+        :param kR:
+        :param K_c:
+        :return:    A dictionary with the keys "kF", "kR" and "K_c"
+        """
+        # SCENARIO 1.  ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
+        if (kF is not None) and (kR is not None):
+
+            derived_K = None
+
+            if kF > 0 and kR > 0:
+                derived_K = kF / kR
+
+            elif kF > 0 and kR == 0:
+                derived_K = math.inf
+
+            if K_c is None:
+                K_c = derived_K
+                self.derived_pars.add("K_c")    # add an element to a set
+
+            elif not (math.isclose(K_c, derived_K)
+                      or (math.isinf(K_c) and math.isinf(derived_K))
+                     ):
+                raise ValueError(
+                    f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
+                    f"kF={kF}, kR={kR}, K={K_c}, derived_K={derived_K}"
+                )
+
+
+
+        # SCENARIO 2.  ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
+
+        elif (kF is not None) and (K_c is not None):
+
+            if K_c > 0 and math.isfinite(K_c):
+                kR = kF / K_c
+                self.derived_pars.add("kR")  # add an element to a set
+
+            elif K_c == 0:
+                if kF > 0:
+                    raise ValueError(
+                        f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
+                        f"kF={kF} cannot coexist with K=0"
+                    )
+
+                # kF == 0, K == 0:
+                # kR is not uniquely determined.
+                kR = None
+
+            else:
+                # K == + infinity
+                if kF > 0:
+                    kR = 0.0
+                else:
+                    # kF == 0, K == infinity is impossible:
+                    # 0 / 0 is undefined.
+                    raise ValueError("set_parameters(): K=inf is inconsistent with kF=0")
+
+
+
+        # SCENARIO 3.  ---- kR + K_c known: derive kF -------------------------------
+
+        elif (kR is not None) and (K_c is not None):
+
+            if K_c > 0 and math.isfinite(K_c):
+                kF = kR * K_c
+                self.derived_pars.add("kF")  # add an element to a set
+
+            elif K_c == 0:
+                if kR > 0:
+                    kF = 0.0
+                else:
+                    # kR == 0, K == 0:
+                    # 0 / 0 is undefined.
+                    raise ValueError("MassAction_Model.set_parameters(): K=0 is inconsistent with kR=0")
+
+            else:
+                # K == + infinity
+                if kR > 0:
+                    raise ValueError(f"MassAction_Model.set_parameters(): K=inf is inconsistent with kR={kR}")
+
+                # kR == 0, K == +inf:
+                # kF can be any positive value, so it cannot
+                # be uniquely derived.
+                kF = None
+
+
+        return {"kF": kF, "kR": kR, "K_c": K_c}
 
 
 
