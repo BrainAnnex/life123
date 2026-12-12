@@ -16,7 +16,7 @@ class MassAction_Model:
     def __init__(self, stoichiometry):
         """
 
-        :param stoichiometry:
+        :param stoichiometry:   Object of type "Stoichiometry"
         """
         self.kF: float | None = None
         self.kR: float | None = None
@@ -226,104 +226,158 @@ class MassAction_Model:
 
 
 
-    def _harmonize_parameters(self, kF :float|None, kR :float|None, K_c :float|None) -> dict:
+    @staticmethod
+    def _harmonize_parameters(
+            kF: float | None,
+            kR: float | None,
+            K_c: float | None) -> tuple[dict, str | None]:
         """
+        Harmonize the three kinetic parameters.
+
         If one or none of the arguments are passed, nothing can be derived.
-        If two are passed, determine the third one.
-        If all arguments are passed, check their consistency.
+        If two are passed, determine the third one, where possible.
+        If all three are passed, check their consistency.
 
         In all cases, return all their values (passed or derived) in a dictionary.
 
-        If any value is derived, add the name of the derived parameter to the set `self.derived_pars`
+        If any value is derived (at most one can be derived, also return its name
 
         :param kF:
         :param kR:
         :param K_c:
-        :return:    A dictionary with the keys "kF", "kR" and "K_c"
+        :return:    A pair:
+                      1. Dictionary with the resolved "kF", "kR", and "K_c"
+                      2. Name of the derived parameter ("kF", "kR", or "K_c"),
+                         or None if no parameter was derived
         """
-        # SCENARIO 1.  ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
+
+        derived_parameter = None
+
+        # --------------------------------------------------------------
+        # SCENARIO 1. ---- kF + kR known: derive K_c
+        #                         (and check consistency, if applicable)
+        # --------------------------------------------------------------
+
         if (kF is not None) and (kR is not None):
 
-            derived_K = None
+            if kF == 0 and kR == 0:
+                raise ValueError(
+                    "MassAction_Model._harmonize_parameters(): "
+                    "Both kF and kR cannot be zero. "
+                    "At least one rate constant must be positive."
+                )
 
-            if kF > 0 and kR > 0:
-                derived_K = kF / kR
-
-            elif kF > 0 and kR == 0:
-                derived_K = math.inf
+            derived_K_c = kF / kR if kR > 0 else math.inf
 
             if K_c is None:
-                K_c = derived_K
-                self.derived_pars.add("K_c")    # add an element to a set
+                K_c = derived_K_c
+                derived_parameter = "K_c"
 
-            elif not (math.isclose(K_c, derived_K)
-                      or (math.isinf(K_c) and math.isinf(derived_K))
-                     ):
+            elif not (
+                math.isclose(K_c, derived_K_c)
+                or (math.isinf(K_c) and math.isinf(derived_K_c))
+            ):
                 raise ValueError(
-                    f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                    f"kF={kF}, kR={kR}, K={K_c}, derived_K={derived_K}"
+                    f"MassAction_Model._harmonize_parameters(): "
+                    f"Inconsistent kinetic parameters: "
+                    f"kF={kF}, kR={kR}, K_c={K_c}, derived_K_c={derived_K_c}"
                 )
 
 
-
-        # SCENARIO 2.  ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
+        # --------------------------------------------------------------
+        # SCENARIO 2. ---- kF + K_c known: derive kR
+        #                           (and check consistency, if applicable)
+        # --------------------------------------------------------------
 
         elif (kF is not None) and (K_c is not None):
 
             if K_c > 0 and math.isfinite(K_c):
-                kR = kF / K_c
-                self.derived_pars.add("kR")  # add an element to a set
+                kR = kF / K_c       # Note: if kF=0, this will lead to both kF and kR to be zero;
+                                    #       this will get flagged as an error below, during the "final check"
+                derived_parameter = "kR"
 
             elif K_c == 0:
                 if kF > 0:
                     raise ValueError(
-                        f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                        f"kF={kF} cannot coexist with K=0"
+                        f"MassAction_Model._harmonize_parameters(): "
+                        f"Inconsistent kinetic parameters: "
+                        f"kF={kF} cannot coexist with K_c=0"
                     )
 
-                # kF == 0, K == 0:
-                # kR is not uniquely determined.
+                # kF == 0, K_c == 0:
+                # kR cannot be uniquely determined.
                 kR = None
 
             else:
-                # K == + infinity
+                # K_c == + infinity
                 if kF > 0:
                     kR = 0.0
+                    derived_parameter = "kR"
+
                 else:
-                    # kF == 0, K == infinity is impossible:
-                    # 0 / 0 is undefined.
-                    raise ValueError("set_parameters(): K=inf is inconsistent with kF=0")
+                    # kF == 0, K_c == infinity is impossible.
+                    raise ValueError(
+                        "MassAction_Model._harmonize_parameters(): "
+                        "K_c=inf is inconsistent with kF=0"
+                    )
 
 
-
-        # SCENARIO 3.  ---- kR + K_c known: derive kF -------------------------------
+        # --------------------------------------------------------------
+        # SCENARIO 3. ---- kR + K_c known: derive kF
+        #                           (and check consistency, if applicable)
+        # --------------------------------------------------------------
 
         elif (kR is not None) and (K_c is not None):
 
             if K_c > 0 and math.isfinite(K_c):
-                kF = kR * K_c
-                self.derived_pars.add("kF")  # add an element to a set
+                kF = kR * K_c       # Note: if kR=0, this will lead to both kF and kR to be zero;
+                                    #       this will get flagged as an error below, during the "final check"
+                derived_parameter = "kF"
 
             elif K_c == 0:
                 if kR > 0:
                     kF = 0.0
+                    derived_parameter = "kF"
+
                 else:
-                    # kR == 0, K == 0:
-                    # 0 / 0 is undefined.
-                    raise ValueError("MassAction_Model.set_parameters(): K=0 is inconsistent with kR=0")
+                    # kR == 0, K_c == 0:
+                    # No valid kF can satisfy this combination.
+                    raise ValueError(
+                        "MassAction_Model._harmonize_parameters(): "
+                        "K_c=0 is inconsistent with kR=0"
+                    )
 
             else:
-                # K == + infinity
+                # K_c == + infinity
                 if kR > 0:
-                    raise ValueError(f"MassAction_Model.set_parameters(): K=inf is inconsistent with kR={kR}")
+                    raise ValueError(
+                        f"MassAction_Model._harmonize_parameters(): "
+                        f"K_c=inf is inconsistent with kR={kR}"
+                    )
 
-                # kR == 0, K == +inf:
-                # kF can be any positive value, so it cannot
-                # be uniquely derived.
+                # kR == 0, K_c == +infinity:
+                # kF cannot be uniquely determined.
                 kF = None
 
 
-        return {"kF": kF, "kR": kR, "K_c": K_c}
+        # --------------------------------------------------------------
+        # Final consistency check
+        # --------------------------------------------------------------
+
+        # This also catches cases where deriving the third parameter
+        # would result in both rate constants being zero.
+        if kF == 0 and kR == 0:
+            raise ValueError(
+                "MassAction_Model._harmonize_parameters(): "
+                "Both kF and kR cannot be zero. "
+                "At least one rate constant must be positive."
+            )
+
+
+        return (
+            {"kF": kF, "kR": kR, "K_c": K_c},
+            derived_parameter
+        )
 
 
 
