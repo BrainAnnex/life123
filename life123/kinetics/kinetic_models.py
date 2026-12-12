@@ -10,274 +10,6 @@ class PingPongBiBi_Model:
     pass
 
 
-################################################################################
-
-class MassAction_Model:
-    """
-    Caution: generally speaking, this is NOT a valid kinetic modeling
-             for any reaction that isn't elementary
-    """
-
-    name = "mass action"
-    supports_equilibrium_constant = True
-
-
-    def __init__(self, stoichiometry):
-        """
-
-        :param stoichiometry:
-        """
-        self.kF: float | None = None
-        self.kR: float | None = None
-        self.K: float | None = None     # TODO: change all references to kinetic K to "K_c" (https://goldbook.iupac.org/terms/view/E02177)
-                                        # TODO: change all references to thermodynamics K_eq to "K_standard"
-        self.reversible: bool = False   # Model metadata/state
-
-        self.derived_pars : set[str] = set()    # Set of names of parameters that were DERIVED - i.e.
-                                                # not directly supplied by the user
-        self.stoichiometry = stoichiometry
-
-
-
-    def __str__(self):
-        return f"MassAction_Model object.  Parameters: {self.get_parameters()}"
-
-
-
-    def get_parameters(self) -> dict:
-        """
-        Return the model's parameters
-        :return:
-        """
-        # TODO: maybe take out "reversible", and implement is_reversible() instead??
-        return {"kF": self.kF, "kR": self.kR, "K": self.K, "reversible": self.reversible}
-
-
-
-    def overwrite_parameters(self, parameters :dict, derived_pars=None) -> None:
-        # TODO: test
-        self.kF  = None
-        self.kR = None
-        self.K = None
-        self.reversible = False
-        self.derived_pars = set()
-
-        self.set_parameters(parameters, derived_pars=derived_pars)
-
-
-
-    def set_parameters(self, parameters :dict, derived_pars=None) -> None:
-        """
-        Validate and set the passed kinetic parameters,
-        as well as any others derivable from them.
-
-        Any existing values will be updated as applicable.
-        Unaffected values will be left unchanged.
-
-        :param parameters:
-        :param derived_pars:
-        :return:                None
-        """
-        if derived_pars:
-            self.derived_pars |= derived_pars   # Set union
-
-
-
-        # --------------------------------------------------------------
-        # 1. Merge current state with supplied values
-        # --------------------------------------------------------------
-
-        values = {
-            "kF": self.kF,
-            "kR": self.kR,
-            "K": self.K,
-        }   # TODO: rename "K" to "K_c"
-
-        values.update(parameters)
-
-
-        # --------------------------------------------------------------
-        # 2. Validate values
-        # --------------------------------------------------------------
-
-        for name in ("kF", "kR"):
-            value = values[name]
-
-            if value is None:
-                continue
-
-            if not isinstance(value, (int, float)):
-                raise TypeError(f"set_parameters(): `{name}` must be a number or None; value passed was of type {type(value)}")
-
-            if value < 0:
-                raise ValueError(f"set_parameters(): `{name}` must be non-negative; value passed was {value}")
-
-
-        K = values["K"]
-
-        if K is not None:
-            if not isinstance(K, (int, float)) or math.isnan(K):
-                raise TypeError(f"set_parameters(): `K` must be a number or None or math.inf; value passed was of type {type(K)}")
-
-            if K < 0:
-                raise ValueError(f"set_parameters(): `K` must be non-negative; value passed was {K}")      # # +inf is explicitly allowed
-
-
-        # --------------------------------------------------------------
-        # 3. Resolve what can be resolved
-        # --------------------------------------------------------------
-
-        kF = values["kF"]
-        kR = values["kR"]
-
-
-        # ---- kF + kR known: derive K (and check consistency with the given K, if applicable) -------------------
-
-        # TODO: maybe introduce function  concentration_equilibrium_constant_from_rate_constants()
-
-        if (kF is not None) and (kR is not None):
-
-            derived_K = None
-
-            if kF > 0 and kR > 0:
-                derived_K = kF / kR
-
-            elif kF > 0 and kR == 0:
-                derived_K = math.inf
-
-            if K is None:
-                K = derived_K
-                self.derived_pars.add("K")  # add an element to a set
-
-            elif not (math.isclose(K, derived_K)
-                      or (math.isinf(K) and math.isinf(derived_K))
-                     ):
-                raise ValueError(
-                    f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                    f"kF={kF}, kR={kR}, K={K}, derived_K={derived_K}"
-                )
-
-
-        # ---- kF + K known: derive kR (and check consistency with the given kR, if applicable) -------------------
-
-        elif (kF is not None) and (K is not None):
-
-            if K > 0 and math.isfinite(K):
-                kR = kF / K
-                self.derived_pars.add("kR")  # add an element to a set
-
-            elif K == 0:
-                if kF > 0:
-                    raise ValueError(
-                        f"MassAction_Model.set_parameters(): Inconsistent kinetic parameters: "
-                        f"kF={kF} cannot coexist with K=0"
-                    )
-
-                # kF == 0, K == 0:
-                # kR is not uniquely determined.
-                kR = None
-
-            else:
-                # K == + infinity
-                if kF > 0:
-                    kR = 0.0
-                else:
-                    # kF == 0, K == infinity is impossible:
-                    # 0 / 0 is undefined.
-                    raise ValueError("set_parameters(): K=inf is inconsistent with kF=0")
-
-
-
-        # ---- kR + K known: derive kF -------------------------------
-
-        elif (kR is not None) and (K is not None):
-
-            if K > 0 and math.isfinite(K):
-                kF = kR * K
-                self.derived_pars.add("kF")  # add an element to a set
-
-            elif K == 0:
-                if kR > 0:
-                    kF = 0.0
-                else:
-                    # kR == 0, K == 0:
-                    # 0 / 0 is undefined.
-                    raise ValueError("MassAction_Model.set_parameters(): K=0 is inconsistent with kR=0")
-
-            else:
-                # K == + infinity
-                if kR > 0:
-                    raise ValueError(f"MassAction_Model.set_parameters(): K=inf is inconsistent with kR={kR}")
-
-                # kR == 0, K == +inf:
-                # kF can be any positive value, so it cannot
-                # be uniquely derived.
-                kF = None
-
-
-        # --------------------------------------------------------------
-        # Commit only after everything succeeds
-        # --------------------------------------------------------------
-
-        self.kF = kF
-        self.kR = kR
-        self.K = K
-
-        self.reversible = True if (self.kR is not None and self.kR > 0) else False
-        self.derived_pars.add("reversible")  # add an element to a set
-
-
-
-    def rate(self, conc_dict :dict) -> float:
-        """
-        For this reaction and the species concentrations,
-        determine the instantaneous reaction's "rate" (aka "velocity"),
-        i.e. its "forward rate" minus its "reverse rate",
-        at the current system state.
-
-        For the "mass action" model, the reaction's kinetics
-        follow the familiar "Rate Laws",
-        with the order of the reaction with respect to its reactant and products
-        equals their respective stoichiometric coefficients.
-
-        For example, if the reaction is aA + bB <-> pP + qQ,
-        then this function returns:  kF [P]^p [Q]^q - kR [A]^a [B]^b
-
-        :param conc_dict:   A dict mapping species id's to their concentrations,
-                                for all the chemicals involved in this reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The instantaneous reaction's "rate" (aka "velocity"),
-                                at the above concentration
-        """
-        reactant_terms = self.stoichiometry.get_reactant_list()
-        product_terms  = self.stoichiometry.get_product_list()
-
-        kF = 0 if self.kF is None else self.kF
-        kR = 0 if self.kR is None else self.kR
-
-        forward_rate = kF        # The initial multiplicative factor
-        for order, reactant_id in reactant_terms:     # The stoichiometry coeff. of each reactant is taken to be its reaction order
-            conc = conc_dict.get(reactant_id)
-            assert conc is not None, \
-                f"MassAction_Model.rate(): missing concentration value for reactant species`{reactant_id}`"
-            forward_rate *= conc ** order       # Raise to power
-
-        if kR == 0:
-            return forward_rate                 # If there's no reverse reaction (i.e., if reaction is irreversible)
-
-        reverse_rate = kR        # The initial multiplicative factor
-        for order, product_id in product_terms:      # The stoichiometry coeff. of each product is taken to be its reaction order
-            conc = conc_dict.get(product_id)
-            assert conc is not None, \
-                f"MassAction_Model.rate(): missing concentration value for product species `{product_id}`"
-            reverse_rate *= conc ** order       # Raise to power
-
-        return forward_rate - reverse_rate
-
-
-
-
-
 
 
 ################################################################################
@@ -310,7 +42,8 @@ class MichaelisMenten_Model:
 
     def __init__(self, stoichiometry):
         self.kM: float|None = None      # "Michaelis constant"
-        self.kcat: float|None = None    # "Catalytic rate constant" aka "Turnover number" aka "Collective rate constant"
+        self.kcat: float|None = None    # "Catalytic rate constant"
+                                        # aka "Turnover number" aka "Collective rate constant"
 
         self.k1_F: float|None = None
         self.k1_R: float|None = None
@@ -320,15 +53,16 @@ class MichaelisMenten_Model:
                                                 # not directly supplied by the user
         self.stoichiometry = stoichiometry
 
-        if len(stoichiometry.catalysts) != 1:
-            if stoichiometry.catalysts == []:
+        if (number_enzymes := len(stoichiometry.catalysts)) != 1:
+            if number_enzymes == 0:
                 raise Exception(f"MichaelisMenten_Model instantiation: "
                                 f"Missing enzyme in reaction {stoichiometry.standard_chemical_formula()}")
             else:
                 raise Exception(f"MichaelisMenten_Model instantiation: Too many enzymes ({len(stoichiometry.catalysts)}) "
                                 f"in reaction {stoichiometry.standard_chemical_formula()}")
 
-        self.E = stoichiometry.catalysts[0]     # Represents the total active enzyme for this coarse-grained model,
+        self.E = stoichiometry.catalysts[0]     # Species ID of the enzyme;
+                                                # it represents the total active enzyme for this coarse-grained model,
                                                 # not mechanistic free enzyme
 
         reactants = stoichiometry.get_reactant_ids(exclude_catalysts=True)
@@ -354,26 +88,63 @@ class MichaelisMenten_Model:
     def get_parameters(self) -> dict:
         """
         Return the model's parameters
-        :return:
+        :return:    A dictionary with the model's parameters
         """
         return {"kM": self.kM, "kcat": self.kcat, "Substrate": self.S, "Enzyme": self.E, "Product": self.P}
+
+
+
+    def reset_parameters(self, parameters :dict, derived_pars=None) -> None:
+        """
+        Clear all parameters, and then set the passed ones
+
+        :param parameters:
+        :param derived_pars:
+        :return:
+        """
+        # TODO: test
+        self.kM  = None
+        self.kcat = None
+        self.k1_F = None
+        self.k1_R = False
+        self.k2_F = False
+
+        self.derived_pars = set()
+
+        self.set_parameters(parameters, derived_pars=derived_pars)
 
 
 
     def set_parameters(self, parameters :dict, derived_pars=None) -> None:
         """
         Validate and set the passed kinetic parameters,
-        as well as any others derivable from them
+        i.e. merge current state with supplied values.
 
-        TODO: Any existing values will be updated as applicable.  Do it as for "mass action"
+        Also set any other parameter that may be derivable from the existing ones.
 
-        :param parameters:
+        Any existing values will be updated as applicable.
+        Unaffected values will be left unchanged.
+
+        :param parameters:      A dictionary with parameters we want to set (over-write, if applicable)
         :param derived_pars:    [OPTIONAL] Set of names of parameters that were derived
                                     (i.e. not passed by the user)
         :return:                None
         """
         if derived_pars:
-            self.derived_pars |= derived_pars   # Set union
+            self.derived_pars |= derived_pars   # Set union   TODO: what if some of the previously-derived parameters now get set?
+
+
+        # --------------------------------------------------------------
+        # 1. Merge current state with supplied values
+        # --------------------------------------------------------------
+
+        values = {
+            "kM": self.kM,
+            "kcat": self.kcat,
+            "k1_F": self.k1_F,
+            "k1_R": self.k1_R,
+            "k2_F": self.k2_F
+        }
 
 
         #self.parameters = {"k1_F": k1_F, "k1_R": k1_R, "k2_F": k2_F, "kM": kM, "kcat": kcat}

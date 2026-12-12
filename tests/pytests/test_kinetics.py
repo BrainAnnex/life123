@@ -1,6 +1,6 @@
 import numpy as np
 from life123.reactions import Stoichiometry
-from life123.kinetics.kinetic_models import MassAction_Model, Custom_Model
+from life123.kinetics import MassAction_Model, Custom_Model
 
 
 
@@ -27,11 +27,11 @@ def rate_MassAction_Model():
     result = ma.rate(conc_dict={"A": 4.5, "B": 6.})
     assert np.allclose(result, 5. * 4.5 **2 - 2. * 6.)      # 89.25
 
-    ma.overwrite_parameters({"kF": 5.})     # No reverse reaction
+    ma.reset_parameters({"kF": 5.})     # No reverse reaction
     result = ma.rate(conc_dict={"A": 4.5, "B": 6.})
     assert np.allclose(result, 5. * 4.5 **2)                # 101.25   (irreversible reaction)
 
-    ma.overwrite_parameters({"kF": 3., "kR": 2.})       # A different kR from the first run
+    ma.reset_parameters({"kF": 3., "kR": 2.})       # A different kR from the first run
     result = ma.rate(conc_dict={"A": 5., "B": 8.})
     assert np.allclose(result, 59.)     # 3. * 5 **2 - 2. * 8.
 

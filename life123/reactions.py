@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, asdict
 from life123.stoichiometry import Stoichiometry
 from life123.thermodynamics import ThermoDynamics
 from life123.species_registry import SpeciesRegistry
-from life123.kinetics.kinetic_models import MassAction_Model, MichaelisMenten_Model, Custom_Model
+from life123.kinetics import MassAction_Model, MichaelisMenten_Model, Custom_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.units import show_standard_units, convert, K, C
 
