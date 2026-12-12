@@ -132,9 +132,7 @@ class MassAction_Model:
         kR = values["kR"]
 
 
-        # ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
-
-        # TODO: maybe introduce function  concentration_equilibrium_constant_from_rate_constants()
+        # 1. ---- kF + kR known: derive K_c (and check consistency with the given K_c, if applicable) -------------------
 
         if (kF is not None) and (kR is not None):
 
@@ -159,7 +157,7 @@ class MassAction_Model:
                 )
 
 
-        # ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
+        # 2. ---- kF + K_c known: derive kR (and check consistency with the given kR, if applicable) -------------------
 
         elif (kF is not None) and (K_c is not None):
 
@@ -188,8 +186,7 @@ class MassAction_Model:
                     raise ValueError("set_parameters(): K=inf is inconsistent with kF=0")
 
 
-
-        # ---- kR + K_c known: derive kF -------------------------------
+        # 3. ---- kR + K_c known: derive kF -------------------------------
 
         elif (kR is not None) and (K_c is not None):
 
