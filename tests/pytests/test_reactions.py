@@ -565,7 +565,15 @@ def test_CONSTRUCTOR_ReactionDefinition_2():
     assert sim_rxn.source_definition_object.id == 17
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"S": -1, "P": 1}, catalysts=["E"], species_registry=sr)
     assert type(sim_rxn.model) == MichaelisMenten_Model
-    assert sim_rxn.model.get_parameters() == {'kM': 2, 'kcat': 5, 'Enzyme': 'E', 'Product': 'P', 'Substrate': 'S'}
+    assert sim_rxn.model.get_parameters() == {'Enzyme': 'E',
+                                             'Product': 'P',
+                                             'Substrate': 'S',
+                                             'k1_F': None,
+                                             'k1_R': None,
+                                             'k2_F': 5,
+                                             'kM': 2,
+                                             'kcat': 5,
+                                             'use_morrison': False}
 
     with pytest.raises(Exception):
         ReactionDefinition(reactants=["S", "X"], products=["P", "E"],
@@ -711,8 +719,16 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert sim_rxn.source_definition_object.id == 43
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"Sub": -1, "Prod": 1}, catalysts=["Enz"], species_registry=rxn_defn.species_registry)
     assert type(sim_rxn.model) == MichaelisMenten_Model
-    assert sim_rxn.model.get_parameters() == {'Enzyme': 'Enz', 'Product': 'Prod', 'Substrate': 'Sub', 'kM': 2, 'kcat': 3}
-    assert sim_rxn.model.derived_pars == set()
+    assert sim_rxn.model.get_parameters() == {'Enzyme': 'Enz',
+                                             'Product': 'Prod',
+                                             'Substrate': 'Sub',
+                                             'k1_F': None,
+                                             'k1_R': None,
+                                             'k2_F': 3,
+                                             'kM': 2,
+                                             'kcat': 3,
+                                             'use_morrison': False}
+    assert sim_rxn.model.derived_pars == {'k2_F'}   # Set
     assert sim_rxn.model.E == "Enz"
     assert sim_rxn.model.S == "Sub"
     assert sim_rxn.model.P == "Prod"
@@ -739,7 +755,15 @@ def test_CONSTRUCTOR_ReactionDefinition_3():
     assert sim_rxn.source_definition_object.id == 44
     assert sim_rxn.stoichiometry == Stoichiometry(vector={"S": -1, "P": 1}, catalysts=["E"], species_registry=rxn_defn.species_registry)
     assert type(sim_rxn.model) == MichaelisMenten_Model
-    assert sim_rxn.model.get_parameters() == {'Enzyme': 'E', 'Product': 'P', 'Substrate': 'S', 'kM': 0.7, 'kcat': 5} # (kM = k2_F + k1_R) / k1_F  ; kcat = k2_F)
+    assert sim_rxn.model.get_parameters() == {'Enzyme': 'E',
+                                             'Product': 'P',
+                                             'Substrate': 'S',
+                                             'k1_F': 10,
+                                             'k1_R': 2,
+                                             'k2_F': 5,
+                                             'kM': 0.7,
+                                             'kcat': 5,
+                                             'use_morrison': False}     # (kM = k2_F + k1_R) / k1_F  ; kcat = k2_F)
     assert sim_rxn.model.derived_pars == {'kM', 'kcat'}
 
 
@@ -967,7 +991,7 @@ def test_describe_ReactionDefinition_2():
         Kinetics - passed:  (kM = 2 | kcat = 5)
         Kinetics - derived: 1 DERIVED reaction (as used by simulator)
                   [1]   S + E -> P + E
-                        Type: "Michaelis-Menten"   (kM = 2 | kcat = 5 | Substrate = 'S' | Enzyme = 'E' | Product = 'P')"""
+                        Type: "Michaelis-Menten"   (kM = 2 | kcat = 5 | k2_F = 5 | use_morrison = False | Substrate = 'S' | Enzyme = 'E' | Product = 'P')"""
 
 
     # Reaction: CH4 + 2 O2 <-> CO2 + 2 H2O (no model specified)

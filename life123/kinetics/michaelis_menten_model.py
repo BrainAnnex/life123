@@ -31,16 +31,24 @@ class MichaelisMenten_Model:
 
 
     def __init__(self, stoichiometry):
+
         self.kM: float|None = None      # "Michaelis constant"
         self.kcat: float|None = None    # "Catalytic rate constant"
-                                        # aka "Turnover number" aka "Collective rate constant"
+                                        #  aka "Turnover number", or "Collective rate constant"
 
         self.k1_F: float|None = None
         self.k1_R: float|None = None
         self.k2_F: float|None = None
 
+        self.use_morrison: bool = False         # When True, an alternate method is used to compute the rate;
+                                                # meant for situation with a high enzyme concentration
+
         self.derived_pars : set[str] = set()    # Set of names of parameters that were DERIVED - i.e.
-                                                # not directly supplied by the user
+                                                # not directly supplied by the user.
+                                                # Note: `derived_pars` describes the currently derived values,
+                                                #       rather than merely recording historical events.
+                                                #       For instance, if kM was derived originally but the user subsequently supplies kM explicitly,
+                                                #       it ceases to be marked as derived.
         self.stoichiometry = stoichiometry
 
         if (number_enzymes := len(stoichiometry.catalysts)) != 1:
@@ -80,157 +88,409 @@ class MichaelisMenten_Model:
         Return the model's parameters
         :return:    A dictionary with the model's parameters
         """
-        return {"kM": self.kM, "kcat": self.kcat, "Substrate": self.S, "Enzyme": self.E, "Product": self.P}
+        return {
+            "kM": self.kM,
+            "kcat": self.kcat,
+            "k1_F": self.k1_F,
+            "k1_R": self.k1_R,
+            "k2_F": self.k2_F,
+            "use_morrison": self.use_morrison,
+            "Substrate": self.S,
+            "Enzyme": self.E,
+            "Product": self.P
+        }
 
 
 
-    def reset_parameters(self, parameters :dict, derived_pars=None) -> None:
-        """
-        Clear all parameters, and then set the passed ones
-
-        :param parameters:
-        :param derived_pars:
-        :return:
-        """
-        # TODO: test
-        self.kM  = None
-        self.kcat = None
-        self.k1_F = None
-        self.k1_R = False
-        self.k2_F = False
-
-        self.derived_pars = set()
-
-        self.set_parameters(parameters, derived_pars=derived_pars)
-
-
-
-    def set_parameters(self, parameters :dict, derived_pars=None) -> None:
+    def set_parameters(self, parameters: dict, derived_pars=None) -> None:
         """
         Validate and set the passed kinetic parameters,
+        as well as any others derivable from them,
         i.e. merge current state with supplied values.
-
-        Also set any other parameter that may be derivable from the existing ones.
 
         Any existing values will be updated as applicable.
         Unaffected values will be left unchanged.
 
-        :param parameters:      A dictionary with parameters we want to set (over-write, if applicable)
+        :param parameters:      A dictionary with parameters we want to set
+                                (over-write, if applicable)
         :param derived_pars:    [OPTIONAL] Set of names of parameters that were derived
-                                    (i.e. not passed by the user)
+                                externally (i.e. not directly supplied by the user)
         :return:                None
         """
-        if derived_pars:
-            self.derived_pars |= derived_pars   # Set union   TODO: what if some of the previously-derived parameters now get set?
+
+        if parameters is None:
+            parameters = {}
+
+        ALLOWED_PARAMETERS = {
+            "kM", "kcat", "k1_F", "k1_R", "k2_F", "use_morrison"
+        }
+
+        unexpected = set(parameters) - ALLOWED_PARAMETERS
+        if unexpected:
+            raise TypeError(
+                f"MichaelisMenten_Model.set_parameters(): "
+                f"Unexpected parameter keys: {sorted(unexpected)}"
+            )
 
 
         # --------------------------------------------------------------
         # 1. Merge current state with supplied values
         # --------------------------------------------------------------
 
+        NUMERIC_PARAMETERS = {"kM", "kcat", "k1_F", "k1_R", "k2_F"}
+
         values = {
             "kM": self.kM,
             "kcat": self.kcat,
             "k1_F": self.k1_F,
             "k1_R": self.k1_R,
-            "k2_F": self.k2_F
+            "k2_F": self.k2_F,
+            "use_morrison": self.use_morrison
         }
 
+        # Invalidate previously-derived numerical parameters whenever
+        # any numerical kinetic parameter is being updated.
+        #
+        # They will be re-derived from the remaining known values,
+        # if sufficient information is available.
 
-        #self.parameters = {"k1_F": k1_F, "k1_R": k1_R, "k2_F": k2_F, "kM": kM, "kcat": kcat}
-        #self.kM = parameters.get("kM")
-        #self.kcat = parameters.get("kcat")
+        invalidated_derived = set()
 
-        if parameters is None:
-            parameters = {}
+        if set(parameters) & NUMERIC_PARAMETERS:
+            invalidated_derived = self.derived_pars & NUMERIC_PARAMETERS
 
-        # Validate values
-        # TODO: also validate kM > 0
-        for name, value in parameters.items():
+            for name in invalidated_derived:
+                if name not in parameters:
+                    values[name] = None
+
+        values.update(parameters)
+
+
+        # --------------------------------------------------------------
+        # 2. Validate the tentative values
+        # --------------------------------------------------------------
+
+        for name in NUMERIC_PARAMETERS:
+            value = values[name]
+
             if value is None:
                 continue
 
-            if not isinstance(value, (int, float)):
-                raise TypeError(f"MichaelisMenten_Model.set_parameters(): `{name}` must be a number or None; value passed was of type {type(value)}")
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(
+                    f"MichaelisMenten_Model.set_parameters(): "
+                    f"`{name}` must be a number or None; "
+                    f"value passed was of type {type(value)}"
+                )
 
-            if value < 0:
-                raise ValueError(f"MichaelisMenten_Model.set_parameters(): `{name}` must be non-negative; value passed was {value}")
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"MichaelisMenten_Model.set_parameters(): "
+                    f"`{name}` must be finite; value passed was {value}"
+                )
 
-
-        # Resolve what can be resolved
-
-        kM = parameters.get("kM")
-        kcat = parameters.get("kcat")
-        k1_F = parameters.get("k1_F")
-        k1_R = parameters.get("k1_R")
-        k2_F = parameters.get("k2_F")
-
-        if k2_F is not None:
-            derived_kcat = k2_F
-
-            if kcat is None:
-                kcat = derived_kcat
-                self.derived_pars.add("kcat")
-            else:
-                if not math.isclose(kcat, derived_kcat):
+            if name in {"kM", "k1_F"}:
+                if value <= 0:
                     raise ValueError(
-                        f"MichaelisMenten_Model.set_parameters(): Inconsistent kinetic parameters: "
-                        f"passed kcat={kcat}, derived kcat={derived_kcat}"
+                        f"MichaelisMenten_Model.set_parameters(): "
+                        f"`{name}` must be strictly positive; value passed was {value}"
+                    )
+
+            elif value < 0:
+                raise ValueError(
+                    f"MichaelisMenten_Model.set_parameters(): "
+                    f"`{name}` must be non-negative; value passed was {value}"
+                )
+
+        use_morrison = values["use_morrison"]
+
+        if not isinstance(use_morrison, bool):
+            raise TypeError(
+                "MichaelisMenten_Model.set_parameters(): "
+                "`use_morrison` must be a Boolean"
+            )
+
+
+        # --------------------------------------------------------------
+        # 3. Harmonize the kinetic parameters
+        # --------------------------------------------------------------
+
+        resolved, newly_derived = self._harmonize_parameters(
+            kM=values["kM"],
+            kcat=values["kcat"],
+            k1_F=values["k1_F"],
+            k1_R=values["k1_R"],
+            k2_F=values["k2_F"]
+        )
+
+
+        # --------------------------------------------------------------
+        # 4. Prepare updated metadata
+        # --------------------------------------------------------------
+
+        new_derived_pars = self.derived_pars.copy()
+
+        new_derived_pars.difference_update(invalidated_derived)
+        new_derived_pars.difference_update(parameters.keys())
+
+        if derived_pars is not None:
+            new_derived_pars.update(derived_pars)
+
+        new_derived_pars.update(newly_derived)
+
+
+        # --------------------------------------------------------------
+        # 5. Commit only after everything succeeds
+        # --------------------------------------------------------------
+
+        self.kM = resolved["kM"]
+        self.kcat = resolved["kcat"]
+        self.k1_F = resolved["k1_F"]
+        self.k1_R = resolved["k1_R"]
+        self.k2_F = resolved["k2_F"]
+
+        self.use_morrison = use_morrison
+        self.derived_pars = new_derived_pars
+
+
+
+    @staticmethod
+    def _harmonize_parameters(
+            kM: float | None,
+            kcat: float | None,
+            k1_F: float | None,
+            k1_R: float | None,
+            k2_F: float | None) -> tuple[dict, set[str]]:
+        """
+        Harmonize the five kinetic parameters.
+
+        Uses the relationships:
+
+            kcat = k2_F
+            kM = (k1_R + k2_F) / k1_F
+
+        Derive whatever parameters can be uniquely determined.
+        For example, given the three mechanistic constants (k1_F, k1_R and k2_F), it derives both kM and kcat
+        Check consistency whenever redundant information is available.
+
+        :return:    A pair:
+                      1. Dictionary with all resolved parameters
+                      2. Set (possibly empty) of names of newly derived parameters
+        """
+
+        derived_pars = set()
+
+
+        # --------------------------------------------------------------
+        # 1. Harmonize kcat and k2_F   [ Use relationship: kcat = k2_F ]
+        # --------------------------------------------------------------
+
+        if kcat is not None and k2_F is not None:
+
+            if not math.isclose(kcat, k2_F):
+                raise ValueError(
+                    "MichaelisMenten_Model._harmonize_parameters(): "
+                    f"Inconsistent kinetic parameters: "
+                    f"kcat={kcat}, k2_F={k2_F}"
+                )
+
+        elif kcat is not None:
+
+            k2_F = kcat
+            derived_pars.add("k2_F")
+
+        elif k2_F is not None:
+
+            kcat = k2_F
+            derived_pars.add("kcat")
+
+
+        # --------------------------------------------------------------
+        # 2. Harmonize kM and the mechanistic parameters
+        #                     [ Use relationship: kM = (k1_R + k2_F) / k1_F ]
+        # --------------------------------------------------------------
+
+        if kM is None:
+
+            # All three mechanistic parameters must be known
+            # in order to derive kM.
+
+            if all(x is not None for x in (k1_F, k1_R, k2_F)):
+
+                derived_kM = (k1_R + k2_F) / k1_F
+
+                if derived_kM <= 0:     # TODO: this will never apply if we require k1_R and k2_F to both be positite
+                    raise ValueError(
+                        "MichaelisMenten_Model._harmonize_parameters(): "
+                        "Derived kM must be strictly positive"
+                    )
+
+                kM = derived_kM
+                derived_pars.add("kM")
+
+        else:   # if kM is given
+
+            # Assemble a list of the missing mechanistic parameter, if any
+            missing = [
+                name for name, value in (
+                    ("k1_F", k1_F),
+                    ("k1_R", k1_R),
+                    ("k2_F", k2_F)
+                )
+                if value is None
+            ]
+
+            # ----------------------------------------------------------
+            # If only 1 mechanistic parameters is missing,
+            # derive it, if possible
+            # ----------------------------------------------------------
+
+            if len(missing) == 1:
+
+                name = missing[0]
+
+                if name == "k1_R":
+                    derived_value = kM * k1_F - k2_F
+
+                    if derived_value < 0:
+                        if math.isclose(kM * k1_F, k2_F):
+                            derived_value = 0.0     # Turn into a zero a value very close to zero
+                        else:
+                            raise ValueError(
+                                "MichaelisMenten_Model._harmonize_parameters(): "
+                                "Inconsistent kinetic parameters: "
+                                "derived k1_R would be negative"
+                            )
+
+                    k1_R = derived_value
+
+                elif name == "k1_F":
+                    derived_value = (k1_R + k2_F) / kM
+
+                    if derived_value <= 0:
+                        raise ValueError(
+                            "MichaelisMenten_Model._harmonize_parameters(): "
+                            "Derived k1_F must be strictly positive"
+                        )
+
+                    k1_F = derived_value
+
+                elif name == "k2_F":
+                    derived_value = kM * k1_F - k1_R
+
+                    if derived_value < 0:
+                        if math.isclose(kM * k1_F, k1_R):
+                            derived_value = 0.0     # Turn into a zero a value very close to zero
+                        else:
+                            raise ValueError(
+                                "MichaelisMenten_Model._harmonize_parameters(): "
+                                "Inconsistent kinetic parameters: "
+                                "derived k2_F would be negative"
+                            )
+
+                    k2_F = derived_value
+
+                derived_pars.add(name)
+
+            # ----------------------------------------------------------
+            # All three mechanistic parameters known:
+            # check consistency with kM
+            # ----------------------------------------------------------
+
+            elif len(missing) == 0:
+
+                derived_kM = (k1_R + k2_F) / k1_F
+
+                if not math.isclose(kM, derived_kM):
+                    raise ValueError(
+                        "MichaelisMenten_Model._harmonize_parameters(): "
+                        f"Inconsistent kinetic parameters: "
+                        f"passed kM={kM}, derived kM={derived_kM}"
                     )
 
 
-            if (k1_F is not None) and (k1_R is not None):   # still inside the earlier clause (k2_F is not None)
-                # Issue advisory
-                print("INFO: values for k1_F, k1_R and k2_F were all provided.  "
-                      "Consider using the more accurate reaction model 'single substrate mechanism'")
+        # --------------------------------------------------------------
+        # 3. Final harmonization of kcat and k2_F
+        #
+        # This is needed because k2_F may have been derived in step 2.
+        # Only needs to be performed if k2_F is present
+        # --------------------------------------------------------------
 
-                assert not math.isclose(k1_F, 0), \
-                        f"MichaelisMenten_Model.set_parameters(): Cannot use the reaction model 'michaelis menten' when k1_F is zero"
+        if k2_F is not None:
+            if kcat is None:
+                kcat = k2_F
+                derived_pars.add("kcat")
 
-                derived_kM = (k2_F + k1_R) / k1_F
-
-                if kM is None:
-                    kM = derived_kM
-                    self.derived_pars.add("kM")
-                else:
-                    if not math.isclose(kM, derived_kM):
-                        raise ValueError(
-                            f"MichaelisMenten_Model.set_parameters(): Inconsistent kinetic parameters: "
-                            f"passed kM={kM}, derived kM={derived_kM}"
-                        )
-
-
-        # Commit only after everything succeeds
-        self.kM = kM
-        self.kcat = kcat
-        self.k1_F = k1_F
-        self.k1_R = k1_R
-        self.k2_F = k2_F
+            else:
+                if not math.isclose(kcat, k2_F):
+                    raise ValueError(
+                        "MichaelisMenten_Model._harmonize_parameters(): "
+                        f"Inconsistent kinetic parameters: "
+                        f"kcat={kcat}, k2_F={k2_F}"
+                    )
 
 
+        return (
+            {
+                "kM": kM,
+                "kcat": kcat,
+                "k1_F": k1_F,
+                "k1_R": k1_R,
+                "k2_F": k2_F
+            },
+            derived_pars
+        )
 
-    def rate(self, conc_dict :dict) -> float:
+
+
+    def rate(self, conc_dict: dict) -> float:
         """
-        For the specified reaction and its species concentrations,
-        determine the instantaneous reaction's "rate" (aka "velocity"),
-        i.e. its "forward rate" minus its "reverse rate",
-        at the current system state.
+        Compute the instantaneous reaction rate,
+        for the current species concentrations.
 
-        :param conc_dict:   A dict mapping species id's to their concentrations,
-                                for all the chemicals involved in this reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The instantaneous reaction's "rate" (aka "velocity"),
-                                at the above concentration
+        Uses either:
+            - Classical Michaelis-Menten kinetics
+            - The Morrison model, if use_morrison=True
+
+        The enzyme concentration represents total enzyme:
+            E_tot = [E] + [ES]
+
+        When using Morrison, the substrate concentration supplied
+        in conc_dict represents total substrate:
+            S_tot = [S] + [ES]
+
+        :param conc_dict:
+                A dict of concentrations,
+                for Substrate ("S"), total Enzyme ("E") and Product ("P")
+                EXAMPLE: {"S": 0.8, "E": 0.01, "P": 0.3}
+        :return:
+                Instantaneous reaction rate, at the above concentrations
         """
-        E_tot = conc_dict[self.E]   # Note: self.E represents E_tot in this model
-        V_max = self.kcat * E_tot
 
-        #if self.morrison:      # TODO: phase it in as an option
-            #S_tot = conc_dict[self.S]   # Note: self.S represents S_tot in this model
-            #return self.rate_morrison(S_tot=S_tot, E_tot=E_tot, V_max=V_max)
+        if self.kM is None or self.kcat is None:
+            raise ValueError(
+                "MichaelisMenten_Model.rate(): "
+                "Both kM and kcat must be specified before computing the rate"
+            )
 
+        E_tot = conc_dict[self.E]       # Note: self.E represents E_tot in this model
         S_conc = conc_dict[self.S]
 
+        V_max = self.kcat * E_tot
+
+        # No enzyme means no reaction, regardless of the selected formula.
+        if E_tot == 0:
+            return 0.0
+
+        if self.use_morrison:
+            # Note: `self.S` represents `S_tot` in this model
+            return self.rate_morrison(
+                S_tot=S_conc,
+                E_tot=E_tot,
+                V_max=V_max
+            )
+
+        # Classical Michaelis-Menten equation
         return (V_max * S_conc) / (self.kM + S_conc)
 
 
@@ -240,6 +500,11 @@ class MichaelisMenten_Model:
         Based on the Morrison model.
         Especially useful in scenarios with high concentrations of enzyme.
         The arguments may also be Numpy arrays.
+
+        NOTE: when Morrison is selected, the concentration supplied for self.S must represent total substrate,
+            including enzyme-bound substrate.
+            Since this coarse-grained model does not represent ES separately,
+            the concentration passed to the Morrison calculation must be interpreted accordingly.
 
         Reference: eqn 7.32 on page 124 of "Analysis of Enzyme Reaction Kinetics, Vol. 1",
                    by F. Xavier Malcata, Wiley, 2023

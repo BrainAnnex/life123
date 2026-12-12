@@ -62,7 +62,8 @@ class MassAction_Model:
         :return:
                 None
         """
-
+        # TODO: unclear if this function is really needed
+        
         old_state = (
             self.kF,
             self.kR,
