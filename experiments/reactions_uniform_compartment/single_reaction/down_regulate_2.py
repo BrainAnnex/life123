@@ -24,7 +24,7 @@
 # ### TAGS : "uniform compartment", "chemistry"
 
 # %%
-LAST_REVISED = "Oct. 16, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
@@ -37,8 +37,7 @@ LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based o
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
 # NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
-from life123 import check_version, ReactionSimulator
-from life123.kinetics.kinetic_models import Custom_Model
+from life123 import check_version, ReactionSimulator, Custom_Model
 
 # %%
 check_version(LIFE123_VERSION)
@@ -104,9 +103,6 @@ uc.get_history()
 # %%
 uc.diagnostics.conc_data.explain_time_advance()
 
-# %% [markdown]
-# #### Equilibrium
-
 # %%
 
 # %%
@@ -171,8 +167,8 @@ uc.get_history()
 # %%
 
 # %% [markdown]
-# # 4. A can down-regulate B, but it cannot bring it up to any significant amount
-# #### Even if A is completely taken out (i.e., [A] set to 0), [B] can only slightly increase, from the reverse reaction ("Le Chatelier's principle".)  
+# # 4. `A` can down-regulate `B`, but it cannot bring it up to any significant amount
+# #### Even if `A` is completely taken out (i.e., [A] set to 0), [B] can only slightly increase, from the reverse reaction ("Le Chatelier's principle".)  
 # Let's try it:
 
 # %%
@@ -188,11 +184,11 @@ uc.single_compartment_react(first_step=0.001, target_end_time=0.16,
 uc.plot_history(title="Changes in concentrations (reaction A + 2 B <-> Y)")
 
 # %%
-uc.get_history()
+uc.get_history(t_start=0.08)
 
 # %% [markdown]
-# #### As expected, even the complete withdrawal of A (red), brings about only a modest increase of B's concentration, from the reverse reaction (i.e. [B] slightly increases at the expense of [Y].)  
-# #### The change is modest because our  reaction A + 2 B <-> Y is mostly in the forward direction (K = 4)
+# #### As expected, even the complete withdrawal of A (red), brings about only a modest increase of B's concentration (orange), from the reverse reaction (i.e. [B] slightly increases at the expense of [Y].)  
+#
 # *Le Chatelier's principle* in action: "A change in one of the variables that describe a system at equilibrium produces a shift in the position of the equilibrium that counteracts the effect of this change."
 
 # %%

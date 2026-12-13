@@ -24,7 +24,7 @@
 # ### TAGS :  "uniform compartment", "numerical"
 
 # %%
-LAST_REVISED = "Oct. 18, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%

@@ -24,7 +24,7 @@
 # ### TAGS :  "uniform compartment", "numerical"
 
 # %%
-LAST_REVISED = "Oct. 18, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
@@ -158,6 +158,6 @@ PlotlyHelper.combine_plots([p1, p2, p3], title="Comparison of simulation accurac
 # %% [markdown]
 # ## The comparison reveals that the `Heun` method greatly outperformed the `Forward Euler` one
 # in this scenario with large, fixed simulation steps.  
-# Notice how `Forward Euler` starts out with exactly the correct initial slope (that's exactly how it works) - but that ends up being its downfall when continuing along that direction for an extended time step!
+# Notice how `Forward Euler` starts out with exactly the correct initial slope (that's exactly how it works) - but that ends up being its downfall when it continues along that direction for an extended time step!
 
 # %%

@@ -53,12 +53,12 @@
             "name": "RXN",
             "formula": "U <-> 2 D",
             "delta_G": "-3.43656",
-            "K_eq": "4",
+            "K_standard": "4",
             "temp": "298.15",
             "kF": "8",
             "kR": "2",
-            "K": "4",
-            "rate_function": "<function Custom_Model.kinetic_rate_first_order at 0x0000021CB8351BC0>",
+            "K_c": "4",
+            "rate_function": "<function Custom_Model.kinetic_rate_first_order at 0x0000014BC3382A20>",
             "reversible": "True",
             "reaction_model": "custom",
             "id": "RXN-0",
@@ -68,14 +68,14 @@
         },
         {
             "name": "D",
-            "id": "C-1",
+            "id": "C-0",
             "_node_labels": [
                 "Chemical"
             ]
         },
         {
             "name": "U",
-            "id": "C-0",
+            "id": "C-1",
             "_node_labels": [
                 "Chemical"
             ]
@@ -84,11 +84,11 @@
             "name": "RXN",
             "formula": "X <-> D",
             "delta_G": "-1.71828",
-            "K_eq": "2",
+            "K_standard": "2",
             "temp": "298.15",
             "kF": "6",
             "kR": "3",
-            "K": "2",
+            "K_c": "2",
             "reversible": "True",
             "reaction_model": "mass action",
             "id": "RXN-1",
@@ -108,13 +108,13 @@
         {
             "name": "produces",
             "source": "RXN-0",
-            "target": "C-1",
+            "target": "C-0",
             "id": "edge-1",
             "stoich": 2
         },
         {
             "name": "reacts",
-            "source": "C-0",
+            "source": "C-1",
             "target": "RXN-0",
             "id": "edge-2",
             "stoich": 1
@@ -122,7 +122,7 @@
         {
             "name": "produces",
             "source": "RXN-1",
-            "target": "C-1",
+            "target": "C-0",
             "id": "edge-3",
             "stoich": 1
         },

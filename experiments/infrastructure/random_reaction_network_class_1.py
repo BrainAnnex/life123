@@ -13,21 +13,21 @@
 # ---
 
 # %% [markdown]
-# ## Class RandomReactionNetwork
+# ## Class `RandomReactionNetwork` :
 #   
 # #### 1) **thermodynamically possible**   
 # #### 2) **consistent atom accounting**  
 # #### 3) **biologically plausible**
 #
-# #### Exploration of the data structure.  
+# #### Exploration of the data structure, and under-the-hood operations.  
 #
 # Note: to see this module in action in simulations, go to experiments such as  `reactions_uniform_compartment/random_netoworks_1`
 
 # %% [markdown]
-# ### TAGS :   "random networks", "infrastructure"
+# ### TAGS :   "random networks", "infrastructure", "under-the-hood"
 
 # %%
-LAST_REVISED = "Dec. 5, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"         # Library version this experiment is based on
 
 # %%
@@ -153,10 +153,10 @@ for rxn in net.reaction_registry.get_all_reactions():
     print("derived_delta_H: ", derived_delta_H)
     print("stored delta_H: ", rxn.get_thermodynamics().delta_H)
     discrepancy = derived_delta_H -  rxn.get_thermodynamics().delta_H
-    print("discrepancy: ", discrepancy)
+    print("*** -> DISCREPANCY: ", discrepancy)
     assert math.isclose(discrepancy, 0)
         
-    print()
+    print("---------------------------------------\n")
 
 # %%
 

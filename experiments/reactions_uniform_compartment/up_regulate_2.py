@@ -24,7 +24,7 @@
 # Conversely, when [U] goes down, so does [D]; and when [D] goes down, so does [X].     
 
 # %%
-LAST_REVISED = "Oct. 20, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -40,8 +40,7 @@ LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 import ipynbname
 from IPython.display import IFrame
 
-from life123 import check_version, ReactionSimulator
-from life123.kinetics.kinetic_models import Custom_Model
+from life123 import check_version, ReactionSimulator, Custom_Model
 
 # %%
 check_version(LIFE123_VERSION)    # To check compatibility
@@ -62,7 +61,7 @@ log_file
 sim = ReactionSimulator(preset="fast", 
                         enable_diagnostics=True) 
 
-# (HYPOTHETICAL!) Reaction U <-> 2D , with custom kinetics: 1st-order for all species
+# (HYPOTHETICAL!) Reaction U <-> 2D , with CUSTOM kinetics: 1st-order for all species
 sim.add_reaction(reactants="U", products=[(2, "D")],
                  reaction_model="custom",
                  kinetic_parameters={"kF": 8., "kR": 2.,
@@ -106,7 +105,7 @@ sim.single_compartment_react(first_step=0.03, target_end_time=0.5)
 sim.get_history()
 
 # %%
-sim.diagnostics.conc_data.explain_time_advance()
+sim.get_diagnostics().conc_data.explain_time_advance()
 
 # %% [markdown]
 # ## Plots of changes of concentration with time
@@ -149,7 +148,7 @@ sim.single_compartment_react(first_step=0.03, target_end_time=1)
 
 # %%
 #sim.get_history()
-#sim.explain_time_advance()
+#sim.get_diagnostics().conc_data.explain_time_advance()
 
 # %%
 sim.plot_history()  # The colors set earlier will be used
@@ -159,7 +158,7 @@ sim.plot_history()  # The colors set earlier will be used
 
 # %%
 # Verify that the reaction has reached equilibrium
-sim.is_in_equilibrium(rxn_index=1, tolerance=2)
+sim.is_in_equilibrium(rxn_index=1, tolerance=2)       # Only 'mass action' reaction models are currently supported
 
 # %%
 
@@ -183,7 +182,7 @@ sim.single_compartment_react(first_step=0.03, target_end_time=1.6)
 
 # %%
 #sim.get_history()
-#sim.explain_time_advance()
+#sim.get_diagnostics().conc_data.explain_time_advance()
 
 # %%
 sim.plot_history()
@@ -217,7 +216,7 @@ sim.single_compartment_react(first_step=0.03, target_end_time=2.3)
 
 # %%
 #sim.get_history()
-#sim.explain_time_advance()
+#sim.get_diagnostics().conc_data.explain_time_advance()
 
 # %%
 sim.plot_history()

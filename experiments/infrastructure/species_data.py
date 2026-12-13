@@ -23,7 +23,7 @@
 # ### TAGS :   "quick-start", "basic", "infrastructure"
 
 # %%
-LAST_REVISED = "Oct. 17, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -148,6 +148,7 @@ sr_2.add_single_species("Y", annotation="need to re-test")
 # %%
 # A SpeciesRegistry can also be started with lists/tuples of data
 # ("Rome" is a joke about the initials "SPQR" in ancient times: "Senatus Populusque Romanus")
+
 rome_group = SpeciesRegistry(ids=["S", "P", "Q", "R"], molecular_weight=[1200, 600, 2900, 1500], annotation=["Senatus", "Populusque", None, "Romanus"])
 rome_group.as_dataframe()
 

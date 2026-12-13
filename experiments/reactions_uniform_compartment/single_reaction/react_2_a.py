@@ -28,7 +28,7 @@
 # ### TAGS :  "basic", "uniform compartment"
 
 # %%
-LAST_REVISED = "Nov. 30, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
@@ -110,7 +110,7 @@ uc.find_equilibrium_conc(rxn_index=0)    # This is an EXACT equilibrium solution
 
 # %%
 ThermoDynamics.compute_reaction_quotient(reactant_data=["A"], product_data=["B"],
-                                          conc={"A": 10., "B": 50.})
+                                         conc={"A": 10., "B": 50.})
 
 # %% [markdown]
 # Now, let's see the reaction in action!
@@ -134,7 +134,7 @@ uc.get_history()
 
 # %%
 # Numerous more fixed steps
-uc.single_compartment_react(first_step=0.1, n_steps=10, variable_steps=False)  # Again, fixed steps used
+uc.single_compartment_react(first_step=0.1, n_steps=10, variable_steps=False)  # Again, FIXED steps used
 
 # %%
 uc.get_history()

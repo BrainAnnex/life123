@@ -840,7 +840,11 @@ class ReactionSimulator:
         """
 
         # Default values
-        initial_step_caption = "1st reaction step"
+        if self.conc_history.capture_frequency == 1:
+            initial_step_caption = "1st reaction step"
+        else:
+            initial_step_caption = f"1st saved reaction step (saved every {self.conc_history.capture_frequency} steps)"
+
         final_step_caption = "last reaction step"
 
         # Validation
@@ -2688,21 +2692,30 @@ class ReactionSimulator:
         Optionally, restrict the result with a start and/or end times,
         or by limiting to a specified numbers of rows at the end
 
-        :param t_start: [OPTIONAL] Start time in the "SYSTEM TIME" column.  Watch out for roundoff errors!
-        :param t_end:   [OPTIONAL] End time.  Watch out for roundoff errors!
-        :param head:    [OPTIONAL] Number of records to return,
-                                   from the start of the history dataframe.
-        :param tail:    [OPTIONAL] Number of records to consider, from the end of the history dataframe
-        :param t:       [OPTIONAL] Individual time to pluck out from the dataframe;
-                                   the row with closest time will be returned.
-                                   If this parameter is specified, an extra column - called "search_value" -
-                                   is inserted at the beginning of the dataframe.
-                                   If either the "head" or the "tail" arguments are passed, this argument will get ignored
-        :param columns: [OPTIONAL] Name, or list of names, of the column(s) to return; if not specified, all are returned.
-                                   Make sure to include "SYSTEM TIME" in the list, if the time variable needs to be included
+        :param t_start:
+                [OPTIONAL] Start time in the "SYSTEM TIME" column.  Watch out for roundoff errors!
+                If not specified, start at the beginning of the history
+        :param t_end:
+                [OPTIONAL] End time.  Watch out for roundoff errors!
+                If not specified, proceed to the end of the history
+        :param head:
+                [OPTIONAL] Number of records to return,
+                from the start of the history dataframe.
+        :param tail:
+                [OPTIONAL] Number of records to consider, from the end of the history dataframe
+        :param t:
+                [OPTIONAL] Individual time to pluck out from the dataframe;
+               the row with closest time will be returned.
+               If this parameter is specified, an extra column - called "search_value" -
+               is inserted at the beginning of the dataframe.
+               If either the "head" or the "tail" arguments are passed, this argument will get ignored
+        :param columns:
+                [OPTIONAL] Name, or list of names, of the column(s) to return; if not specified, all are returned.
+                Make sure to include "SYSTEM TIME" in the list, if the time variable needs to be included
 
-        :return:        A Pandas dataframe with the following columns:
-                            SYSTEM TIME  |  [...each individual species id...]  |  step  |  caption
+        :return:
+                A Pandas dataframe with the following columns:
+                        SYSTEM TIME  |  [...each individual species id...]  |  step  |  caption
         """
         #TODO: allow searches also for columns other than "SYSTEM TIME"
         #TODO: offer the option of specifying a subset of data points (e.g. every 3 points)
@@ -3133,6 +3146,8 @@ class ReactionSimulator:
 
         :return:    Object of type life123.diagnostics.Diagnostics
         """
+        # TODO: maybe accept an argument such as type="conc_data",
+        #       to directly return self.diagnostics.conc_data
         assert self.diagnostics is not None, \
             "get_diagnostics(): no diagnostics data is available.  " \
             "Did you call enable_diagnostics() prior to running the simulation?"

@@ -332,13 +332,13 @@ class SimulationReaction:
 
 
 
-    def reaction_quotient(self, conc, explain=False) -> np.double | tuple[np.double, str]:
+    def reaction_quotient(self, conc :dict, explain=False) -> np.double | tuple[np.double, str]:
         """
         Compute the "Reaction Quotient" (aka "Mass–action Ratio"),
         given the concentrations of the species involved in this reaction.
 
         :param conc:        Dictionary with the concentrations of the species involved in the reaction.
-                            The keys are the chemical labels
+                            The keys are the species id's
                                 EXAMPLE: {'A': 23.9, 'B': 36.1}
         :param explain:     If True, it also returns the math formula being used for the computation
                                 EXAMPLES:   "([C][D]) / ([A][B])"

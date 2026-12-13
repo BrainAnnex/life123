@@ -21,7 +21,7 @@
 # ### TAGS :  "uniform compartment", "under-the-hood"
 
 # %%
-LAST_REVISED = "Nov. 30, 2026"
+LAST_REVISED = "Dec. 13, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
