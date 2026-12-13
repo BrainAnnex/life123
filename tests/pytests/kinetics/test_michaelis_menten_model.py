@@ -29,7 +29,7 @@ def test_set_parameters():
     })
 
     assert mm.get_parameters() == {
-        "kM": 2.,
+        "kM": 2.,       # (3 + 1) / 2
         "kcat": 1.,
         "k1_F": 2.,
         "k1_R": 3.,
@@ -44,7 +44,7 @@ def test_set_parameters():
 
 
 def test_set_parameters_incremental_update():
-    # Tests the invalidation of previously derived values
+    # Test the invalidation of previously derived values
     mm = _new_michaelis_menten_model()
 
     mm.set_parameters({
@@ -56,11 +56,11 @@ def test_set_parameters_incremental_update():
     assert mm.kM == 2.
     assert mm.kcat == 1.
 
-    # Change k1_F.
-    # Previously derived kM must be recalculated.
+    # Change k1_F;
+    # the previously derived kM must be recalculated
     mm.set_parameters({"k1_F": 4.})
 
-    assert mm.kM == 1.
+    assert mm.kM == 1.      # (3 + 1) / 4
     assert mm.kcat == 1.
     assert mm.k1_F == 4.
     assert mm.k1_R == 3.
@@ -80,8 +80,9 @@ def test_set_parameters_no_partial_update_on_error():
     old_derived = mm.derived_pars.copy()
 
     with pytest.raises(ValueError, match="Inconsistent kinetic parameters"):
-        mm.set_parameters({"k2_F": 3.})
+        mm.set_parameters({"k2_F": 3.})     # Clashes with value of `kcat`
 
+    # No changes in case of failed update
     assert mm.get_parameters() == old_parameters
     assert mm.derived_pars == old_derived
 
@@ -111,6 +112,7 @@ def test_set_parameters_validation(parameters, exception):
 
 
 
+
 #######################################################################################
 
 @pytest.mark.parametrize(
@@ -121,7 +123,7 @@ def test_set_parameters_validation(parameters, exception):
         (
             {"k1_F": 2., "k1_R": 3., "k2_F": 1.},
             {
-                "kM": 2.,
+                "kM": 2.,       # (3 + 1) / 2
                 "kcat": 1.,
                 "k1_F": 2.,
                 "k1_R": 3.,
@@ -182,7 +184,7 @@ def test_set_parameters_validation(parameters, exception):
                 "k1_R": 3.,
                 "k2_F": 1.
             },
-            set()
+            set()       # Empty set
         ),
     ]
 )
@@ -190,10 +192,10 @@ def test_harmonize_parameters(parameters, expected, expected_derived):
 
     mm = _new_michaelis_menten_model()
 
-    resolved, derived = mm._harmonize_parameters(**{
-        name: parameters.get(name)
-        for name in ("kM", "kcat", "k1_F", "k1_R", "k2_F")
-    })
+    arg_dict =  {name: parameters.get(name)
+                        for name in ("kM", "kcat", "k1_F", "k1_R", "k2_F")
+                }
+    resolved, derived = mm._harmonize_parameters(**arg_dict)
 
     assert resolved == expected
     assert derived == expected_derived
@@ -224,12 +226,14 @@ def test_harmonize_parameters_inconsistent_kM():
 
     with pytest.raises(ValueError, match="Inconsistent kinetic parameters"):
         mm._harmonize_parameters(
-            kM=2.,
+            kM=2.,      # Should be: (4+1)/2
             kcat=1.,
             k1_F=2.,
             k1_R=4.,
             k2_F=1.
         )
+
+
 
 #######################################################################################
 
@@ -245,7 +249,7 @@ def test_rate_classical_michaelis_menten():
     assert mm.use_morrison is False
 
     # Vmax = kcat * E_tot = 3 * 0.5 = 1.5
-    # Rate = Vmax * S / (kM + S)
+    # Rate = Vmax * S / (kM + S) = 1.5 * 4 / (2 + 4)
     result = mm.rate(
         conc_dict={"S": 4., "E": 0.5}
     )
@@ -254,7 +258,7 @@ def test_rate_classical_michaelis_menten():
 
 
 def test_rate_morrison():
-    # deliberately uses a relatively high enzyme concentration,
+    # Deliberately uses a relatively high enzyme concentration,
     # where the difference between the two formulations becomes noticeable
     mm = _new_michaelis_menten_model()
 
@@ -268,13 +272,14 @@ def test_rate_morrison():
 
     S_tot = 4.
     E_tot = 5.
-    V_max = 2. * E_tot
+    V_max = 2. * 5.   # kcat * E_tot
 
     result = mm.rate(
         conc_dict={"S": S_tot, "E": E_tot}
     )       # 5.527864045000421
 
-    # Independently evaluate the Morrison expression.
+
+    # Independently evaluate the Morrison expression
     S_over_E = S_tot / E_tot
     kM_over_E = mm.kM / E_tot
 
@@ -287,7 +292,7 @@ def test_rate_morrison():
 
     # Also verify that the two formulations give noticeably
     # different results at this enzyme concentration.
-    classical = V_max * S_tot / (mm.kM + S_tot)     # 8.0
+    classical = V_max * S_tot / (mm.kM + S_tot)     # 10 * 4 / (1 + 4) = 8.0
 
     assert not np.isclose(result, classical)
 

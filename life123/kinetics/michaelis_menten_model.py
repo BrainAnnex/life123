@@ -36,6 +36,7 @@ class MichaelisMenten_Model:
         self.kcat: float|None = None    # "Catalytic rate constant"
                                         #  aka "Turnover number", or "Collective rate constant"
 
+        # The three mechanistic constants
         self.k1_F: float|None = None
         self.k1_R: float|None = None
         self.k2_F: float|None = None
@@ -48,7 +49,7 @@ class MichaelisMenten_Model:
                                                 # Note: `derived_pars` describes the currently derived values,
                                                 #       rather than merely recording historical events.
                                                 #       For instance, if kM was derived originally but the user subsequently supplies kM explicitly,
-                                                #       it ceases to be marked as derived.
+                                                #       it ceases to be marked as derived.  TODO: verify - and also for "mass action"
         self.stoichiometry = stoichiometry
 
         if (number_enzymes := len(stoichiometry.catalysts)) != 1:
@@ -272,6 +273,15 @@ class MichaelisMenten_Model:
         Derive whatever parameters can be uniquely determined.
         For example, given the three mechanistic constants (k1_F, k1_R and k2_F), it derives both kM and kcat
         Check consistency whenever redundant information is available.
+
+        The resulting parameter combinations are quite flexible:
+            Information supplied	What can be derived
+            kM, kcat	            k2_F
+            k1_F, k1_R, k2_F	    kM, kcat
+            kM, kcat, k1_F	        k1_R, k2_F
+            kM, kcat, k1_R	        k1_F, k2_F
+            kM, k1_F, k1_R	        k2_F, kcat
+            All five	            Check consistency
 
         :return:    A pair:
                       1. Dictionary with all resolved parameters
@@ -522,7 +532,7 @@ class MichaelisMenten_Model:
 
         radicand = (1 + S_over_E + kM_over_E)**2 - 4 * S_over_E
 
-        term = 1 + S_over_E + kM_over_E - np.sqrt(radicand)
+        term = 1 + S_over_E + kM_over_E - math.sqrt(radicand)
 
         return 0.5 * V_max * term
 
