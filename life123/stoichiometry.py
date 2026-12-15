@@ -224,10 +224,12 @@ class Stoichiometry:
         """
         Return the SET of the id's of ALL the species appearing in this reaction
 
-        :param exclude_catalysts:   [OPTIONAL] If True, any applicable catalysts are excluded;
-                                        by default, False
-        :return:                    A SET of the id's of the species involved in this reaction
-                                        Note: being a set, it's NOT in any particular order
+        :param exclude_catalysts:
+                [OPTIONAL] If True, any applicable catalysts are excluded;
+                by default, False
+        :return:
+                A SET of the id's of the species involved in this reaction
+                Note: being a set, it's NOT in any particular order
         """
         s = { k for k,_ in self.vector.items() }    #  Set construction
 
@@ -376,6 +378,29 @@ class Stoichiometry:
         return coeffs in patterns
 
 
+
+    def rename_species(self, mapping :dict, species_registry=None) -> Stoichiometry:
+        """
+        Return a new "Stoichiometry" object with the species id's (reactants, products or catalysts)
+        renamed based on the given mapping
+
+        :param mapping:
+                EXAMPLE:  {"P": "Product", "E": "Enzyme"}
+        :param species_registry:
+                [OPTIONAL] Object of type "SpeciesRegistry"
+        :return:
+                A new "Stoichiometry" object derived from the current one
+        """
+        renamed_vector = { mapping.get(key, key): value
+                                for key, value in self.vector.items()
+                         }
+        renamed_catalysts = [
+                                mapping.get(item, item)
+                                    for item in self.catalysts
+                            ]
+        return  Stoichiometry(vector=renamed_vector,
+                             catalysts=renamed_catalysts,
+                             species_registry=species_registry)
 
 
 
@@ -558,17 +583,22 @@ class Stoichiometry:
         EXAMPLE:
             stoich_obj = Stoichiometry.from_reactants_products(reactants="A", products=["B", (2,"C")])
 
-        :param reactants:   A string,
-                                or a list whose elements are either strings or pairs of the form (stoichiometry, species id);
-                                whenever strings are used, the stoichiometry coefficient is taken to be 1
-        :param products:    A string,
-                                or a list whose elements are either strings or pairs of the form (stoichiometry, species id);
-                                whenever strings are used, the stoichiometry coefficient is taken to be 1
+        :param reactants:
+                A string,
+                or a list whose elements are either strings or pairs of the form (stoichiometry, species id);
+                whenever strings are used, the stoichiometry coefficient is taken to be 1
+        :param products:
+                A string,
+                or a list whose elements are either strings or pairs of the form (stoichiometry, species id);
+                whenever strings are used, the stoichiometry coefficient is taken to be 1
         :param species_registry:
+                [OPTIONAL] Object of class "SpeciesRegistry"
 
-        :return:            A dataclass object of type "Stoichiometry"
+        :return:
+                A dataclass object of type "Stoichiometry"
         """
         # TODO: also accept sets in lieu of lists
+
         assert reactants is not None, \
             "from_reactants_products(): the argument `reactants` is a required one"
         if type(reactants) == str:

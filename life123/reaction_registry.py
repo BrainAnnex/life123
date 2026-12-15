@@ -47,7 +47,7 @@ class ReactionRegistry:
 
 
         self.active_chemicals = set()   # Set of the id's of species - NOT counting pure catalysts - involved
-                                        # in any of the registered reactions
+                                        # in any of the registered reactions.
                                         # CAUTION: the concept of "active chemical" might change in future versions, where only SOME of
                                         #          the reactions are simulated.  TODO: it might better belong to UniformCompartment
 
@@ -78,13 +78,22 @@ class ReactionRegistry:
 
     def number_of_reactions(self) -> int:
         """
-        Return the number of registered chemical reactions
+        Return the number of chemical reactions, as provided to the simulator
         (the number of DERIVED "SimulationReaction" objects)
 
-        :return:    The number of registered chemical reactions
+        :return:    The number of reactions seen by the simulator
         """
         return len(self.reaction_list)
 
+
+    def number_of_reaction_definitions(self) -> int:
+        """
+        Return the number of registered chemical reactions, as originally defined by the user
+        (the number of "ReactionDefinition" objects)
+
+        :return:    The number of reactions defined by the user
+        """
+        return len(self.reaction_defn_list)
 
 
     def get_all_reactions(self) -> list:
@@ -247,7 +256,7 @@ class ReactionRegistry:
         in a catalytic role in all the reactions they participate in
         (if a species participates in a non-catalytic role in ANY reaction, it'll appear here)
 
-        The list is not in any particular order, unless sort is True.
+        The list is not in any particular order, unless `sort` is True.
 
         :param sort:    If True, the list is sorted by species id
         :return:        A list of species id's
@@ -256,8 +265,6 @@ class ReactionRegistry:
             return list(self.active_chemicals)
 
         return sorted(self.active_chemicals)
-        #return sorted(self.active_chemicals, key=self.species_data.get_species_index)
-
 
 
 
@@ -376,27 +383,41 @@ class ReactionRegistry:
                 "F"         is taken to mean (1, "F") - default stoichiometry
                 (2, "F")    is taken to mean (2, "F") - stoichiometry coefficient specified
 
-        :param reactants:       A string or list of pairs (stoichiometry, species name),
-                                    or simplified terms in various formats; for details, see above
-        :param products:        A string or list of pairs (stoichiometry, species name),
-                                    or simplified terms in various formats; for details, see above
+        :param reactants:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
+        :param products:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
 
-        :param reaction_model:[OPTIONAL] Primarily meant for the kinetics.
-                                Allowed values are "mass action", "michaelis menten",
-                                    "single substrate mechanism", "custom";
-                                    for more details, see the class ReactionModelRegistry.
-                                If not provided, it defaults to "mass action" *if* the reaction
-                                    seems to be elementary from its stoichiometry AND kinetic_parameters.
-                                If the value "custom" is passed, the dict argument `kinetic_parameters`
-                                    MUST include the key "rate_function", with a value that is a function that handles the custom kinetics;
-                                    EXAMPLE:  {"rate_function": Custom_Model.kinetic_rate_first_order}
+        :param reaction_model:
+                [OPTIONAL] Primarily meant for the kinetics.
+                Allowed values are:
+                    * "mass action"
+                    * "michaelis menten",
+                    * "single substrate mechanism"
+                    * "custom"
+                    For more details, see the class ReactionModelRegistry.
+                If not provided, it defaults to "mass action" *if* the reaction
+                    seems to be elementary from its stoichiometry AND kinetic_parameters.
+                If the value "custom" is passed, the dict argument `kinetic_parameters`
+                    MUST include the key "rate_function", with a value that is a function that handles the custom kinetics;
+                    EXAMPLE:  {"rate_function": Custom_Model.kinetic_rate_first_order}
         :param autoregister_species:
+                [OPTIONAL] If True, any species id encountered in the reaction parsing
+                will automatically get added to the `species_registry` object, if not already present;
+                if False, an Exception is raised if encountering un-registered species.
+                Default is True
         :param thermodynamic_parameters:
+                [OPTIONAL]
         :param kinetic_parameters:
-        :param temp:            [OPTIONAL] Temperature in Kelvins
+                [OPTIONAL]
+        :param temp:
+                [OPTIONAL] Temperature in Kelvins
 
-        :return:                Integer index of the newly-added reaction
-                                    (in the list self.reaction_list, stored as object variable)
+        :return:
+                Integer index of the newly-added reaction
+                (in the list self.reaction_list, stored as object variable)
         """
         # TODO: also allow a single term as a tuple.  EXAMPLE:  products=(2, "P")
 
@@ -456,6 +477,7 @@ class ReactionRegistry:
             involved_chemicals = sim_rxn.stoichiometry.get_all_species_ids()    # Set of species ID's
             # Update the set of "active chemicals"
             self.active_chemicals |= involved_chemicals     # Union of sets
+            #print("~~~~~~ self.active_chemicals UPDATED TO: ", self.active_chemicals)
 
         self.version += 1       # Update the "mutation counter" of this ReactionRegistry object,
                                 # to indicate to client modules that this object has been modified
@@ -597,7 +619,7 @@ class ReactionRegistry:
         :return:            None
         """
         #TODO: maybe implement a Pandas version
-        number_rxns = self.number_of_reactions()
+        number_rxns = self.number_of_reaction_definitions()  # Note: counting "ReactionDefinition" objects, NOT "SimulationReaction" ones
         if number_rxns == 0:
             print("No reactions were registered.  Use add_reaction()")
             return
@@ -606,8 +628,9 @@ class ReactionRegistry:
 
         species_ids = self.get_species_in_any_reaction(sort=True)   # Sorted list of species id
 
+        #print("******** self.active_chemicals : ", self.active_chemicals)
         # If plot colors were registered, show them alongside the species id's
-        species_ids_with_colors = []
+        species_ids_with_colors = []    # EXAMPLE:  ["R" (red), "P" (green)]
         for sp_id in species_ids:
             color = self.species_registry.get_value(species_id=sp_id, field="plot_color")
             if color:
@@ -636,7 +659,7 @@ class ReactionRegistry:
 
         EXAMPLE ("minimal"):      "CH4 + 2 O2 <-> CO2 + 2 H2O"
 
-        :param rxn_index:   Integer to identify the reaction of interest
+        :param rxn_index:   Integer to identify the reaction ("ReactionDefinition" object) of interest
         :param detail:      [OPTIONAL] A string that is either "minimal", "summary", "full"
         :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
                                 in order to use this option, a SpeciesRegistry must have been declared.
@@ -820,7 +843,8 @@ class ReactionRegistry:
         header = "<h3>List of reactions:</h3>\n"
 
         header += "<pre>"
-        for i in range(self.number_of_reactions()):    #  ALL reactions
+        number_rxn_defn = self.number_of_reaction_definitions()
+        for i in range(number_rxn_defn):    #  ALL reactions
             desc = self.single_reaction_describe(rxn_index=i, detail="minimal")
             header += f"{i}:     {desc}\n"
         header += "</pre>\n"

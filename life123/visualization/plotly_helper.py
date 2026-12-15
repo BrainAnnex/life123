@@ -131,16 +131,21 @@ class PlotlyHelper:
 
         Note: if this plot is to be later combined with others, use PlotlyHelper.combine_plots()
 
-        :param df:              Pandas dataframe with the data for the plot
-        :param x_var:           Name of column with the independent variable for the x-axis
-        :param fields:          [OPTIONAL] Name, or list of names, of the dataframe columns whose values are to be plotted;
-                                    if a list is passed, also display a figure legend;
-                                    if None, then display all columns EXCEPT the one that
-                                    was declared as the independent variable thru argument `x_var`
-        :param log_y:           [OPTIONAL] If True, a log scale is used for the y-axis
-        :param colors:          [OPTIONAL] Either a single color (string with standard plotly name, such as "red"),
-                                    or list of names to use, in order; some of the entries may be None.
-                                    If None, then the hardwired default colors are used
+        :param df:
+                Pandas dataframe with the data for the plot
+        :param x_var:
+                Name of column with the independent variable for the x-axis
+        :param fields:
+                [OPTIONAL] Name, or list of names, of the dataframe columns whose values are to be plotted;
+                if a list is passed, also display a figure legend;
+                if None, then display all columns EXCEPT the one that
+                was declared as the independent variable thru argument `x_var`
+        :param log_y:
+                [OPTIONAL] If True, a log scale is used for the y-axis
+        :param colors:
+                [OPTIONAL] Either a single color (string with standard plotly name, such as "red"),
+                or list of names to use, in order; some of the entries may be None.
+                If None, then the hardwired default colors are used
         :param title:           [OPTIONAL] Title for the plot
         :param title_prefix:    [OPTIONAL] String to prefix (automatically followed by the newline " <br>") to the title
         :param range_x:         [OPTIONAL] list of the form [t_start, t_end], to initially show only a part of the timeline.
@@ -412,46 +417,59 @@ class PlotlyHelper:
                     plot_2 = PlotlyHelper.plot_pandas(various args)
                     PlotlyHelper.combine_plots( fig_list=[plot_1, plot_2] , other optional args)
 
-        :param fig_list:    List or tuple of Plotly "Figure" objects (as returned by graphic functions)
-        :param title:       [OPTIONAL] The title to use for the overall plot
-        :param legend_title:[OPTIONAL] String to show at the top of the legend box
-        :param x_label:     [OPTIONAL] Caption to use for the x-axis; if not specified, use that of the 1st plot
-        :param y_label:     [OPTIONAL] Caption to use for the y-axis; if not specified, use that of the 1st plot
-        :param xrange:      [OPTIONAL] list of the form [x_start, x_end], to initially only show a part of the timeline.
-                                Note: it's still possible to zoom out, and see the excluded portion
+        :param fig_list:
+                List or tuple of Plotly "Figure" objects (as returned by graphic functions)
+        :param title:
+                [OPTIONAL] The title to use for the overall plot
+        :param legend_title:
+                [OPTIONAL] String to show at the top of the legend box
+        :param x_label:
+                [OPTIONAL] Caption to use for the x-axis; if not specified, use that of the 1st plot
+        :param y_label:
+                [OPTIONAL] Caption to use for the y-axis; if not specified, use that of the 1st plot
+        :param xrange:
+                [OPTIONAL] list of the form [x_start, x_end], to initially only show a part of the timeline.
+                 Note: it's still possible to zoom out, and see the excluded portion
 
-        :param modify:      [OPTIONAL] Dictionary of plot-style changes to permanently apply to some individual figures
-                                (indexed by their position in the `fig_list` argument) before they get combined.
-                                Allowed values: "dash", "dot", "solid", "dashdot", "longdash", "longdashdot"
-                                EXAMPLE:  {0 : "dash", 4: "dot"}
-                                Warning: the modification will alter the original figures
+        :param modify:
+                [OPTIONAL] Dictionary of plot-style changes to permanently apply to some individual figures
+                (indexed by their position in the `fig_list` argument) before they get combined.
+                Allowed values: "dash", "dot", "solid", "dashdot", "longdash", "longdashdot"
+                EXAMPLE:  {0 : "dash", 4: "dot"}
+                Warning: the modification will alter the original figures
 
-        :param layout_index:[OPTIONAL] If given, the layout of the "Figure" object with the given index
-                                (from `fig_list`) is used as is - and all the layout parameters below are ignored
+        :param layout_index:
+                [OPTIONAL] If given, the layout of the "Figure" object with the given index
+                (from `fig_list`) is used as is - and all the layout parameters below are ignored
 
-        :param line_labels:[OPTIONAL] List of labels to use in the legend for each of the various original "figures";
-                                their number must match the length of `fig_list`
+        :param line_labels:
+                [OPTIONAL] List of labels to use in the legend for each of the various original "figures";
+                their number must match the length of `fig_list`
 
-        :param legend_show_all_traces: [OPTIONAL] Default, False.  If True, the legend will include all the "traces" (sub-parts)
-                                            of each figure.
-                                            - Use True when the individual "figures" (plots) consist of
-                                              meaningful separate parts (such as multiple curves),
-                                              all of which ought to appear in the legend;
-                                            - use False when each "figure" (plot) consists of one actual data curve
-                                              and various modifications to it
-        :param legend_trace_selector:  [OPTIONAL] Only applicable if `legend_show_all_traces` is False.
-                                            Meant for scenarios where each of the Plotly figures only contains one meaningful trace (sub-part)
-                                            that should be used for the legend.
-                                            It accepts a python function that takes a Plotly figure as argument, and returns
-                                            the index of the trace to use for the legend
-                                                function(fig) -> index of trace to use for legend
-                                            If not passed, the first trace (index 0) of each Plotly figure will be used
+        :param legend_show_all_traces:
+                [OPTIONAL] Default, False.  If True, the legend will include all the "traces" (sub-parts)
+                of each figure.
+                - Use True when the individual "figures" (plots) consist of
+                  meaningful separate parts (such as multiple curves),
+                  all of which ought to appear in the legend;
+                - use False when each "figure" (plot) consists of one actual data curve
+                  and various modifications to it
+        :param legend_trace_selector:
+                [OPTIONAL] Only applicable if `legend_show_all_traces` is False.
+                Meant for scenarios where each of the Plotly figures only contains one meaningful trace (sub-part)
+                that should be used for the legend.
+                It accepts a python function that takes a Plotly figure as argument, and returns
+                the index of the trace to use for the legend
+                    function(fig) -> index of trace to use for legend
+                If not passed, the first trace (index 0) of each Plotly figure will be used
 
-        :param show:        [OPTIONAL] If True, the plot will be shown
-                                Note: on JupyterLab, simply returning a plot object (without assigning it to a variable)
-                                      leads to it being automatically shown
+        :param show:
+                [OPTIONAL] If True, the plot will be shown
+                Note: on JupyterLab, simply returning a plot object (without assigning it to a variable)
+                      leads to it being automatically shown
 
-        :return:            A plotly "Figure" object for the combined plot
+        :return:
+                A plotly "Figure" object for the combined plot
         """
         assert (type(fig_list) == list) or (type(fig_list) == tuple), \
             "combine_plots(): the argument `fig_list` must be a list or tuple"

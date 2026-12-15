@@ -59,6 +59,34 @@ def test_CONSTRUCTOR_SimulationReaction():
 
 
 
+def test_get_kinetic_parameters():
+
+    rxn_defn = ReactionDefinition(reactants="R", products="P",
+                            species_registry=SpeciesRegistry(), autoregister_species=True,
+                            thermodynamic_parameters={"delta_H": 0.5, "temp": 100},
+                            reaction_model="mass action", kinetic_parameters={"kF": 10, "kR": 2})
+    sim_rxn = rxn_defn.get_simulation_reactions(0)
+
+    assert sim_rxn.get_kinetic_parameters() == {'kF': 10, 'kR': 2, 'K_c': 5, 'reversible': True}
+
+
+
+def test_get_single_kinetic_parameter():
+
+    rxn_defn = ReactionDefinition(reactants="R", products="P",
+                            species_registry=SpeciesRegistry(), autoregister_species=True,
+                            thermodynamic_parameters={"delta_H": 0.5, "temp": 100},
+                            reaction_model="mass action", kinetic_parameters={"kF": 10, "kR": 2})
+    sim_rxn = rxn_defn.get_simulation_reactions(0)
+
+    assert sim_rxn.get_single_kinetic_parameter("kF") == 10
+    assert sim_rxn.get_single_kinetic_parameter("kR") == 2
+    assert sim_rxn.get_single_kinetic_parameter("K_c") == 5
+    assert sim_rxn.get_single_kinetic_parameter("reversible")
+    assert sim_rxn.get_single_kinetic_parameter("UNKNOWN") is None
+
+
+
 def test_describe_SimulationReaction():
     sr = SpeciesRegistry(ids=["R", "P"])
 

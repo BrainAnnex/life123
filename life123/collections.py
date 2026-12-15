@@ -27,8 +27,8 @@ class CollectionTabular:
         """
         self.parameter_name = parameter_name
 
-        self.snapshot_list = []                 # The data being accumulated;
-                                                # each element represents a "data snapshot" (which is a dict)
+        self.snapshot_list = []     # The data being accumulated;
+                                    # each element represents a "data snapshot" (which is a dict)
 
 
 
@@ -121,6 +121,7 @@ class CollectionTabular:
                                 that were stored in the main data structure.
                                 If a search was requested, insert a column named "search_value" to the left
         """
+        # TODO: also provide a way to return SOME of the columns, as done by ReactionSimulator.get_history()
         # Turn the data into a Pandas dataframe
         df = pd.DataFrame(self.snapshot_list)
 

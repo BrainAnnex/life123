@@ -22,7 +22,9 @@ class History:
         # TODO: add validation
         self.history = None                 # Object set by the children classes.
                                             # The type, depending on the child class, will be one of:
-                                            # CollectionTabular, CollectionArray, Collection
+                                            #       - "CollectionTabular"
+                                            #       - "CollectionArray"
+                                            #       - "Collection"
 
         self.active = active                # Flag indicating whether the history is enabled
         self.capture_frequency = frequency
@@ -52,7 +54,7 @@ class History:
         """
 
         :return:    Object of one of the following types:
-                        CollectionTabular, CollectionArray, Collection
+                        "CollectionTabular", "CollectionArray", "Collection"
         """
         return self.history
 

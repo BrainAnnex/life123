@@ -373,6 +373,16 @@ class SpeciesRegistry:
 
 
 
+    def as_species_list(self) -> list[Species]:
+        """
+        Return all the registry data in the form of a list of "Species" objects
+
+        :return:    A list of "Species" objects
+        """
+        #TODO: pytest
+        return list(self.by_id.values())
+
+
 
 
 
@@ -388,7 +398,7 @@ class SpeciesRegistry:
     def species_exists(self, id :str) -> bool:
         """
 
-        :param id:  String with a unique value to identify a species
+        :param id:  String with a unique id value to identify a species
         :return:    True if found; otherwise, False
         """
         assert type(id) == str, \
@@ -438,6 +448,76 @@ class SpeciesRegistry:
 
 
 
+    def as_recordset(self) -> list[dict]:
+        """
+        Return all the registry data in the form of a list of dictionaries,
+        where each dictionary contains the data for a species
+
+        :return: EXAMPLE:
+                    [
+                        {'id': 'A', 'name': 'A', 'label': 'A', .... }
+                    ]
+        """
+        recordset = []
+        # Loop over values in the dictionary self.by_id
+        for v in self.by_id.values():
+            d = v.to_dict()
+
+            recordset.append(d)
+
+        return recordset
+
+
+
+    def as_dataframe(self, sort=False) -> pd.DataFrame:
+        """
+        Returns a Pandas dataframe with all the known information
+        about all the registered species,
+        including id's, labels, names, diffusion rates, plot colors, etc.
+
+        Missing values with appear as NaN in the dataframe
+
+        :param sort:    [OPTIONAL] If True, the dataframe is sorted by its standard column 'sort_order'.
+                            Default, False
+        :return:        A Pandas dataframe with info about all the registered species
+        """
+        df = pd.DataFrame(self.as_recordset())   # Get labels, names and optional extra fields
+        # Note: missing diffusion values are returned as None, and will be turned into NaN in the dataframe
+
+        if sort:
+            # Sort by 'sort_order' in place (ascending order)
+            df.sort_values(by='sort_order', inplace=True, ignore_index=True)
+
+        return df
+
+
+
+    def search_species_by_field(self, name :str, value) -> str | None:
+        """
+        Attempt to locate the first species with the given value in the specified field.
+
+        ~~~
+        EXAMPLE:
+            search_species_by_field(name="label", value="L 1")
+
+        :param name:
+                One of the standard field names in the Stoichiometry dataclass
+                EXAMPLES: "label", "name"
+        :param value:
+                A value to look up in the specified field
+        :return:
+                The id of the first species possessing the given label;
+                if not found, return None
+
+        """
+        for k, v in self.by_id.items():
+            if getattr(v, name, None) == value:
+                return k
+
+        return None
+
+
+
     def assert_valid_species_index(self, index :int) -> None:
         """
         Raise an Exception if the specified index (meant to identify a species) isn't valid
@@ -446,8 +526,6 @@ class SpeciesRegistry:
         :return:       None
         """
         # TODO: PHASE OUT - this belongs in species_index_map.py
-        #TODO: this replaces assert_valid_chem_index()
-        #TODO: pytest
         n_species = self.number_of_species()
         assert type(index) == int, f"assert_valid_species_index(): The specified index ({index}) must be an integer: " \
                                    f"instead, it has type {type(index)}"
@@ -460,6 +538,8 @@ class SpeciesRegistry:
 
     def get_value(self, species_id :str, field :str, default=None):
         """
+        Extract and return the specified value of the given species.
+
         If the species isn't found, or if it lacks the requested field (property) name,
         an Exception is raised.  Otherwise, return the value (which might be None) of that field
 
@@ -551,59 +631,6 @@ class SpeciesRegistry:
 
 
 
-    def  as_species_list(self) -> list[Species]:
-        """
-        Return all the registry data in the form of a list of "Species" objects
-
-        :return:    A list of "Species" objects
-        """
-        #TODO: pytest
-        return list(self.by_id.values())
-
-
-
-    def as_recordset(self) -> list[dict]:
-        """
-        Return all the registry data in the form of a list of dictionaries,
-        where each dictionary contains the data for a species
-
-        :return: EXAMPLE:
-                    [
-                        {'id': 'A', 'name': 'A', 'label': 'A', .... }
-                    ]
-        """
-        recordset = []
-        # Loop over values in the dictionary self.by_id
-        for v in self.by_id.values():
-            d = v.to_dict()
-
-            recordset.append(d)
-
-        return recordset
-
-
-
-    def as_dataframe(self, sort=False) -> pd.DataFrame:
-        """
-        Returns a Pandas dataframe with all the known information
-        about all the registered species,
-        including id's, labels, names, diffusion rates, plot colors, etc.
-
-        Missing values with appear as NaN in the dataframe
-
-        :param sort:    [OPTIONAL] If True, the dataframe is sorted by its standard column 'sort_order'.
-                            Default, False
-        :return:        A Pandas dataframe with info about all the registered species
-        """
-        df = pd.DataFrame(self.as_recordset())   # Get labels, names and optional extra fields
-        # Note: missing diffusion values are returned as None, and will be turned into NaN in the dataframe
-
-        if sort:
-            # Sort by 'sort_order' in place (ascending order)
-            df.sort_values(by='sort_order', inplace=True, ignore_index=True)
-
-        return df
-
 
 
 
@@ -630,16 +657,20 @@ class SpeciesRegistry:
                               annotation = "my note about this substrate",
                               cas_number = "53-84-9", plot_color="paleturquoise")
 
-        :param species_id:              String with a unique value to identify this species being added.
-                                    If `name` or `label` aren't passed as arguments, they will be
-                                    made equal to the id
-        :param skip_duplicates: [OPTIONAL] Normally, duplicate labels or duplicate names raise Exception;
-                                    however, if True, any such duplicate is silently skipped
-        :param kwargs:          [OPTIONAL] Any other argument to pass;
-                                    EXAMPLE:   label="metK", categories=["protein", "enzyme"]
-                                    For the full list and explanations, see under the class `Species`
-        :return:                An object of class `Species`, representing the newly-registered species;
-                                    however, if it already exists (and skip_duplicates=True), None is returned
+        :param species_id:
+                String with a unique value to identify this species being added.
+                If `name` or `label` aren't passed as arguments, they will be
+                made equal to the id
+        :param skip_duplicates:
+                [OPTIONAL] Normally, duplicate labels or duplicate names raise Exception;
+                however, if True, any such duplicate is silently skipped (ignored)
+        :param kwargs:
+                [OPTIONAL] Any other argument to pass;
+                EXAMPLE:   label="metK", categories=["protein", "enzyme"]
+                For the full list and explanations, see under the class `Species`
+        :return:
+                An object of class `Species`, representing the newly-registered species;
+                however, if it already exists (and skip_duplicates=True), None is returned
         """
         assert type(species_id) == str, \
             f"add_species(): the argument `id` must be a string; it is of type {type(species_id)}"

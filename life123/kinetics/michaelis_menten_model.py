@@ -9,7 +9,7 @@ class MichaelisMenten_Model:
     Coarse-grained model based on the Michaelis-Menten mechanism:
         E + S <-> ES* -> E + P
 
-    The intermediate ES* is not represented as a separate state variable;
+    The intermediate ES* is NOT represented as a separate state variable;
     its dynamics are eliminated through the Michaelis-Menten approximation.
     The concentration [E] represents the total concentration of active enzyme available to this reaction,
     corresponding to [E] + [ES*] in the underlying mechanistic model;
@@ -25,6 +25,9 @@ class MichaelisMenten_Model:
     so that the ES* intermediate rapidly approaches a quasi-steady state.
     It may be less accurate during initial transients, at very high enzyme-to-substrate ratios,
     or whenever the transient dynamics or concentration of ES* itself are important.
+
+    The `use_Morrison` kinetic parameter should be set to True
+    whenever the enzyme concentration is large relative to the substrate.
     """
     name = "Michaelis-Menten"
     supports_equilibrium_constant = False
@@ -118,6 +121,7 @@ class MichaelisMenten_Model:
                                 externally (i.e. not directly supplied by the user)
         :return:                None
         """
+        # TODO: maybe warn if the customary Michaelis-Menten assumptions isn't satisfied: `k1_reverse >> k2_forward`
 
         if parameters is None:
             parameters = {}
@@ -450,6 +454,16 @@ class MichaelisMenten_Model:
             },
             derived_pars
         )
+
+
+
+    def compute_vmax(self, E_tot :float) -> float:
+        """
+
+        :param E_tot:
+        :return:
+        """
+        return self.kcat * E_tot
 
 
 

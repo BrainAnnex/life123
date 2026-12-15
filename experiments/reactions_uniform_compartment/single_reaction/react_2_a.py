@@ -28,7 +28,7 @@
 # ### TAGS :  "basic", "uniform compartment"
 
 # %%
-LAST_REVISED = "Dec. 13, 2026"
+LAST_REVISED = "Dec. 14, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
@@ -186,7 +186,7 @@ rates_df = uc.get_rate_history()
 rates_df
 
 # %% [markdown]
-# Note that **reaction rates** are defined for the reaction _products_; since `A` is a reactant (in reaction 0, our only reaction), we must flip its sign; since the stoichiometry of A is simply 1, no further adjustment needed.
+# Note that **reaction rates** are defined for the reaction _products_; since `A` is a reactant (in reaction 0, our only reaction), we must flip its sign; since the stoichiometric coefficient of `A` is simply 1, no further adjustment needed.
 
 # %%
 rates_df['A_dot'] = - rates_df['rxn0_rate']    # Add a column to the Pandas dataframe

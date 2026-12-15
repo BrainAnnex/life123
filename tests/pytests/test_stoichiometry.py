@@ -265,6 +265,41 @@ def test_is_elementary_like():
 
 
 
+def test_rename_species():
+    st = Stoichiometry(vector={"R": -1, "P": 1})
+
+    st2 = st.rename_species(mapping={})
+    assert type(st2) is Stoichiometry
+    assert st2.vector == st.vector
+    assert st2.catalysts == st.catalysts
+
+    st2 = st.rename_species(mapping={"P": "Product"})
+    assert st2.vector == {"R": -1, "Product": 1}
+    assert st2.catalysts == st.catalysts
+
+    st2 = st.rename_species(mapping={"R": "Reactant"})
+    assert st2.vector == {"Reactant": -1, "P": 1}
+    assert st2.catalysts == st.catalysts
+
+
+    st = Stoichiometry(vector={"R": -1, "P": 1, "Q": 1}, catalysts=["E1", "E2"])
+
+    st2 = st.rename_species(mapping={})
+    assert type(st2) is Stoichiometry
+    assert st2.vector == st.vector
+    assert st2.catalysts == st.catalysts
+
+    st2 = st.rename_species(mapping={"R": "Reactant 1", "Q": "Main Product", "E2": "some enzyme"})
+    assert st2.vector == {"Reactant 1": -1, "P": 1, "Main Product": 1}
+    assert st2.catalysts == ["E1", "some enzyme"]
+
+    st2 = st.rename_species(mapping={"R": "Reactant 1", "P": "Secondary Prod", "Q": "Main Product",
+                                     "E2": "some enzyme", "E1": "ENZ", "X": "Irrelevant"})
+    assert st2.vector == {"Reactant 1": -1, "Secondary Prod": 1, "Main Product": 1}
+    assert st2.catalysts == ["ENZ", "some enzyme"]
+
+
+
 def test_consistency_checker():
     # Reaction  A -> B
     st = Stoichiometry({"A": -1, "B": 1})

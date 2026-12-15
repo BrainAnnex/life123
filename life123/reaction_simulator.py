@@ -2684,7 +2684,7 @@ class ReactionSimulator:
 
 
 
-    def get_history(self, t_start=None, t_end=None, head=None, tail=None, t=None, columns=None) -> pd.DataFrame:
+    def get_history(self, t_start=None, t_end=None, head=None, tail=None, t=None, columns=None) -> pd.DataFrame | pd.Series:
         """
         Retrieve and return a Pandas dataframe with the system concentration history that had been saved
         using capture_conc_snapshot().
@@ -2714,8 +2714,10 @@ class ReactionSimulator:
                 Make sure to include "SYSTEM TIME" in the list, if the time variable needs to be included
 
         :return:
-                A Pandas dataframe with the following columns:
+                If `columns` aren't specified, a Pandas dataframe with the following columns:
                         SYSTEM TIME  |  [...each individual species id...]  |  step  |  caption
+                If `columns` is a list of names, return a Pandas dataframe with just those column.
+                If `columns` is just 1 name, return Pandas series with the data in that column.
         """
         #TODO: allow searches also for columns other than "SYSTEM TIME"
         #TODO: offer the option of specifying a subset of data points (e.g. every 3 points)
@@ -2725,6 +2727,8 @@ class ReactionSimulator:
         df = self.conc_history.get_history().get_dataframe(head=head, tail=tail, search_val=t,
                                                            search_col="SYSTEM TIME",
                                                            val_start=t_start, val_end=t_end)
+        # Note: `self.conc_history` is an object of type "HistoryUniformConcentration";
+        #       `self.conc_history.get_history()` is an object of type "CollectionTabular"
 
         if columns:
             assert (type(columns) == list) or (type(columns) == str), \
@@ -2740,7 +2744,7 @@ class ReactionSimulator:
         """
         Typically used to retrieve a system snapshot from its history.
 
-        Return a Numpy array with ALL the chemical concentrations (in their index order)
+        Return a Numpy array with ALL the species concentrations (in their index order)
         from one row in the given Pandas data frame (by default, the system history);
         the row can be identified either by it row number, or by the system time.
 
@@ -2753,6 +2757,7 @@ class ReactionSimulator:
                         the names of the chemicals (if None, the system history is used)
         :return:    A Numpy array of floats.  EXAMPLE: array([200., 40.5])
         """
+        #TODO: look into the species order
         assert row is None or t is None, "Cannot specify both arguments `row` and `t`"
         assert row is not None or t is not None, "Must specify either argument `row` and `t`"
 
@@ -2762,7 +2767,7 @@ class ReactionSimulator:
             else:
                 df = self.get_history()
 
-        chem_list = self.species_registry.get_all_species_ids()  # List of all the chemicals' names
+        chem_list = self.species_registry.get_all_species_ids()  # List of all the species names
 
         if row:
             return df.loc[row][chem_list].to_numpy(dtype='float32')
@@ -2888,7 +2893,8 @@ class ReactionSimulator:
                      y_label=None,
                      vertical_lines_to_add=None, show_intervals=False, show=False) -> pgo.Figure:
         """
-        Using plotly, draw the plots of chemical concentration values over time, based on historical data that gets
+        Using plotly, draw the plots of the species concentration values over time,
+        based on historical data that gets
         automatically saved when running reactions.
 
         Note: if this plot is to be later combined with others, use PlotlyHelper.combine_plots()
@@ -2898,58 +2904,70 @@ class ReactionSimulator:
                     p2 = plot_history(various args, show=False)
                     PlotlyHelper.combine_plots([p1, p2], other optional args)
 
-        :param species:         [OPTIONAL] Id, or list of id's, of the species whose concentration changes are to be plotted;
-                                    if None, then display all, in their index order
+        :param species:
+                [OPTIONAL] Id, or list of id's, of the species whose concentration changes are to be plotted;
+                if None, then display all
 
-        :param colors:          [OPTIONAL] Either a single color (a string with standard plotly name, such as "red"),
-                                    or list of names to use, in the same order as the chemicals of the previous argument;
-                                    if None, then use the colors registered with the species, if present,
-                                    or the hardwired defaults as a last resort.
-                                    If colors were provided or automatically generated, save them with the species data.
-                                    Cannot use if using the `add_colors` argument.
-        :param add_colors:      [OPTIONAL] Either a single color (a string with standard plotly name, such as "red"),
-                                    or list of names to use for species that lack a previously-assigned color.
-                                    If provide, `add_colors` must contain at least as many values as needed to cover all
-                                    the species that lack a registered color
-                                    Any color that gets used will be saved with the species data
-                                    Cannot use if using the `colors` argument.
+        :param colors:
+                [OPTIONAL] Either a single color (a string with standard plotly name, such as "red"),
+                or list of names to use, in the same order as the chemicals of the previous argument;
+                if None, then use the colors registered with the species, if present,
+                or the hardwired defaults as a last resort.
+                If colors were provided or automatically generated, save them with the species data.
+                Cannot use if using the `add_colors` argument.
+        :param add_colors:
+                [OPTIONAL] Either a single color (a string with standard plotly name, such as "red"),
+                or list of names to use for species that lack a previously-assigned color.
+                If provide, `add_colors` must contain at least as many values as needed to cover all
+                the species that lack a registered color
+                Any color that gets used will be saved with the species data
+                Cannot use if using the `colors` argument.
 
-        :param title:           [OPTIONAL] Title for the plot;
-                                    if None, use default titles that will vary based on the # of reactions; EXAMPLES:
-                                    "Changes in concentrations for 5 reactions"
-                                    "Reaction `A <-> 2 B` .  Changes in concentrations with time"
-                                    "Changes in concentration for `2 S <-> U` and `S <-> X`"
-        :param title_prefix:    [OPTIONAL] If present, it gets prefixed (followed by ".  ") to the title,
-                                    whether the title is specified by the user or automatically generated
-        :param range_x:         [OPTIONAL] list of the form [t_start, t_end], to initially show only a part of the timeline.
-                                    Note: it's still possible to zoom out, and see the excluded portion
-        :param range_y:         [OPTIONAL] list of the form [y_min, y_max], to initially show only a part of the y values.
-                                    Note: it's still possible to zoom out, and see the excluded portion
-        :param y_label:          [OPTIONAL] Caption to use for the y-axis.
-                                    By default, the name in `the chemicals` argument, in square brackets, if only 1 chemical,
-                                    or "Concentration" if more than 1 (a legend also shown)
-        :param vertical_lines_to_add: [OPTIONAL] Ignored if the argument `show_intervals` is specified.
-                                    List or tuple or Numpy array or Pandas series
-                                    of x-coordinates at which to draw thin vertical dotted gray lines.
-                                    If the number of vertical lines is so large as to overwhelm the plot,
-                                    only a sample of them is shown.
-                                    Note that vertical lines, if requested, go into the plot's "layout";
-                                    as a result they might not appear if this plot is later combined with another one.
-        :param show_intervals:  [OPTIONAL] If True, it over-rides any value passed to the `vertical_lines_to_add` argument,
-                                    and draws thin vertical dotted gray lines at all the x-coords
-                                    of the data points in the saved history data;
-                                    also, it adds a comment to the title.
-        :param show:            If True, the plot will be shown
-                                    Note: on JupyterLab, simply returning a plot object (without assigning it to a variable)
-                                          leads to it being automatically shown
+        :param title:
+                [OPTIONAL] Title for the plot;
+                if None, use default titles that will vary based on the # of reactions; EXAMPLES:
+                "Changes in concentrations for 5 reactions"
+                "Reaction `A <-> 2 B` .  Changes in concentrations with time"
+                "Changes in concentration for `2 S <-> U` and `S <-> X`"
+        :param title_prefix:
+                [OPTIONAL] If present, it gets prefixed (followed by ".  ") to the title,
+                whether the title is specified by the user or automatically generated
+        :param range_x:
+                [OPTIONAL] list of the form [t_start, t_end], to initially show only a part of the timeline.
+                Note: it's still possible to zoom out, and see the excluded portion
+        :param range_y:
+                [OPTIONAL] list of the form [y_min, y_max], to initially show only a part of the y values.
+                Note: it's still possible to zoom out, and see the excluded portion
+        :param y_label:
+                [OPTIONAL] Caption to use for the y-axis.
+                By default, the name in `the chemicals` argument, in square brackets, if only 1 chemical,
+                or "Concentration" if more than 1 (a legend also shown)
+        :param vertical_lines_to_add:
+                [OPTIONAL] Ignored if the argument `show_intervals` is specified.
+                List or tuple or Numpy array or Pandas series
+                of x-coordinates at which to draw thin vertical dotted gray lines.
+                If the number of vertical lines is so large as to overwhelm the plot,
+                only a sample of them is shown.
+                Note that vertical lines, if requested, go into the plot's "layout";
+                as a result they might not appear if this plot is later combined with another one.
+        :param show_intervals:
+                [OPTIONAL] If True, it over-rides any value passed to the `vertical_lines_to_add` argument,
+                and draws thin vertical dotted gray lines at all the x-coords
+                of the data points in the saved history data;
+                also, it adds a comment to the title.
+        :param show:
+                If True, the plot will be shown.
+                Note: on JupyterLab, simply returning a plot object (without assigning it to a variable)
+                      leads to it being automatically shown
 
-        :return:                A plotly "Figure" object
+        :return:
+                A plotly "Figure" object
         """
         if species is None:
             species = self.species_registry.get_all_species_ids(sort=True)      # List of the all the species id's.  EXAMPLE: ["A", "B", "H"]
 
         if title is None:   # If no title was specified, create a default one based on how many reactions are present
-            number_of_rxns = self.reaction_registry.number_of_reactions()
+            number_of_rxns = self.reaction_registry.number_of_reaction_definitions()
             if number_of_rxns > 2:
                 title = f"Changes in concentrations for {number_of_rxns} reactions"
             elif number_of_rxns == 1:

@@ -7,7 +7,7 @@ from tests.utilities.comparisons import *
 
 ########################  class Species  ########################
 
-def test_constructor_Species():
+def test_CONSTRUCTOR_Species():
 
     with pytest.raises(Exception):
         Species(name="test")    # Missing `id` field
@@ -168,7 +168,7 @@ def test_clone():
 
 ########################  class SpeciesRegistry  ########################
 
-def test_constructor_SpeciesRegistry():
+def test_CONSTRUCTOR_SpeciesRegistry():
 
     sr = SpeciesRegistry()      # Empty registry
     assert sr.by_id == {}
@@ -576,6 +576,33 @@ def test_as_dataframe():
 
     #print()
     #print(result)
+
+
+
+def test_search_species_by_label():
+    sr = SpeciesRegistry()
+    assert sr.search_species_by_field(name="label", value="C1") is None
+    assert sr.search_species_by_field(name="label", value="C2") is None
+
+    sr.add_single_species(species_id="Species 1", label="C1")
+    assert sr.search_species_by_field(name="label", value="C1") == "Species 1"
+    assert sr.search_species_by_field(name="label", value="C2") is None
+
+    sr.add_single_species(species_id="Species X", name="SOME NAME")
+    assert sr.search_species_by_field(name="name", value="SOME NAME") == "Species X"
+    assert sr.search_species_by_field(name="label", value="C1") == "Species 1"
+    assert sr.search_species_by_field(name="label", value="C2") is None
+
+    sr.add_single_species(species_id="Species 2", label="C2", charge=-2)
+    assert sr.search_species_by_field(name="label", value="C1") == "Species 1"
+    assert sr.search_species_by_field(name="label", value="C2") == "Species 2"
+    assert sr.search_species_by_field(name="name", value="Species 2") == "Species 2"
+    # "name" was assigned by default to be same as species_id
+
+    assert sr.search_species_by_field(name="charge", value=-2) == "Species 2"
+
+
+
 
 
 

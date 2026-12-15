@@ -201,9 +201,20 @@ class SimulationReaction:
         """
         Get the reaction's kinetic parameters
 
-        :return:    EXAMPLE: {'kF': 10., 'kR': 2., 'K': 5., 'reversible': True}
+        :return:    EXAMPLE: {'kF': 10., 'kR': 2., 'K_c': 5., 'reversible': True}
         """
         return self.model.get_parameters()
+
+
+    def get_single_kinetic_parameter(self, name :str):
+        """
+        Get the value of the specified kinetic parameter of the reaction.
+
+        :param name:    The name of the kinetic parameter of interest
+        :return:        The value of the above parameter, if present;
+                        or None if absent
+        """
+        return getattr(self.model, name, None)  # The None default is returned if parameter is missing
 
 
 
@@ -317,6 +328,7 @@ class SimulationReaction:
         :return:    The value of the forward rate constant for this reaction,
                         IF it exists for this reaction type, and if it is set
         """
+        # TODO: see also self.get_single_kinetic_parameter()
         return getattr(self.model, "kF", None)  # Note: the "kF" attribute may or may not be present,
                                                 #       depending on the reaction type
 
@@ -327,6 +339,7 @@ class SimulationReaction:
         :return:    The value of the reverse (back) rate constant for this reaction,
                         IF it exists for this reaction type, and if it is set
         """
+        # TODO: see also self.get_single_kinetic_parameter()
         return getattr(self.model, "kR", None)  # Note: the "kR" attribute may or may not be present,
                                                 #       depending on the reaction type
 
@@ -589,9 +602,9 @@ class ReactionCompiler_MichaelisMenten:
             and (kinetic_parameters.get("k2_F") is not None):
             # Issue advisory
             advisory = """
-            The supplied parameters (k1_F, k1_R, k2_F) define an explicit single-substrate mechanism. 
-            The requested "michaelis menten" model uses only the derived kM and kcat. 
-            Consider using the model "single substrate mechanism" if transient ES dynamics or enzyme sequestration are important.
+        The supplied parameters (k1_F, k1_R, k2_F) define an explicit single-substrate mechanism. 
+        The requested "michaelis menten" model uses only the derived kM and kcat. 
+        Consider using the model "single substrate mechanism" if transient ES dynamics or enzyme sequestration are important.
             """
             print("INFO: ", advisory)
 
@@ -627,10 +640,12 @@ class ReactionCompiler_SingleSubstrateMechanism:
         :param stoichiometry:
         :param kinetic_parameters:
         :param thermodynamics_data:
-        :param source_object:       Provenance info: the "ReactionDefinition" source object
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
         :param species_registry:
         :param analytic_solution_family:
         :return:
+                A pair of "SimulationReaction" objects
         """
         #print("In compile() method of class 'ReactionCompiler_SingleSubstrateMechanism'")
 
@@ -654,20 +669,21 @@ class ReactionCompiler_SingleSubstrateMechanism:
 
         E = stoichiometry.catalysts[0]
 
-        ES = E + S + "*"
-        species_registry.add_single_species(species_id= ES,
-                                            annotation="reaction intermediary from single substrate mechanism")
+        intermediate_species_id = E + S + "*"   # Our naming convention
+        species_registry.add_single_species(species_id=intermediate_species_id,
+                                            annotation="reaction intermediary from single substrate mechanism",
+                                            skip_duplicates=True)
 
-        # Reaction 1: S + E <-> ES
-        st = Stoichiometry(vector={S: -1, E: -1, ES: 1}, species_registry=source_object.species_registry)
+        # Reaction 1: S + E <-> ES*
+        st = Stoichiometry(vector={S: -1, E: -1, intermediate_species_id: 1}, species_registry=source_object.species_registry)
         m1 = MassAction_Model(stoichiometry=st)
         m1.set_parameters(parameters={"kF": kinetic_parameters.get("k1_F"),
                                       "kR": kinetic_parameters.get("k1_R")})
         r1 = SimulationReaction(model=m1, stoichiometry=st,
                                 source_object=source_object)
 
-        # Reaction 2: ES -> P + E
-        st = Stoichiometry(vector={ES: -1, P: 1, E: 1}, species_registry=source_object.species_registry)
+        # Reaction 2: ES* -> P + E
+        st = Stoichiometry(vector={intermediate_species_id: -1, P: 1, E: 1}, species_registry=source_object.species_registry)
         m2 = MassAction_Model(stoichiometry=st)
         m2.set_parameters(parameters={"kF": kinetic_parameters.get("k2_F")})
         r2 = SimulationReaction(model=m2, stoichiometry=st,
@@ -777,7 +793,7 @@ class ReactionModelRegistry:
         """
         EXAMPLE:  get_compiler_class("mass action")
 
-        :param model_name:
+        :param model_name:  The name of the desired kinetic model
         :return:            A python class
         """
         cl = cls.REGISTERED_REACTION_MODELS.get(model_name)
@@ -849,40 +865,59 @@ class ReactionDefinition:
                  kinetic_parameters=None):
         """
 
-        :param reactants:   A list/tuple of terms that are either species id's (with implied stoichiometry 1),
-                                or pairs (stoichiometry coefficient, species id).
-                                If not a list, it will first get turned into one
-        :param products:    A list/tuple of terms that are either chemicals labels (with implied stoichiometry 1),
-                                or pairs (stoichiometry coefficient, species id).
-                                If not a list, it will first get turned into one
-        :param species_registry:        Object of type "SpeciesRegistry", meant as the container
-                                            for this reaction
-        :param auto_register_species:   [OPTIONAL] If True, any species id encountered in the reaction parsing
-                                            will automatically get added to the species_registry object, if not already present;
-                                            if False, an Exception is raised if encountering un-registered species
-        :param reaction_model:[OPTIONAL] Primarily meant for the kinetics.
-                                Allowed values are "mass action", "michaelis menten",
-                                "single substrate mechanism", "custom" - as detailed
-                                in class ReactionModelRegistry.
-                                If not provided, it default to "mass action" if the reaction
-                                seems to be elementary from its stoichiometry and kinetic_parameters.
+        NOTE: in the reactants and products, if the stoichiometry coefficients aren't specified,
+              they're assumed to be 1.
 
-        :param name:        [OPTIONAL] An arbitrary string to attach to this reaction
-        :param id:          [OPTIONAL] An ID value for this reaction.
-                                Typically, an autoincrement managed by the "SpeciesRegistry" object
+              The full structure of each term in the list of reactants and of products
+              is the pair:  (stoichiometry coefficient, species id)
 
-        :param thermodynamic_parameters: [OPTIONAL] A dictionary to contain some of:
-                            delta_H: Change in Enthalpy (from reactants to products), in kJ/mol
-                            delta_S: Change in Entropy (from reactants to products), in Joules/(mol·K)
-                            delta_G:
-                            K_standard:
-                            temp:    In degrees K
+              EXAMPLES of formats to use for each term in the lists of the reactants and of the products:
+                "F"         is taken to mean (1, "F") - default stoichiometry
+                (2, "F")    is taken to mean (2, "F") - stoichiometry coefficient specified
 
-        :param kinetic_parameters: [OPTIONAL] A dictionary with entries based on `reaction_model`
+        :param reactants:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
+        :param products:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
+
+        :param species_registry:
+                Object of type "SpeciesRegistry", meant as the container
+                for this reaction
+        :param autoregister_species:
+                [OPTIONAL] If True, any species id encountered in the reaction parsing
+                will automatically get added to the `species_registry` object, if not already present;
+                if False, an Exception is raised if encountering un-registered species.
+                Default is False
+        :param reaction_model:
+                [OPTIONAL] Primarily meant for the kinetics.
+                Allowed values are "mass action", "michaelis menten",
+                "single substrate mechanism", "custom" - as detailed
+                in class ReactionModelRegistry.
+                If not provided, it default to "mass action" if the reaction
+                seems to be elementary from its stoichiometry and kinetic_parameters.
+
+        :param name:
+                [OPTIONAL] An arbitrary string to attach to this reaction
+        :param id:
+                [OPTIONAL] An ID value for this reaction.
+                Typically, an autoincrement managed by the "SpeciesRegistry" object
+
+        :param thermodynamic_parameters:
+                [OPTIONAL] A dictionary to contain some of:
+                    delta_H: Change in Enthalpy (from reactants to products), in kJ/mol
+                    delta_S: Change in Entropy (from reactants to products), in Joules/(mol·K)
+                    delta_G:
+                    K_standard:
+                    temp:    In degrees K
+
+        :param kinetic_parameters:
+                [OPTIONAL] A dictionary with entries based on `reaction_model`
 
         """
         # TODO: also accept sets in lieu of lists for `reactants`/`products`
-        #TODO: also accept a single `stoichiometry` argument, in lieu of `reactants`/`products`
+        # TODO: also accept a single `stoichiometry` argument, in lieu of `reactants`/`products`
         #      (and use it in random_reactions.py)
 
         self.name = name    # An arbitrary string attached to this reaction
@@ -949,26 +984,51 @@ class ReactionDefinition:
         Parse the reactants and products,
         and set the object variable self.stoichiometry accordingly.
 
-        :param reactants:               A list of pairs (stoichiometry, species id)
-        :param products:                A list of pairs (stoichiometry, species id)
-        :param auto_register_species:   [OPTIONAL] If True, any species id encountered in the reaction parsing
-                                            will automatically get added to the species_registry object, if not already present;
-                                            if False, an Exception is raised if encountering un-registered species
-        :return:                        A "Stoichiometry" object
+        :param reactants:
+                A string or list of pairs (stoichiometry, species id);
+                the pairs may be replaced by a string if the stoichiometric coefficient is 1
+        :param products:
+                A string or list of pairs (stoichiometry, species id);
+                the pairs may be replaced by a string if the stoichiometric coefficient is 1
+        :param autoregister_species:
+                [OPTIONAL] If True, any species id encountered in the reaction parsing
+                will automatically get added to the species_registry object, if not already present;
+                if False, an Exception is raised if encountering un-registered species
+        :return:
+                A "Stoichiometry" object
         """
         # TODO: also accept sets in lieu of lists
         # Parse the reactants and products into a "Stoichiometry" object
-        stoich_obj = Stoichiometry.from_reactants_products(reactants=reactants, products=products, species_registry=self.species_registry)
+        stoich_obj = Stoichiometry.from_reactants_products(reactants=reactants, products=products,
+                                                           species_registry=self.species_registry)
 
-        # Check whether all the species in the reaction are registered ones (in the registry passed as argument)
+        # Check whether all the species in the reaction are registered ones (appearing as species_id
+        # in `self.species_registry`)
+        #mapped_species_id = {}
         for species_id in stoich_obj.get_all_species_ids():
             if not self.species_registry.species_exists(species_id):
+                # This value of species_id wasn't found in the Species Registry...
+                # ... first, check whether a Label by that name exist
+                #located_species_id = self.species_registry.search_species_by_label(label=species_id)
+                #if located_species_id is not None:
+                    # Found a species whose label value matches
+                    #mapped_species_id[species_id] = located_species_id
+                #else:
+                # No species with the given value as the species_id
                 if autoregister_species:
                     self.species_registry.add_single_species(species_id=species_id)
                 else:
                     raise Exception(f'ReactionDefinition instantiation: No species with id "{species_id}" exists in the given species registry.  '
                                     f'To automatically add new species to the registry, use the argument:  autoregister_species=True')
 
+        """
+        if mapped_species_id:
+            # If any re-mapping was carried out
+            print("****** REMAPPING OF SPECIES ID's: ", mapped_species_id)
+            return stoich_obj.rename_species(mapping=mapped_species_id,
+                                             species_registry=self.species_registry
+                                            )
+        """
         return stoich_obj
 
 
@@ -1049,7 +1109,7 @@ class ReactionDefinition:
             - ΔH, ΔS, ΔG,
             - K (equilibrium constant)
 
-        :return:    EXAMPLE: {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K': 5, 'kF': 10, 'kR': 2, 'reversible': True}
+        :return:    EXAMPLE: {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K_c': 5, 'kF': 10, 'kR': 2, 'reversible': True}
         """
         thermo_properties = self.thermodynamics.to_dict()
         sim_rxn_tuple = self.sim_reactions
@@ -1645,7 +1705,7 @@ class ReactionDefinition:
 
         :param rxn_properties:  A dictionary with numerical properties of interest for the reaction.
                                     Any None value will be dropped.
-                                    EXAMPLE: {'kF': 3.0, 'kR': None, 'delta_G': 1.2345, 'K': 1.5}
+                                    EXAMPLE: {'kF': 3.0, 'kR': None, 'delta_G': 1.2345, 'K_c': 1.5}
 
         :return:                A string with some details about the parameters of this reaction
                                     EXAMPLE: "  (kF = 3 | delta_G = 1.2345 kJ/mol | Temp = 25 C)"
