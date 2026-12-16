@@ -2448,8 +2448,8 @@ class ReactionSimulator:
         :param kwargs:  Any arbitrary named arguments, to be passed along
         :return:        None
         """
-        conc_arr = self.system.get_system_conc()   # The concentrations of ALL the species as a Numpy array
-        unset_concs = math.isclose(0, np.max(conc_arr))     # This will be True if the concentrations don't appear to have been set
+        conc_arr = self.system.get_system_conc()            # The concentrations of ALL the species as a Numpy array
+        unset_concs = math.isclose(0, np.max(conc_arr))     # This will be True if some concentrations haven't been set
         if unset_concs:
             conc_dict = None
         else:

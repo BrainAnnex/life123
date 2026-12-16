@@ -13,7 +13,7 @@
 # ---
 
 # %% [markdown]
-# ### A MINIMALIST, "get-started", demonstration of the unimolecular elementary reaction `A <-> B`,
+# ### A MINIMALIST, "getting-started", demonstration of the unimolecular elementary reaction `A <-> B`,
 # with 1st-order kinetics in both directions, taken to equilibrium.
 #
 # **"No frills!"**  Please see other experiments for advanced graphics, analysis, diagnostics, fine-tuning, etc.
@@ -48,7 +48,7 @@ life123.check_version(LIFE123_VERSION)    # To check compatibility
 # %%
 # Instantiate the simulator and specify the reaction and the chemicals
 # Accepting the default:  method="forward_euler" [note: this default is likely to change in later versions.  
-# Many other options exist, such as "heun", "analytic", "RK45", "BDF", etc]
+#                                 Many other options exist, such as "heun", "analytic", "RK45", "BDF", etc]
 rs = life123.ReactionSimulator() 
 
 # Elementary Reaction A <-> B

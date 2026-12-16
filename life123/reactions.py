@@ -160,13 +160,23 @@ class SimulationReaction:
                  analytic_solution_family=None):
         """
 
-        :param model:           Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
-        :param stoichiometry:   Object of type "Stoichiometry"
-        :param source_object:   Provenance info: the "ReactionDefinition" source object
-        :param derivation:      [OPTIONAL] To explain how this object came about:
-                                    either "direct" (essentially just an expansion of the original reaction definition)
-                                    or "generated" (one of multiple sub-reactions used to model the original reaction)
-        :param analytic_solution_family:   [OPTIONAL]
+        :param model:
+                Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param derivation:
+                [OPTIONAL] To explain how this object came about:
+                either "direct" (essentially just an expansion of the original reaction definition)
+                or "generated" (one of multiple sub-reactions used to model the original reaction)
+        :param analytic_solution_family:
+                [OPTIONAL] If provided, must be one of the following strings:
+                    - "ONE_TO_ONE"
+                    - "TWO_DISTINCT_TO_ONE"
+                    - "TWO_IDENTICAL_TO_ONE"
+                    - "ONE_TO_TWO_DISTINCT"
+                    - "ONE_TO_TWO_IDENTICAL"
         """
         # TODO: maybe rename arg `source_object` to `source_defn_object`
         self.model = model      # Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
@@ -259,9 +269,9 @@ class SimulationReaction:
                  conc_dict :dict = None) -> str | list[str]:
         """
         Return, as a string, a user-friendly plain-text form of the reaction,
-        optionally plus a fair deal of additional information.
+        optionally plus additional information.
 
-        This is the "SimulationReaction" version of ReactionDefinition.describe()
+        NOTE: This is the "SimulationReaction" version of ReactionDefinition.describe()
 
         ~~~
         EXAMPLES:
@@ -387,14 +397,16 @@ class SimulationReaction:
     def determine_half_time(self, conc_dict :dict) -> float|None:
         """
         Return the time taken for each of the species concentrations to reach halfway to its final value,
-        PROVIDED that an analytic expression is available.
+        PROVIDED that an analytic expression is available to compute it.
 
-        :param conc_dict:   A dictionary of concentrations for all the species involved
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :param conc_dict:
+                A dictionary of concentrations for all the species involved
+                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
 
-        :return:            The time taken for each of the species concentrations to
-                                reach halfway to its final value.
-                                If no analytic expression is available, return None
+        :return:
+                The time taken for each of the species concentrations to
+                reach halfway to its final value.
+                If no analytic expression is available, return None
         """
         if self.model.name != "mass action":
             return None         # Not currently supported
@@ -457,6 +469,22 @@ class SimulationReaction:
 
 
 
+    def rate(self, conc_dict :dict) -> float:
+        """
+        For this reaction and the species concentrations,
+        determine the instantaneous reaction's "rate" (aka "velocity"),
+        i.e. its "forward rate" minus its "reverse rate",
+        at the current system state.
+
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
+        """
+        return self.model.rate(conc_dict=conc_dict)
+
+
 
 
 
@@ -504,8 +532,10 @@ class ReactionCompiler_MassAction:
         :param stoichiometry:
         :param kinetic_parameters:
         :param thermodynamics_data:
-        :param source_object:   Provenance info: the "ReactionDefinition" source object
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
         :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
         :return:
         """
         #print("In compile() method of class 'ReactionCompiler_MassAction'")
@@ -585,8 +615,10 @@ class ReactionCompiler_MichaelisMenten:
         :param stoichiometry:
         :param kinetic_parameters:
         :param thermodynamics_data:
-        :param source_object:   Provenance info: the "ReactionDefinition" source object
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
         :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
         :param analytic_solution_family:
         :return:
         """
@@ -643,6 +675,7 @@ class ReactionCompiler_SingleSubstrateMechanism:
         :param source_object:
                 Provenance info: the "ReactionDefinition" source object
         :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
         :param analytic_solution_family:
         :return:
                 A pair of "SimulationReaction" objects
@@ -674,20 +707,24 @@ class ReactionCompiler_SingleSubstrateMechanism:
                                             annotation="reaction intermediary from single substrate mechanism",
                                             skip_duplicates=True)
 
-        # Reaction 1: S + E <-> ES*
-        st = Stoichiometry(vector={S: -1, E: -1, intermediate_species_id: 1}, species_registry=source_object.species_registry)
+        # Reaction 1:  S + E <-> ES*
+        st = Stoichiometry(vector={S: -1, E: -1, intermediate_species_id: 1},
+                           species_registry=source_object.species_registry)
         m1 = MassAction_Model(stoichiometry=st)
         m1.set_parameters(parameters={"kF": kinetic_parameters.get("k1_F"),
                                       "kR": kinetic_parameters.get("k1_R")})
         r1 = SimulationReaction(model=m1, stoichiometry=st,
-                                source_object=source_object)
+                                source_object=source_object,
+                                analytic_solution_family="TWO_DISTINCT_TO_ONE")
 
-        # Reaction 2: ES* -> P + E
-        st = Stoichiometry(vector={intermediate_species_id: -1, P: 1, E: 1}, species_registry=source_object.species_registry)
+        # Reaction 2:  ES* -> P + E
+        st = Stoichiometry(vector={intermediate_species_id: -1, P: 1, E: 1},
+                           species_registry=source_object.species_registry)
         m2 = MassAction_Model(stoichiometry=st)
         m2.set_parameters(parameters={"kF": kinetic_parameters.get("k2_F")})
         r2 = SimulationReaction(model=m2, stoichiometry=st,
-                                source_object=source_object)
+                                source_object=source_object,
+                                analytic_solution_family="ONE_TO_TWO_DISTINCT")
 
         return (r1, r2)
 
@@ -703,8 +740,10 @@ class ReactionCompiler_Custom:
         :param stoichiometry:
         :param kinetic_parameters:
         :param thermodynamics_data:
-        :param source_object:       Provenance info: the "ReactionDefinition" source object
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
         :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
         :return:
         """
         #print("In compile() method of class 'ReactionCompiler_Custom'")
@@ -782,7 +821,7 @@ class ReactionModelRegistry:
             "custom": ReactionCompiler_Custom
         }
 
-        # "single substrate mechanism" means  S + E <-> SE -> P + E  , with 3 parameters
+        # "single substrate mechanism" means  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
         # Note: "single substrate mechanism" isn't merely a kinetic law;
         #        it is a model specification that happens to compile into kinetic laws.
         #        That's why we're using the term "reaction_model" rather than "kinetic_law"
@@ -793,8 +832,11 @@ class ReactionModelRegistry:
         """
         EXAMPLE:  get_compiler_class("mass action")
 
-        :param model_name:  The name of the desired kinetic model
-        :return:            A python class
+        :param model_name:
+                The name of the desired kinetic model
+        :return:
+                A python class.
+                EXAMPLE: the class `ReactionCompiler_MassAction`
         """
         cl = cls.REGISTERED_REACTION_MODELS.get(model_name)
         assert cl is not None, \
@@ -883,8 +925,7 @@ class ReactionDefinition:
                 or simplified terms in various formats; for details, see above
 
         :param species_registry:
-                Object of type "SpeciesRegistry", meant as the container
-                for this reaction
+                Object of type "SpeciesRegistry", with info about all the registered species
         :param autoregister_species:
                 [OPTIONAL] If True, any species id encountered in the reaction parsing
                 will automatically get added to the `species_registry` object, if not already present;
@@ -948,7 +989,9 @@ class ReactionDefinition:
         self.species_registry = species_registry    # Object of type "SpeciesRegistry",
                                                     # meant as the container for this reaction
 
-        self.analytic_solution_family = None    # Available values: "ONE_TO_ONE", "ONE_TO_TWO", "TWO_TO_ONE"
+        self.analytic_solution_family = None    # Available values: "ONE_TO_ONE", "TWO_DISTINCT_TO_ONE", "TWO_IDENTICAL_TO_ONE",
+                                                #                   "ONE_TO_TWO_DISTINCT", "ONE_TO_TWO_IDENTICAL"
+                                                # TODO: this property belongs to SimulationReaction, not ReactionDefinition
         self.reaction_category = None
 
         self.reaction_model = reaction_model
@@ -966,6 +1009,7 @@ class ReactionDefinition:
         #print(f"detected reaction category `{self.reaction_category}`")
 
         self.analytic_solution_family = self._determine_analytic_solution_family()
+        # TODO: this ought to be done inside ReactionDefinition (NOT SimulationReaction, and then passed along)
 
         if self.reaction_model is None:
             # Provide a plausible default when the stoichiometry is consistent with typical elementary reactions,
@@ -1231,22 +1275,25 @@ class ReactionDefinition:
                  use_labels = False, conc_dict :dict = None) -> str:
         """
         Return, as a string, a user-friendly plain-text form of the reaction,
-        optionally plus a fair deal of additional information.
+        optionally plus additional information.
 
         Note: there is also a version of this function for the "SimulationReaction" class
 
-        :param detail:      [OPTIONAL] Either of "minimal", "summary" or "full"
-        :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
-                                in order to use this option, a SpeciesRegistry must have been declared.
-                                Default is False
-        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
-                            1) a formula for it is available
+        :param detail:
+                [OPTIONAL] Either of "minimal", "summary" or "full"
+        :param use_labels:
+                [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
+                in order to use this option, a SpeciesRegistry must have been declared.
+                Default is False
+        :param conc_dict:
+                [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula is available to compute it
                             2) all the relevant species concentrations are passed
                             3) the `detail` argument isn't "minimal"
 
         :return:        A string with a description of this "ReactionDefinition" object
         """
-        # Validate arg
+        # Validate arguments
         if detail not in {"minimal", "summary", "full"}:
             raise ValueError(
                 f"Unknown detail level: {detail!r}. "
@@ -1303,6 +1350,7 @@ class ReactionDefinition:
         s = f"{len(sim_rxn_tuple)} DERIVED {reaction_str} (as used by simulator)"
         rxn_description += s if len(sim_rxn_tuple) > 0 else "None"
 
+        # Detail each derived reaction
         EXTRA_INDENT = " " * 10
         for i, sim_rxn in enumerate(sim_rxn_tuple):
             rxn_description += f"\n{INDENT}{EXTRA_INDENT}"

@@ -606,17 +606,21 @@ class ReactionRegistry:
         Print out a user-friendly plain-text form of ALL the reactions.
         If wanting to describe just 1 reaction, use single_reaction_describe()
 
-        :param detail:      [OPTIONAL] A string that is either "minimal", "summary", "full".
-                                Default: "summary"
-        :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
-                                in order to use this option, a SpeciesRegistry must have been declared.
-                                Default is False
-        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
-                            1) a formula for it is available
+        :param detail:
+                [OPTIONAL] A string that is either "minimal", "summary", "full".
+                Default: "summary"
+        :param use_labels:
+                [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
+                in order to use this option, a SpeciesRegistry must have been declared.
+                Default is False
+        :param conc_dict:
+                [OPTIONAL] If not None, then the half-times are reported, provided that:
+                            1) a formula is available to compute it
                             2) all the relevant species concentrations are passed
                             3) the `detail` argument isn't "minimal"
 
-        :return:            None
+        :return:
+                None
         """
         #TODO: maybe implement a Pandas version
         number_rxns = self.number_of_reaction_definitions()  # Note: counting "ReactionDefinition" objects, NOT "SimulationReaction" ones
@@ -645,7 +649,8 @@ class ReactionRegistry:
 
 
         # Print a description of EACH REACTION IN TURN
-        for i in range(number_rxns):    #  ALL reactions
+        for i in range(number_rxns):
+            #  Loop over each "ReactionDefinition" object
             description = self.single_reaction_describe(rxn_index=i, detail=detail,
                                                         use_labels=use_labels, conc_dict=conc_dict)
             print(f"{i}: {description}")
@@ -659,19 +664,24 @@ class ReactionRegistry:
 
         EXAMPLE ("minimal"):      "CH4 + 2 O2 <-> CO2 + 2 H2O"
 
-        :param rxn_index:   Integer to identify the reaction ("ReactionDefinition" object) of interest
-        :param detail:      [OPTIONAL] A string that is either "minimal", "summary", "full"
-        :param use_labels:  [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
-                                in order to use this option, a SpeciesRegistry must have been declared.
-                                Default is False
-        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
-                            1) a formula for it is available
+        :param rxn_index:
+                Integer to identify the reaction ("ReactionDefinition" object) of interest
+        :param detail:
+                [OPTIONAL] A string that is either "minimal", "summary", "full"
+        :param use_labels:
+                [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
+                in order to use this option, a SpeciesRegistry must have been declared.
+                Default is False
+        :param conc_dict:
+                [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula is available to compute it
                             2) all the relevant species concentrations are passed
                             3) the `detail` argument isn't "minimal"
 
-        :return:            A string with a description of the specified reaction
+        :return:
+                A string with a description of the specified reaction
         """
-        rxn_defn = self.reaction_defn_list[rxn_index]
+        rxn_defn = self.reaction_defn_list[rxn_index]   # Object of type "ReactionDefinition"
 
         return rxn_defn.describe(detail, use_labels=use_labels, conc_dict=conc_dict)
                 # Invoke a method of the individual "ReactionDefinition" object

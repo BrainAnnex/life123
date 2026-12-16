@@ -14,7 +14,7 @@
 
 # %% [markdown]
 # # **Enzyme Kinetics**
-# ### An _accurate numerical solution_ of an enzymatic reaction `E + S <-> ES -> E + P` is computed - and then it gets compared to the **Michaelis-Menten model** approximation and to the alternative **Morrison model**.
+# ### An _accurate numerical solution_ of an enzymatic reaction `E + S <-> ES* -> E + P` is computed - and then it gets compared to the **Michaelis-Menten model** approximation, with or without the **Morrison** correction.
 #
 # #### Real-life kinetic parameters are being used.  
 # #### Scenario with **_small amount of Enzyme_**, relative to the initial Substrate concentration.
@@ -35,7 +35,7 @@
 # ### TAGS :  "uniform compartment", "numerical", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 14, 2026"
+LAST_REVISED = "Dec. 15, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -52,7 +52,7 @@ import ipynbname
 from IPython.display import IFrame
 
 import numpy as np
-from life123 import check_version, SpeciesRegistry, ReactionSimulator, GraphicLog, PlotlyHelper
+from life123 import check_version, SpeciesRegistry, ReactionSimulator, PlotlyHelper
 
 # %%
 check_version(LIFE123_VERSION)    # To check compatibility
@@ -74,7 +74,7 @@ log_file
 # %%
 
 # %%
-# Specify, and assign colors to, product and Intermediary
+# Specify, and assign colors to, the reaction Product and Intermediary
 chem_data = SpeciesRegistry(ids=["P", "ES*"], plot_color=["green", "red"])
 
 # Enzyme (here we also specify a name)
@@ -96,10 +96,10 @@ chem_data.as_dataframe()
 # %%
 # We use the "slower" preset for the variable steps, 
 # a conservative option prioritizing accuracy over speed
-sim_1 = ReactionSimulator(species_registry=chem_data, preset="slower")
+sim_1 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
 
 # %%
-# Here we use native support for enzymatic reactions
+# Here we model the enzymatic reaction with a "single substrate mechanism", i.e.  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
 sim_1.add_reaction(reactants=["S", "E"], products=["P", "E"],
                 reaction_model="single substrate mechanism",
                 kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49.})
@@ -111,12 +111,12 @@ sim_1.describe_reactions()
 sim_1.plot_reaction_network(log_file=log_file)
 
 # %%
-#IFrame(log_file, width=1200, height=800)         # You may also open the above log file in a browser
+IFrame(log_file, width=1200, height=800)         # You may also open the above log file in a browser
 
 # %%
 
 # %% [markdown]
-# ### Set the initial concentrations of all the chemicals
+# ### Set the initial concentrations of all the chemicals;  
 # ### in the scenario we're exploring, there's LITTLE ENZYME relative to initial substrate concentration  
 # In the follow-up experiments `enzyme_1_b` and `enzyme_1_c`, the enzyme concentration gets progressively increased.
 
@@ -129,7 +129,10 @@ sim_1.set_conc(conc={"S": S0, "E": E0})      # SMALL ampount of enzyme `E`, rela
 sim_1.describe_state()
 
 # %%
-sim_1.describe_reactions()   # TODO: fix the missing half-times
+sim_1.describe_reactions()   # Now that we have set concentrations, we can view the half-times of each reaction
+
+# %% [markdown]
+# ### Notice how the equilibrium with the reaction intermediary (derived reaction 1) is about an order of magnitude faster than the generation of the product from the intermediary
 
 # %%
 
@@ -241,7 +244,7 @@ P_rate_vs_S_run_1
 # %%
 # We use the "slower" preset for the variable steps, 
 # a conservative option prioritizing accuracy over speed
-sim_2 = ReactionSimulator(species_registry=chem_data, preset="slower")
+sim_2 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
 
 # Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
 #       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
@@ -265,11 +268,12 @@ sim_2.describe_reactions()
 rxn = sim_2.get_single_reaction(0)
 
 # %%
+# Let's manually verify the value of vmax
 vmax = rxn.model.compute_vmax(E_tot=E0)          # kcat * E0
 vmax
 
 # %%
-initial_rxn_rate = rxn.model.rate(conc_dict={"S": S0, "E": E0})    #  (vmax * S0) / (kM + S0)
+initial_rxn_rate = rxn.rate(conc_dict={"S": S0, "E": E0})    #  (vmax * S0) / (kM + S0)
 initial_rxn_rate
 
 # %% [markdown]
@@ -364,7 +368,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2],
                            title="Rate of product production, dP/dt, as a function of Substrate concentration", legend_title="Model")
 
 # %% [markdown]
-# ## In this scenario, the Michaelis-Menten model is remarkable accurate EXCEPT at the very early times of the reaction (the large values of `S`), which is the brief initial transient phase when `ES` builds up from zero
+# ## The Michaelis-Menten model is remarkable accurate EXCEPT at the very early times of the reaction (the large values of `S`), which is the brief initial transient phase when `ES` builds up from zero
 
 # %% [markdown]
 # Let's recall that our reactions started with [S]=20  
@@ -393,7 +397,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2],
 # %%
 # We use the "slower" preset for the variable steps, 
 # a conservative option prioritizing accuracy over speed
-sim_3 = ReactionSimulator(species_registry=chem_data, preset="slower")
+sim_3 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
 
 # Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
 #       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
@@ -405,6 +409,9 @@ sim_3.add_reaction(reactants=["S", "E"], products=["P", "E"],
                 kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49., "use_morrison": True})
 
 sim_3.describe_reactions()
+
+# %% [markdown]
+# Note the `use_morrison = True` among the kinetic parameters
 
 # %%
 
@@ -421,8 +428,11 @@ sim_3.plot_history(show_intervals=True,
 
 # %%
 # Save up the plot of [P], for comparisons
-P_conc_run_3 = sim_3.plot_history(species="P", colors="green")
+P_conc_run_3 = sim_3.plot_history(species="P", colors="crimson")
 P_conc_run_3
+
+# %% [markdown]
+# #### Again, we're putting together a set of 3 plots, like before..
 
 # %%
 sim3_rates = sim_3.get_rate_history()  # This time, the simulator operated on just 1 reactions
@@ -461,6 +471,7 @@ PlotlyHelper.combine_plots(fig_list=[P_conc_run_1, P_conc_run_2, P_conc_run_3],
 
 # %% [markdown]
 # ## The match is quite good
+# ### In particular, it's often hard to separate "Michaelis-Menten (Morrison)" from "Accurate 2-reaction"
 
 # %%
 
@@ -470,7 +481,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2, P_rate_run_3],
                            title="Rate of product production, dP/dt, as a function of time", legend_title="Model")
 
 # %% [markdown]
-# ### The Morrison model appears to be only very mildly better than the Michaelis-Menten one at the early reaction times (you'll need to zoom in) - and quite similar everywhere else.  
+# ### The Morrison model appears to be mildly better than the Michaelis-Menten one, but only at the early reaction times (you'll need to zoom in!) 
 
 # %%
 
@@ -479,10 +490,14 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2, P_rat
                            line_labels=["Accurate 2-reaction", "Michaelis-Menten", "Michaelis-Menten (Morrison)"],
                            title="Rate of product production, dP/dt, as a function of Substrate concentration", legend_title="Model")
 
+# %% [markdown]
+# ### In this plot, Morrison is actually a little less good than the original Michaelis-Menten
+
 # %%
 
 # %% [markdown]
 #
-# #### Given the minimal enhancements from the Morrison method, why even bother with it?  In the two experiments, `enzyme_2` and `enzyme_3`, we'll see how the Morrison model becomes progressively better than Michaelis-Menten at increasingly higher amounts of enzyme.
+# #### Given the minimal enhancements from the Morrison method, why even bother with it?  
+# In the two experiments, `enzyme_2` and `enzyme_3`, we'll see how the Morrison model becomes progressively better than Michaelis-Menten at increasingly higher amounts of enzyme.
 
 # %%
