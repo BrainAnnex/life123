@@ -13,44 +13,63 @@ class Unit:
     dimension: str  # The type of quantity.  EXAMPLES: "temperature", "molar energy"
     standard: bool  # True if this unit is a standard one for Life123 internal use
 
-    factor: float   # The 1st (multiplicative) step in converting to the Life123 standard internal units
-    offset: float   # The 2nd (additive) step in converting to the Life123 standard internal units
+    factor: float   # The 1st step (multiplicative) in converting to the Life123 standard internal units
+    offset: float   # The 2nd step (additive) in converting to the Life123 standard internal units;
+                    #   i.e. value in internal Life123 units = (value is this units) * factor + offset
 
 
 
 def show_standard_units(quantity_name :str) -> str:
     """
     Return the name of Life123's internal standard units for the quantity of interest,
-    or None if no units name found
+    or None if no units name is found
 
-    :param quantity_name:   Standard Life123 name of a quantity of interest;
-                                EXAMPLE: "delta_G"
-    :return:                The name of Life123's internal standard units for the above quantity;
-                                or None if not present
+    :param quantity_name:
+            Standard Life123 name of a quantity of interest;
+            EXAMPLE: "delta_G"
+    :return:
+            The name of Life123's internal standard units for the above quantity;
+            or None if not present
     """
     # TODO: synchronize to the rest of the module
-    MAPPING = {"delta_G": "kJ/mol", "delta_H": "kJ/mol", "delta_S": "J/(mol·K)", "temp": "K"}
+    MAPPING = { "delta_G": "kJ/mol",
+                "delta_H": "kJ/mol",
+                "delta_S": "J/(mol·K)",
+                "temp": "K"}
+
     return MAPPING.get(quantity_name)
 
 
 
-def standardize_units(value :float | tuple[float, Unit], dimension=None) -> float:
+def standardize_units(value: float | tuple[float, Unit], dimension=None) -> float:
     """
     If a numerical value is given, simply pass it thru.
     Otherwise, if a pair such as (25, C) is passed, convert the numeric part
     into the Life123 standard internal units
 
-    :param value:   Either a number, or a pair such as (25, C)
-    :param dimension:[OPTIONAL] If passed, it must be a standard string
-                        such as "temperature" or "molar energy" - and the units (if specified)
-                        are validated against it
-    :return:        The value converted to the internal standard units;
-                        if no units were specified, the value is assumed to already be in those units
+    :param value:
+        Either a number,
+        or a pair such as (25, C) ; note that the second element in the pair must be a dataclass of type "Unit"
+    :param dimension:
+            [OPTIONAL] If passed, it must be a standard string
+            such as "temperature" or "molar energy";
+            and the units (if specified) are validated against it
+    :return:
+            The value converted to the internal standard units;
+            if no units were specified, the value is assumed to already be in those units
     """
     if type(value) != tuple:
         return value
 
+    assert len(value) == 2, \
+        f"standardize_units(): if the argument `value` contains units, it must be passed as a pair.  " \
+        f"EXAMPLE:  value=(32, F)"
+
     value, units = value    # Unpack
+
+    assert type(units) is Unit, \
+        f"standardize_units(): the second element of the pair passed to the argument `value` " \
+        f"must be a \"Unit\" dataclass; the value passed was of type {type(units)}"
 
     if dimension is not None:
         assert units.dimension == dimension, \
@@ -82,7 +101,8 @@ def convert(quantity :float, from_unit :Unit, to_unit :Unit):
 
 ##################################################################################
 
-# This is our internal standard unit for temperatures
+
+###   This is our internal standard unit for temperatures
 K = Unit(
     name="Kelvin",
     symbol="K",
@@ -120,7 +140,7 @@ F = Unit(
 )
 
 
-# This is our internal standard unit for molar energy
+### This is our internal standard unit for molar energy
 KJ_PER_MOL = Unit(
     name="kiloJules per mol",
     symbol="kJ/mol",

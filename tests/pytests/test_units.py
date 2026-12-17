@@ -1,6 +1,15 @@
 import pytest
 import numpy as np
-from life123.units import K, C, F, KJ_PER_MOL, J_PER_MOL, standardize_units, convert
+from life123.units import K, C, F, KJ_PER_MOL, J_PER_MOL, \
+                    show_standard_units, standardize_units, convert
+
+
+
+def test_show_standard_units():
+    assert show_standard_units("delta_G") == "kJ/mol"
+    assert show_standard_units("delta_H") == "kJ/mol"
+    assert show_standard_units("delta_S") == "J/(mol·K)"
+    assert show_standard_units("temp") == "K"
 
 
 
@@ -24,6 +33,12 @@ def test_standardize_units():
 
     result = standardize_units(value=(13000, J_PER_MOL))
     assert np.allclose(result, 13)
+
+    with pytest.raises(Exception):
+        standardize_units(value=(1, C, F))      # Not a pair
+
+    with pytest.raises(Exception):
+        standardize_units(value=(666, "impostor_unit"))
 
 
 

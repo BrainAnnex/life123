@@ -25,9 +25,12 @@
 # %% [markdown]
 # ### THE REACTION:  
 # the enzyme `Adenosine deaminase` with the substrate `2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine`,  
-# and the initial concentration values choosen below, all satisfy the customary Michaelis-Menten assumptions that  `[E] << [S]` and that the reaction rate constants satisfy `k1_reverse >> k2_forward`  
+# and the initial concentration values chosen below, all satisfy the customary Michaelis-Menten assumptions that  `[E] << [S]` and that the reaction rate constants satisfy `k1_reverse >> k2_forward`  
 #
-# For this reaction: k1_forward = 18, k1_reverse = 100, k2_forward = 49  
+# For this reaction, at room temperature and in the vicinity of neutral pH: 
+# * k1_forward = 18 M−1∙s−1
+# * k1_reverse = 100 s−1
+# * k2_forward = 49  s−1
 #
 # Source of kinetic parameters:  *page 16 of "Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023*
 
@@ -35,7 +38,7 @@
 # ### TAGS :  "uniform compartment", "numerical", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 15, 2026"
+LAST_REVISED = "Dec. 17, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -125,7 +128,7 @@ S0 = 20.
 E0 = 1.
 
 # %%
-sim_1.set_conc(conc={"S": S0, "E": E0})      # SMALL ampount of enzyme `E`, relative to substrate `S`
+sim_1.set_conc(conc={"S": S0, "E": E0})      # SMALL amount of enzyme `E`, relative to substrate `S`
 sim_1.describe_state()
 
 # %%
@@ -148,7 +151,7 @@ sim_1.get_history()
 
 # %%
 sim_1.plot_history(show_intervals=True,
-                   title_prefix="Small amout of E relative to S(0)")
+                   title_prefix="Small amount of E relative to S(0)")
 
 # %%
 # Highlight a detail about the initial buildup of ES
@@ -218,7 +221,7 @@ PlotlyHelper.plot_curves(x=t, y=P_rates, colors="brown")
 
 # %% [markdown]
 # ### Finally, let's look at the production rate of `P` as a function of [S]
-# First, we'll merge the concentration history and and the rate history into a single dataframe
+# First, we'll merge the concentration history and the rate history into a single dataframe
 
 # %%
 sim1_combined_history = sim_1.add_rate_to_conc_history(rate_name="rxn1_rate", new_rate_name="P_rate")
@@ -294,7 +297,7 @@ sim_2.get_history()    # Notice that this simulation mode doesn't touch the conc
 
 # %%
 sim_2.plot_history(show_intervals=True,
-                title_prefix="Small amout of E relative to S(0)")
+                title_prefix="Small amount of E relative to S(0)")
 
 # %%
 # Save up the plot of [P], for comparisons
@@ -322,7 +325,7 @@ P_rate_run_2
 
 # %% [markdown]
 # ### Again, let's look at the production rate of `P` as a function of [S]
-# Like before, we'll merge the concentration history and and the rate history into a single dataframe
+# Like before, we'll merge the concentration history and the rate history into a single dataframe
 
 # %%
 sim2_combined_history = sim_2.add_rate_to_conc_history(rate_name="rxn0_rate", new_rate_name="P_rate")
@@ -358,7 +361,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2],
                            title="Rate of product production, dP/dt, as a function of time", legend_title="Model")
 
 # %% [markdown]
-# ## In our scenario, the Michaelis-Menten model is remarkable accurate EXCEPT at the very early times of the reaction, which is the brief initial transient phase when `ES` builds up from zero
+# ## In our scenario, the Michaelis-Menten model is remarkably accurate EXCEPT at the very early times of the reaction, which is the brief initial transient phase when `ES` builds up from zero
 
 # %%
 
@@ -368,7 +371,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2],
                            title="Rate of product production, dP/dt, as a function of Substrate concentration", legend_title="Model")
 
 # %% [markdown]
-# ## The Michaelis-Menten model is remarkable accurate EXCEPT at the very early times of the reaction (the large values of `S`), which is the brief initial transient phase when `ES` builds up from zero
+# ## The Michaelis-Menten model is remarkably accurate EXCEPT at the very early times of the reaction (the large values of `S`), which is the brief initial transient phase when `ES` builds up from zero
 
 # %% [markdown]
 # Let's recall that our reactions started with [S]=20  
@@ -391,7 +394,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2],
 # # PART 3. Comparing the results to the Morrison model
 
 # %% [markdown]
-# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, we'll test out an the alternative **Morrison** approach, which is expected to perform better than the **Michaelis-Menten** model when the Enzyme concentration isn't so small.  
+# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, we'll test out an alternative **Morrison** approach, which is expected to perform better than the **Michaelis-Menten** model when the Enzyme concentration isn't so small.  
 # But, in this scenario, we only have small amounts of enzyme - and we'll see below that no significant improvement is gained by switching model.
 
 # %%
@@ -424,7 +427,7 @@ sim_3.single_compartment_react(duration=1.5, first_step=0.05)
 
 # %%
 sim_3.plot_history(show_intervals=True,
-                title_prefix="Small amout of E relative to S(0)")
+                title_prefix="Small amount of E relative to S(0)")
 
 # %%
 # Save up the plot of [P], for comparisons
