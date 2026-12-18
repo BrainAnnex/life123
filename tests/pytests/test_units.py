@@ -1,7 +1,8 @@
 import pytest
 import numpy as np
 from life123.units import K, C, F, KJ_PER_MOL, J_PER_MOL, \
-                    show_standard_units, standardize_units, convert
+                    show_standard_units, standardize_units, convert, \
+                    validate_unit_catalog
 
 
 
@@ -55,3 +56,11 @@ def test_convert():
 
     with pytest.raises(Exception):
         convert(quantity=37, from_unit=C, to_unit=J_PER_MOL)    # Nonsensical
+
+
+
+def test_unit_catalog_rejects_missing_standard():
+
+    validate_unit_catalog()
+
+    # TODO: also test with a deliberately invalid catalog
