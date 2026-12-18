@@ -14,6 +14,9 @@ class MichaelisMenten_Model:
     The concentration [E] represents the total concentration of active enzyme available to this reaction,
     corresponding to [E] + [ES*] in the underlying mechanistic model;
     it therefore does NOT represent the instantaneous concentration of free enzyme E.
+    Likewise, the concentration [S] represents the total concentration of the substrate that is part of this reaction,
+    corresponding to [S] + [ES*] in the underlying mechanistic model;
+    it therefore does NOT represent the instantaneous concentration of free enzyme E.
 
     This model is primarily intended for cases where the available kinetic parameters are
     kM (Michaelis constant) and kcat (catalytic rate constant),
@@ -461,6 +464,8 @@ class MichaelisMenten_Model:
         """
 
         :param E_tot:
+                The total concentration of active enzyme available to this reaction
+                (corresponding to [E] + [ES*] in the underlying mechanistic model)
         :return:
         """
         return self.kcat * E_tot
@@ -479,8 +484,8 @@ class MichaelisMenten_Model:
         The enzyme concentration represents total enzyme:
             E_tot = [E] + [ES]
 
-        When using Morrison, the substrate concentration supplied
-        in conc_dict represents total substrate:
+        Likewise, the substrate concentration supplied
+        in `conc_dict` represents total substrate:
             S_tot = [S] + [ES]
 
         :param conc_dict:
@@ -498,7 +503,7 @@ class MichaelisMenten_Model:
             )
 
         E_tot = conc_dict[self.E]       # Note: self.E represents E_tot in this model
-        S_conc = conc_dict[self.S]
+        S_conc = conc_dict[self.S]      # Note: self.S represents S_tot in this model
 
         V_max = self.kcat * E_tot
 

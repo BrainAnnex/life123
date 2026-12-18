@@ -97,9 +97,8 @@ chem_data.as_dataframe()
 # Source: *page 16 of "Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023*
 
 # %%
-# We use the "slower" preset for the variable steps, 
-# a conservative option prioritizing accuracy over speed
-sim_1 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
+sim_1 = ReactionSimulator(species_registry=chem_data, method="RK45",
+                          history_frequency=10)
 
 # %%
 # Here we model the enzymatic reaction with a "single substrate mechanism", i.e.  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
@@ -124,8 +123,8 @@ IFrame(log_file, width=1200, height=800)         # You may also open the above l
 # In the follow-up experiments `enzyme_1_b` and `enzyme_1_c`, the enzyme concentration gets progressively increased.
 
 # %%
-S0 = 20.
-E0 = 1.
+S0 = 0.20  # Units are M
+E0 = 0.01
 
 # %%
 sim_1.set_conc(conc={"S": S0, "E": E0})      # SMALL amount of enzyme `E`, relative to substrate `S`
@@ -135,16 +134,16 @@ sim_1.describe_state()
 sim_1.describe_reactions()   # Now that we have set concentrations, we can view the half-times of each reaction
 
 # %% [markdown]
-# ### Notice how the equilibrium with the reaction intermediary (derived reaction 1) is about an order of magnitude faster than the generation of the product from the intermediary
+# ### Notice how the completion with the reaction intermediary (derived reaction 1) is about an order of magnitude faster than the generation of the product from the intermediary
 
 # %%
 
 # %% [markdown]
-# ### Advance the reactions to near-equilibrium
+# ### Advance the reactions to near-completion
 
 # %%
 # Perform the reactions
-sim_1.single_compartment_react(duration=1.5, first_step=0.05)
+sim_1.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
 
 # %%
 sim_1.get_history()
@@ -156,7 +155,7 @@ sim_1.plot_history(show_intervals=True,
 # %%
 # Highlight a detail about the initial buildup of ES
 sim_1.plot_history(title_prefix="DETAIL at early times",
-                range_x=[0, 0.5], range_y=[0, 2.])
+                range_x=[0, 2], range_y=[0, 0.015])
 
 # %% [markdown]
 # #### Notice how the bound enzyme `ES*` (red) quickly builds up at the very beginning, from time 0 to roughly 0.01 ... and that, in the longer term, the enzyme returns to its unbound state `E`
@@ -190,7 +189,7 @@ P_rate_run_1
 PlotlyHelper.plot_pandas(df=sim_1_rates, 
                          title="Reaction rate, dP/dt, over time (DETAIL at early times)",
                          x_var="SYSTEM TIME", fields="rxn1_rate", 
-                         range_x=[0,0.05], range_y=[33., 34.5])
+                         range_x=[0,5], range_y=[0.01, 0.012])
 
 # %% [markdown]
 # As we saw earlier, the time it took for `ES` to build up was about 0.01  
@@ -247,7 +246,8 @@ P_rate_vs_S_run_1
 # %%
 # We use the "slower" preset for the variable steps, 
 # a conservative option prioritizing accuracy over speed
-sim_2 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
+sim_2 = ReactionSimulator(species_registry=chem_data, method="RK45",
+                          history_frequency=1)
 
 # Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
 #       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
@@ -286,11 +286,11 @@ initial_rxn_rate
 # %%
 
 # %% [markdown]
-# ### Initialize concentrations, and advance the reactions to near-equilibrium
+# ### Initialize concentrations, and advance the reactions to near-completion
 
 # %%
 sim_2.set_conc(conc={"S": S0, "E": E0})
-sim_2.single_compartment_react(duration=1.5, first_step=0.05)
+sim_2.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
 
 # %%
 sim_2.get_history()    # Notice that this simulation mode doesn't touch the concentrations of `ES*`
@@ -400,7 +400,8 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2],
 # %%
 # We use the "slower" preset for the variable steps, 
 # a conservative option prioritizing accuracy over speed
-sim_3 = ReactionSimulator(species_registry=chem_data, method="forward_euler", preset="slower")
+sim_3 = ReactionSimulator(species_registry=chem_data, method="RK45",
+                          history_frequency=1)
 
 # Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
 #       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
@@ -419,11 +420,11 @@ sim_3.describe_reactions()
 # %%
 
 # %% [markdown]
-# ### Initialize concentrations, and advance the reactions to near-equilibrium
+# ### Initialize concentrations, and advance the reactions to near-completion
 
 # %%
 sim_3.set_conc(conc={"S": S0, "E": E0})
-sim_3.single_compartment_react(duration=1.5, first_step=0.05)
+sim_3.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
 
 # %%
 sim_3.plot_history(show_intervals=True,

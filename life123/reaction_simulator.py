@@ -108,23 +108,28 @@ class ReactionSimulator:
                  macromolecules=None):
         """
 
-        :param initial_state:   [OPTIONAL] A Numpy array with the initial concentrations of all species.
-                                    The significance of the array index positions will be determined by the index->species mapping
-                                    passed to the argument `species_index_map`, or
-                                    present in the object passed to `uniform_compartment`;
-                                    therefore, either of those arguments must also be present.
-                                    If using this argument, cannot also pass `initial_conc`
+        :param initial_state:
+                [OPTIONAL] A Numpy array with the initial concentrations of all species.
+                The significance of the array index positions will be determined by the index->species mapping
+                passed to the argument `species_index_map`, or
+                present in the object passed to `uniform_compartment`;
+                therefore, either of those arguments must also be present.
+                If using this argument, cannot also pass `initial_conc`
 
-        :param initial_conc:    [OPTIONAL] A dictionary with the initial concentrations of some or all species.
-                                    If using this argument, cannot also pass `initial_state`
+        :param initial_conc:
+                [OPTIONAL] A dictionary with the initial concentrations of some or all species.
+                If using this argument, cannot also pass `initial_state`
 
-        :param species_index_map:   [OPTIONAL] Object of type "SpeciesIndexMap"
-        :param reaction_registry:   [OPTIONAL] Object of type "ReactionRegistry", with data about the reactions and the chemical species.
-                                If passed, cannot pass either of the args `species_data` nor `names` (those are both part of the "ReactionRegistry" object);
-                                if not passed, the reactions can be added later, with calls to add_reaction()
-        :param species_registry:[OPTIONAL ] Object of type "SpeciesRegistry" (with data about the species).
-                                If passed, cannot pass either of the args `reactions` (an object that contains `species_data`)
-                                nor `names` (names are contained in the `species_data` object)
+        :param species_index_map:
+                [OPTIONAL] Object of type "SpeciesIndexMap"
+        :param reaction_registry:
+                [OPTIONAL] Object of type "ReactionRegistry", with data about the reactions and the chemical species.
+                If passed, cannot pass either of the args `species_data` nor `names` (those are both part of the "ReactionRegistry" object);
+                if not passed, the reactions can be added later, with calls to add_reaction()
+        :param species_registry:
+                [OPTIONAL ] Object of type "SpeciesRegistry" (with data about the species).
+                            If passed, cannot pass either of the args `reactions` (an object that contains `species_data`)
+                            nor `names` (names are contained in the `species_data` object)
 
         :param diagnostics:
                 [OPTIONAL] Object of type "Diagnostics".
@@ -152,12 +157,13 @@ class ReactionSimulator:
                 failing that, fall back to forward Euler
 
         :param preset:
-                [OPTIONAL] String with name of a standard preset
+                [OPTIONAL] Only applicable to the solvers provided natively by Life123
+                String with name of a standard preset
                 that can be specified to make the time resolution finer or coarser;
                 it will stay in effect from now on, unless explicitly changed later.
                 Available values (in generally-increasing speed):
                     'heavy_brakes', 'slower', 'slow', 'mid' (default), 'fast'
-                Only applicable to the solvers provided natively by Life123
+
         :param temp:
                 [OPTIONAL] Temperature in Kelvins.  Default is 298.15 K (25 C)
         :param species_ids:
@@ -808,7 +814,7 @@ class ReactionSimulator:
         :param explain_variable_steps:
                 [OPTIONAL] If not None, a brief explanation is printed about how the variable step sizes were chosen,
                 when the System time inside that range;
-                only applicable to Life123 native solvers, if variable_steps is True
+                only applicable to Life123 native solvers, if `variable_steps` is True
 
         :param silent:
                 [OPTIONAL] If True, less output is generated
