@@ -636,7 +636,7 @@ class ReactionCompiler_MichaelisMenten:
             advisory = """
         The supplied parameters (k1_F, k1_R, k2_F) define an explicit single-substrate mechanism. 
         The requested "michaelis menten" model uses only the derived kM and kcat. 
-        Consider using the model "single substrate mechanism" if transient ES dynamics or enzyme sequestration are important.
+        Consider using the model "single substrate mechanism" if transient ES* dynamics or enzyme sequestration are important.
             """
             print("INFO: ", advisory)
 

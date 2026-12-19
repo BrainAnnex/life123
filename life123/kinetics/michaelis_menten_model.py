@@ -11,26 +11,50 @@ class MichaelisMenten_Model:
 
     The intermediate ES* is NOT represented as a separate state variable;
     its dynamics are eliminated through the Michaelis-Menten approximation.
-    The concentration [E] represents the total concentration of active enzyme available to this reaction,
-    corresponding to [E] + [ES*] in the underlying mechanistic model;
-    it therefore does NOT represent the instantaneous concentration of free enzyme E.
-    Likewise, the concentration [S] represents the total concentration of the substrate that is part of this reaction,
-    corresponding to [S] + [ES*] in the underlying mechanistic model;
-    it therefore does NOT represent the instantaneous concentration of free enzyme E.
 
-    This model is primarily intended for cases where the available kinetic parameters are
-    kM (Michaelis constant) and kcat (catalytic rate constant),
+    This model may be less accurate during initial transients,
+    or whenever the transient dynamics or concentration of ES* itself are important.
+
+    This model is primarily intended for cases where the available kinetic
+    parameters are kM (Michaelis constant) and kcat (catalytic rate constant),
     while the underlying mechanistic rate constants k1_F, k1_R, and k2_F
     are unknown or are deliberately not being modeled explicitly.
 
-    The approximation is generally most appropriate when enzyme concentration is
-    small relative to the relevant substrate and kinetic scales,
-    so that the ES* intermediate rapidly approaches a quasi-steady state.
-    It may be less accurate during initial transients, at very high enzyme-to-substrate ratios,
-    or whenever the transient dynamics or concentration of ES* itself are important.
+    The enzyme species supplied to this model represents the TOTAL
+    concentration of active enzyme available to this reaction:
+        E_total = [E] + [ES*]
+    It therefore does NOT represent the instantaneous concentration
+    of free enzyme E.
 
-    The `use_Morrison` kinetic parameter should be set to True
-    whenever the enzyme concentration is large relative to the substrate.
+    The substrate concentration has a different interpretation depending
+    on the selected formulation:
+
+    - Classical Michaelis-Menten:
+      The supplied substrate concentration represents FREE substrate [S].
+      If the tracked substrate pool represents total unconverted substrate,
+      this implicitly relies on the free-substrate approximation:
+          [S] ~= S_total, where S_total = [S] + [ES*]
+
+    - Morrison:
+      The supplied substrate concentration represents TOTAL substrate:
+          S_total = [S] + [ES*]
+      The bound substrate is accounted for algebraically, rather than
+      being neglected.
+
+    The classical Michaelis-Menten formulation is based on the standard
+    quasi-steady-state assumption (sQSSA), under which the intermediate
+    ES* rapidly approaches a quasi-steady state following an initial
+    transient. A commonly cited condition is that enzyme concentration
+    be small relative to S_total + kM.
+
+    The Morrison formulation relaxes the free-substrate approximation,
+    making it useful when enzyme binding can account for a significant
+    fraction of the total substrate pool. It still uses a quasi-steady-state
+    treatment of the intermediate, rather than explicitly simulating
+    its transient dynamics.
+
+    Is it worthwhile to use the Morrison formulation?  The advisory function
+    recommend_morrison() provides a suggestion, and the reasoning behind.
     """
     name = "Michaelis-Menten"
     supports_equilibrium_constant = False
@@ -460,6 +484,197 @@ class MichaelisMenten_Model:
 
 
 
+
+    def recommend_michaelis_menten(
+            self,
+            conc: dict,
+            epsilon_threshold: float = 0.10
+    ) -> bool:
+        """
+        Provide an advisory on whether the standard Michaelis-Menten
+        formulation (standard quasi-steady-state approximation, sQSSA)
+        is likely to be appropriate.
+
+        The assessment uses the dimensionless indicator:
+
+            epsilon = E_total / (S_total + kM)
+
+        A recommendation to use standard Michaelis-Menten kinetics is
+        made when epsilon is below `epsilon_threshold`.
+
+        The commonly suggested criterion is epsilon << 1.
+        A threshold of 0.10 is used by default as a practical heuristic.
+
+        This criterion assumes the conventional initial conditions:
+        free enzyme and free substrate are initially present, with no
+        pre-existing enzyme-substrate complex ES*.
+
+        IMPORTANT: This is a heuristic, not a guarantee of accuracy.
+                   Also, this is an experimental advisory function, not fully validated.
+
+        :param conc:
+                Dictionary of initial species concentrations.
+                The entries for the substrate ("S") and enzyme ("E")
+                represent TOTAL concentrations:
+                    S_total = [S] + [ES*]
+                    E_total = [E] + [ES*]
+
+                With no initially populated ES*, these correspond
+                to the initial free substrate and enzyme concentrations.
+
+        :param epsilon_threshold:
+                Upper bound for epsilon below which standard
+                Michaelis-Menten kinetics is recommended.
+                Default: 0.10
+
+        :return:
+                True if standard Michaelis-Menten kinetics is recommended;
+                False otherwise.
+        """
+        # TODO: further scrutinize
+        print("CAUTION: this is an experimental advisory function, not fully validated")
+
+        # --------------------------------------------------------------
+        # 1. Validate the inputs
+        # --------------------------------------------------------------
+
+        if self.kM is None:
+            raise ValueError(
+                "MichaelisMenten_Model.recommend_michaelis_menten(): "
+                "The Michaelis constant kM must be specified first."
+            )
+
+        if not isinstance(conc, dict):
+            raise TypeError(
+                "MichaelisMenten_Model.recommend_michaelis_menten(): "
+                "`conc_dict` must be a dictionary."
+            )
+
+        try:
+            S_tot = conc[self.S]
+            E_tot = conc[self.E]
+        except KeyError as e:
+            raise KeyError(
+                "MichaelisMenten_Model.recommend_michaelis_menten(): "
+                f"Missing concentration for species {e.args[0]!r}."
+            ) from e
+
+        for name, value in (
+            ("S_total", S_tot),
+            ("E_total", E_tot),
+            ("epsilon_threshold", epsilon_threshold),
+            ("kM", self.kM)
+        ):
+            if isinstance(value, bool) or not isinstance(
+                    value, (int, float, np.integer, np.floating)):
+                raise TypeError(
+                    f"{name} must be numeric; received {type(value)}."
+                )
+
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite.")
+
+        S_tot = float(S_tot)
+        E_tot = float(E_tot)
+        kM = float(self.kM)
+        threshold = float(epsilon_threshold)
+
+        if S_tot < 0 or E_tot < 0:
+            raise ValueError(
+                "Total substrate and enzyme concentrations "
+                "must be non-negative."
+            )
+
+        if kM <= 0:
+            raise ValueError("kM must be strictly positive.")
+
+        if not 0 < threshold < 1:
+            raise ValueError(
+                "`epsilon_threshold` must be strictly between 0 and 1."
+            )
+
+        # --------------------------------------------------------------
+        # 2. Compute the dimensionless sQSSA indicator
+        # --------------------------------------------------------------
+
+        epsilon = E_tot / (S_tot + kM)
+
+        # --------------------------------------------------------------
+        # 3. Make the recommendation
+        # --------------------------------------------------------------
+
+        recommend = epsilon < threshold
+
+        # --------------------------------------------------------------
+        # 4. Print a friendly explanation
+        # --------------------------------------------------------------
+
+        print("\nMICHAELIS-MENTEN MODEL: sQSSA ADVISORY")
+        print("=" * 38)
+
+        print("\nSupplied initial concentrations:")
+        print(f"  Total substrate (S_total) : {S_tot:.4g} M")
+        print(f"  Total enzyme   (E_total) : {E_tot:.4g} M")
+        print(f"  Michaelis constant (kM)  : {kM:.4g}")
+
+        print("\nDimensionless indicator:")
+        print("  epsilon = E_total / (S_total + kM)")
+        print(f"          = {E_tot:.4g} / ({S_tot:.4g} + {kM:.4g})")
+        print(f"          = {epsilon:.4g}")
+
+        print(f"\nDecision threshold         : {threshold:.2f}")
+
+        print("\nInterpretation:")
+
+        if recommend:
+            print(
+                "  The dimensionless indicator is sufficiently small."
+            )
+            print(
+                "  This suggests that the enzyme-substrate complex "
+                "can approach its quasi-steady-state concentration "
+                "without consuming a significant fraction \n"
+                "  of the initial substrate during the initial transient."
+            )
+            print(
+                "  The standard Michaelis-Menten approximation is "
+                "therefore expected to be a reasonable description "
+                "of the reaction."
+            )
+            print(
+                "\n  RECOMMENDATION: Standard Michaelis-Menten "
+                "kinetics is a reasonable choice."
+            )
+
+        else:
+            print(
+                "  The dimensionless indicator is not sufficiently small."
+            )
+            print(
+                "  The initial transient associated with ES* formation "
+                "may have a significant effect on substrate concentration."
+            )
+            print(
+                "  The standard quasi-steady-state approximation "
+                "may therefore be insufficiently accurate."
+            )
+            print(
+                "\n  RECOMMENDATION: Consider explicitly simulating "
+                "the enzyme-substrate mechanism, or evaluating a "
+                "total-QSSA (Morrison) formulation."
+            )
+
+        print(
+            "\n  IMPORTANT: This is a heuristic based on initial "
+            "concentrations and kM. It is not a universal guarantee "
+            "of accuracy, nor does it assess every assumption "
+            "underlying the Michaelis-Menten model."
+        )
+
+        return recommend
+
+
+
     def compute_vmax(self, E_tot :float) -> float:
         """
 
@@ -554,6 +769,207 @@ class MichaelisMenten_Model:
         term = 1 + S_over_E + kM_over_E - math.sqrt(radicand)
 
         return 0.5 * V_max * term
+
+
+
+    def recommend_morrison(
+            self,
+            conc: dict,
+            bound_fraction_threshold: float = 0.10
+    ) -> bool:
+        """
+        Provide an advisory on whether to use the Morrison formulation,
+        based on the estimated fraction of total substrate bound to enzyme.
+
+        The estimate uses the quadratic (total-substrate) formulation,
+        with the current kM and the supplied total substrate and enzyme
+        concentrations.
+
+        A recommendation to use Morrison is made when the estimated
+        fraction of substrate bound to enzyme meets or exceeds
+        `bound_fraction_threshold`.
+
+        This is a heuristic, not a guarantee of model accuracy.
+        Also, this is an experimental advisory function, not fully validated.
+
+        :param conc:
+                Dictionary of species concentrations, with entries for
+                the substrate (self.S) and enzyme (self.E)
+                Both are interpreted as TOTAL concentrations:
+                    S_total = [S] + [ES*]
+                    E_total = [E] + [ES*]
+
+        :param bound_fraction_threshold:
+                Fraction of total substrate bound to enzyme above which
+                the Morrison formulation is recommended.
+                Default: 0.10 (10%)
+
+        :return:
+                True if Morrison is recommended; False otherwise.
+
+        NOTE: This advisory evaluates the supplied concentrations only.
+              It is particularly intended for evaluating initial conditions.
+        """
+        # TODO: further scrutinize
+        print("CAUTION: this is an experimental advisory function, not fully validated")
+
+        # --------------------------------------------------------------
+        # 1. Validate the inputs
+        # --------------------------------------------------------------
+
+        if self.kM is None:
+            raise ValueError(
+                "MichaelisMenten_Model.recommend_morrison(): "
+                "The Michaelis constant kM must be specified first."
+            )
+
+        if not isinstance(conc, dict):
+            raise TypeError(
+                "MichaelisMenten_Model.recommend_morrison(): "
+                "`conc_dict` must be a dictionary."
+            )
+
+        try:
+            S_tot = conc[self.S]
+            E_tot = conc[self.E]
+        except KeyError as e:
+            raise KeyError(
+                "MichaelisMenten_Model.recommend_morrison(): "
+                f"Missing concentration for species {e.args[0]!r}."
+            ) from e
+
+        for name, value in (
+            ("S_total", S_tot),
+            ("E_total", E_tot),
+            ("bound_fraction_threshold", bound_fraction_threshold)
+        ):
+            if isinstance(value, bool) or not isinstance(
+                    value, (int, float, np.integer, np.floating)):
+                raise TypeError(
+                    f"{name} must be numeric; received {type(value)}."
+                )
+
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite.")
+
+        S_tot = float(S_tot)
+        E_tot = float(E_tot)
+        threshold = float(bound_fraction_threshold)
+
+        if S_tot < 0 or E_tot < 0:
+            raise ValueError(
+                "Total substrate and enzyme concentrations "
+                "must be non-negative."
+            )
+
+        if not 0 < threshold < 1:
+            raise ValueError(
+                "`bound_fraction_threshold` must be strictly between 0 and 1."
+            )
+
+        # --------------------------------------------------------------
+        # 2. Estimate the fraction of substrate bound to enzyme
+        # --------------------------------------------------------------
+
+        if S_tot == 0 or E_tot == 0:
+            bound_fraction = 0.0
+            ES_estimated = 0.0
+
+        else:
+            # Quadratic total-substrate formulation:
+            #
+            #   ES* = 0.5 * (E_tot + S_tot + kM
+            #               - sqrt((E_tot + S_tot + kM)**2
+            #                      - 4 * E_tot * S_tot))
+            #
+            # Algebraically rearranged to avoid subtracting
+            # two nearly equal numbers.
+
+            A = E_tot + S_tot + self.kM
+            discriminant = A**2 - 4 * E_tot * S_tot
+
+            # Protect against tiny negative values due to rounding.
+            discriminant = max(0.0, discriminant)
+
+            sqrt_discriminant = math.sqrt(discriminant)
+
+            bound_fraction = (
+                2 * E_tot / (A + sqrt_discriminant)
+            )
+
+            ES_estimated = bound_fraction * S_tot
+
+        # --------------------------------------------------------------
+        # 3. Make the recommendation
+        # --------------------------------------------------------------
+
+        recommend = bound_fraction >= threshold
+
+        # --------------------------------------------------------------
+        # 4. Print a friendly explanation
+        # --------------------------------------------------------------
+
+        print("\nMICHAELIS-MENTEN MODEL: MORRISON ADVISORY")
+        print("=" * 41)
+
+        print("\nSupplied concentrations:")
+        print(f"  Total substrate (S_total) : {S_tot:.4g} M")
+        print(f"  Total enzyme   (E_total)  : {E_tot:.4g} M")
+        print(f"  Michaelis constant (kM)   : {self.kM:.4g}")
+
+        print("\nEstimated enzyme-substrate complex:")
+        print(f"  [ES*]                 : {ES_estimated:.4g} M")
+        print(f"  Fraction of substrate : {bound_fraction:.4%}")
+
+        print(f"\nDecision threshold       : {threshold:.1%}")
+
+        print("\nInterpretation:")
+
+        if recommend:
+            print(
+                "  A substantial fraction of the total substrate "
+                "is estimated to be bound to enzyme."
+            )
+            print(
+                "  The classical Michaelis-Menten formulation uses "
+                "the supplied substrate concentration as an approximation "
+                "to free substrate, potentially overlooking this bound "
+                "fraction."
+            )
+            print(
+                "  The Morrison formulation explicitly accounts for "
+                "the bound fraction through its quadratic expression."
+            )
+            print(
+                "\n  RECOMMENDATION: Consider setting use_morrison=True."
+            )
+
+        else:
+            print(
+                "  Only a relatively small fraction of the total substrate "
+                "is estimated to be bound to enzyme."
+            )
+            print(
+                "  The free-substrate approximation is therefore likely "
+                "to be adequate for these concentrations."
+            )
+            print(
+                "  The Morrison correction is unlikely to make a "
+                "substantial difference."
+            )
+            print(
+                "\n  RECOMMENDATION: The classical Michaelis-Menten "
+                "formulation should be adequate."
+            )
+
+        print(
+            "\n  IMPORTANT: This is a heuristic based on the supplied "
+            "concentrations and the quasi-steady-state model. "
+            "It does not validate all assumptions of either formulation "
+            "or resolve the initial transient of ES* formation."
+        )
+
+        return recommend
 
 
 

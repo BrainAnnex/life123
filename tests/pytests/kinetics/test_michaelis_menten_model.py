@@ -5,7 +5,7 @@ from life123.reactions import Stoichiometry
 from life123.kinetics import MichaelisMenten_Model
 
 
-def _new_michaelis_menten_model():
+def _new_michaelis_menten_model_minimal():
     # "Factory" helper function
     st = Stoichiometry(
         vector={"S": -1, "P": 1},
@@ -20,7 +20,7 @@ def _new_michaelis_menten_model():
 
 def test_set_parameters():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({
         "k1_F": 2.,
@@ -45,7 +45,7 @@ def test_set_parameters():
 
 def test_set_parameters_incremental_update():
     # Test the invalidation of previously derived values
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({
         "k1_F": 2.,
@@ -72,7 +72,7 @@ def test_set_parameters_incremental_update():
 
 def test_set_parameters_no_partial_update_on_error():
     # Test transactional behavior
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({"kM": 2., "kcat": 1.})
 
@@ -105,7 +105,7 @@ def test_set_parameters_no_partial_update_on_error():
 )
 def test_set_parameters_validation(parameters, exception):
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     with pytest.raises(exception):
         mm.set_parameters(parameters)
@@ -190,7 +190,7 @@ def test_set_parameters_validation(parameters, exception):
 )
 def test_harmonize_parameters(parameters, expected, expected_derived):
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     arg_dict =  {name: parameters.get(name)
                         for name in ("kM", "kcat", "k1_F", "k1_R", "k2_F")
@@ -208,7 +208,7 @@ def test_harmonize_parameters(parameters, expected, expected_derived):
 
 def test_harmonize_parameters_inconsistent_kcat():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     with pytest.raises(ValueError, match="Inconsistent kinetic parameters"):
         mm._harmonize_parameters(
@@ -222,7 +222,7 @@ def test_harmonize_parameters_inconsistent_kcat():
 
 def test_harmonize_parameters_inconsistent_kM():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     with pytest.raises(ValueError, match="Inconsistent kinetic parameters"):
         mm._harmonize_parameters(
@@ -239,7 +239,7 @@ def test_harmonize_parameters_inconsistent_kM():
 
 def test_rate_classical_michaelis_menten():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({
         "kM": 2.,
@@ -260,7 +260,7 @@ def test_rate_classical_michaelis_menten():
 def test_rate_morrison():
     # Deliberately uses a relatively high enzyme concentration,
     # where the difference between the two formulations becomes noticeable
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({
         "kM": 1.,
@@ -299,7 +299,7 @@ def test_rate_morrison():
 
 def test_rate_zero_enzyme():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({
         "kM": 1.,
@@ -316,9 +316,282 @@ def test_rate_zero_enzyme():
 
 def test_rate_incomplete_parameters():
 
-    mm = _new_michaelis_menten_model()
+    mm = _new_michaelis_menten_model_minimal()
 
     mm.set_parameters({"kcat": 2.})
 
     with pytest.raises(ValueError, match="Both kM and kcat"):
         mm.rate(conc_dict={"S": 4., "E": 1.})
+
+
+
+
+
+#######################################################################################
+
+
+# TODO: review all the tests below
+
+def _new_michaelis_menten_model(kM=8.278):
+    """
+    Factory function for a simple reaction:
+        E + S -> E + P
+    """
+    st = Stoichiometry(
+        {"S": -1, "P": 1},
+        catalysts=["E"]
+    )
+
+    mm = MichaelisMenten_Model(stoichiometry=st)
+
+    if kM is not None:
+        mm.set_parameters({"kM": kM, "kcat": 49.})
+
+    return mm
+
+
+
+def test_recommend_morrison_low_bound_fraction(capsys):
+
+    mm = _new_michaelis_menten_model()
+
+    result = mm.recommend_morrison(
+        conc={"S": 0.2, "E": 0.02}
+    )
+
+    assert result is False
+
+    output = capsys.readouterr().out
+
+    assert "MORRISON ADVISORY" in output
+    assert "RECOMMENDATION:" in output
+    assert "unlikely to make a substantial difference" in output
+
+
+def test_recommend_morrison_high_bound_fraction(capsys):
+
+    mm = _new_michaelis_menten_model(kM=0.5)
+
+    result = mm.recommend_morrison(
+        conc={"S": 0.2, "E": 2.0}
+    )
+
+    assert result is True
+
+    output = capsys.readouterr().out
+
+    assert "MORRISON ADVISORY" in output
+    assert "RECOMMENDATION:" in output
+    assert "use_morrison=True" in output
+
+
+def test_recommend_morrison_custom_threshold():
+
+    mm = _new_michaelis_menten_model()
+
+    conc = {"S": 0.2, "E": 0.02}
+
+    # Threshold below the estimated fraction: recommend Morrison.
+    assert mm.recommend_morrison(
+        conc=conc,
+        bound_fraction_threshold=0.002
+    ) is True
+
+    # Threshold above the estimated fraction: don't recommend Morrison.
+    assert mm.recommend_morrison(
+        conc=conc,
+        bound_fraction_threshold=0.003
+    ) is False
+
+
+@pytest.mark.parametrize(
+    "conc",
+    [
+        {"S": 0.0, "E": 0.02},
+        {"S": 0.2, "E": 0.0},
+        {"S": 0.0, "E": 0.0}
+    ]
+)
+def test_recommend_morrison_zero_concentrations(conc):
+
+    mm = _new_michaelis_menten_model()
+
+    assert mm.recommend_morrison(conc=conc) is False
+
+
+@pytest.mark.parametrize(
+    "conc, expected_exception",
+    [
+        (None, TypeError),
+        ({"E": 0.02}, KeyError),          # Missing substrate
+        ({"S": 0.2, "E": -0.01}, ValueError),
+        ({"S": float("nan"), "E": 0.02}, ValueError),
+    ]
+)
+def test_recommend_morrison_invalid_concentrations(
+        conc, expected_exception):
+
+    mm = _new_michaelis_menten_model()
+
+    with pytest.raises(expected_exception):
+        mm.recommend_morrison(conc=conc)
+
+
+@pytest.mark.parametrize("threshold", [0.0, 1.0, -0.1, 1.5])
+def test_recommend_morrison_invalid_threshold(threshold):
+
+    mm = _new_michaelis_menten_model()
+
+    with pytest.raises(ValueError):
+        mm.recommend_morrison(
+            conc={"S": 0.2, "E": 0.02},
+            bound_fraction_threshold=threshold
+        )
+
+
+def test_recommend_morrison_missing_kM():
+
+    mm = _new_michaelis_menten_model(kM=None)
+
+    with pytest.raises(ValueError, match="Michaelis constant kM"):
+        mm.recommend_morrison(
+            conc={"S": 0.2, "E": 0.02}
+        )
+
+
+#########################################################################
+
+def test_recommend_michaelis_menten_small_epsilon(capsys):
+
+    mm = _new_michaelis_menten_model()
+
+    result = mm.recommend_michaelis_menten(
+        conc={"S": 0.2, "E": 0.02}
+    )
+
+    assert result is True
+
+    output = capsys.readouterr().out
+
+    assert "sQSSA ADVISORY" in output
+    assert "RECOMMENDATION:" in output
+    assert "reasonable choice" in output
+
+
+def test_recommend_michaelis_menten_large_epsilon(capsys):
+
+    mm = _new_michaelis_menten_model(kM=0.8)
+
+    result = mm.recommend_michaelis_menten(
+        conc={"S": 0.2, "E": 0.2}
+    )
+
+    assert result is False
+
+    output = capsys.readouterr().out
+
+    assert "sQSSA ADVISORY" in output
+    assert "RECOMMENDATION:" in output
+    assert "explicitly simulating" in output
+
+
+def test_recommend_michaelis_menten_custom_threshold():
+
+    mm = _new_michaelis_menten_model(kM=0.8)
+
+    conc = {"S": 0.2, "E": 0.2}
+
+    # epsilon = 0.2; threshold = 0.25
+    assert mm.recommend_michaelis_menten(
+        conc=conc,
+        epsilon_threshold=0.25
+    ) is True
+
+    # epsilon = 0.2; threshold = 0.15
+    assert mm.recommend_michaelis_menten(
+        conc=conc,
+        epsilon_threshold=0.15
+    ) is False
+
+
+
+def test_recommend_michaelis_menten_at_threshold():
+
+    mm = _new_michaelis_menten_model(kM=0.8)
+
+    # epsilon = 0.1 / (0.2 + 0.8) = 0.10 exactly
+    result = mm.recommend_michaelis_menten(
+        conc={"S": 0.2, "E": 0.1},
+        epsilon_threshold=0.10
+    )
+
+    assert result is False
+
+
+def test_recommend_michaelis_menten_zero_enzyme():
+
+    mm = _new_michaelis_menten_model()
+
+    result = mm.recommend_michaelis_menten(
+        conc={"S": 0.2, "E": 0.0}
+    )
+
+    assert result is True
+
+
+@pytest.mark.parametrize(
+    "conc, expected_exception",
+    [
+        (None, TypeError),
+        ({"S": 0.2}, KeyError),           # Missing enzyme
+        ({"S": -0.2, "E": 0.02}, ValueError),
+        ({"S": 0.2, "E": float("inf")}, ValueError),
+    ]
+)
+def test_recommend_michaelis_menten_invalid_concentrations(
+        conc, expected_exception):
+
+    mm = _new_michaelis_menten_model()
+
+    with pytest.raises(expected_exception):
+        mm.recommend_michaelis_menten(conc=conc)
+
+
+@pytest.mark.parametrize("threshold", [0.0, 1.0, -0.1, 1.5])
+def test_recommend_michaelis_menten_invalid_threshold(threshold):
+
+    mm = _new_michaelis_menten_model()
+
+    with pytest.raises(ValueError):
+        mm.recommend_michaelis_menten(
+            conc={"S": 0.2, "E": 0.02},
+            epsilon_threshold=threshold
+        )
+
+
+def test_recommend_michaelis_menten_missing_kM():
+
+    mm = _new_michaelis_menten_model(kM=None)
+
+    with pytest.raises(ValueError, match="Michaelis constant kM"):
+        mm.recommend_michaelis_menten(
+            conc={"S": 0.2, "E": 0.02}
+        )
+
+
+def test_advisories_do_not_modify_model_parameters():
+
+    mm = _new_michaelis_menten_model()
+
+    mm.set_parameters({"use_morrison": False})
+
+    original_parameters = mm.get_parameters().copy()
+    original_derived = mm.derived_pars.copy()
+
+    conc = {"S": 0.2, "E": 0.02}
+
+    mm.recommend_morrison(conc=conc)
+    mm.recommend_michaelis_menten(conc=conc)
+
+    assert mm.get_parameters() == original_parameters
+    assert mm.derived_pars == original_derived

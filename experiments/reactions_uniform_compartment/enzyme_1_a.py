@@ -14,18 +14,15 @@
 
 # %% [markdown]
 # # **Enzyme Kinetics**
-# ### An _accurate numerical solution_ of an enzymatic reaction `E + S <-> ES* -> E + P` is computed - and then it gets compared to the **Michaelis-Menten model** approximation, with or without the **Morrison** correction.
+# ### An _accurate numerical solution_ of an enzymatic reaction `E + S <-> ES* -> E + P` is computed - and then it gets compared to the **Michaelis-Menten model** approximation.  
 #
-# #### Real-life kinetic parameters are being used.  
-# #### Scenario with **_small amount of Enzyme_**, relative to the initial Substrate concentration.
-#
-# * In the follow-up experiments `enzyme_1_b` and `enzyme_1_c`, the enzyme concentration gets progressively increased.   
-# * A side-tour in experiment `enzyme_1_a_technical` takes an under-the-hood look at how the enzymatic reaction is internally modeled with 2 coupled elementary reactions
+# The **"Morrison"** correction is briefly investigated.  
+# Real-life kinetic parameters are being used.  
+# #### Scenario with a **_small amount of Enzyme_**, relative to the initial Substrate concentration.
 
 # %% [markdown]
 # ### THE REACTION:  
-# the enzyme `Adenosine deaminase` with the substrate `2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine`,  
-# and the initial concentration values chosen below, all satisfy the customary Michaelis-Menten assumptions that  `[E] << [S]` and that the reaction rate constants satisfy `k1_reverse >> k2_forward`  
+# the enzyme `Adenosine deaminase` with the substrate `2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine`
 #
 # For this reaction, at room temperature and in the vicinity of neutral pH: 
 # * k1_forward = 18 M−1∙s−1
@@ -38,7 +35,7 @@
 # ### TAGS :  "uniform compartment", "numerical", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 17, 2026"
+LAST_REVISED = "Dec. 18, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -72,39 +69,41 @@ log_file
 
 # %% [markdown]
 # # PART 1. Accurate numerical (2-reaction) solution
-# modeled with two mass-action reactions, and explicit accounting of the reaction intermediate
+# #### modeled with two mass-action reactions, and explicit accounting of the reaction intermediate.  
+# We are given all 3 parameters `k1F`, `k1R` and `k2F` - so we have the option to pursue this finer model.
 
 # %%
 
 # %%
-# Specify, and assign colors to, the reaction Product and Intermediary
-chem_data = SpeciesRegistry(ids=["P", "ES*"], plot_color=["green", "red"])
+# Specify, and assign colors to, the reaction Product and Intermediate
+species_data_1 = SpeciesRegistry(ids=["P", "ES*"], plot_color=["green", "red"])
 
-# Enzyme (here we also specify a name)
-chem_data.add_single_species(name="Adenosine deaminase", species_id="E", plot_color="violet")
+# Enzyme
+species_data_1.add_single_species(name="Adenosine deaminase", species_id="E", plot_color="violet", annotation="FREE (unbound) enzyme")
 
-# Substrate (here we also specify a name)
-chem_data.add_single_species(name="2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine", species_id="S", plot_color="darkturquoise")
+# Substrate
+species_data_1.add_single_species(name="2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine", species_id="S", plot_color="darkturquoise", annotation="FREE (unbound) substrate")
 
-chem_data.as_dataframe()
+species_data_1.as_dataframe()
 
 # %%
 
 # %% [markdown]
-# ### Specify the Kinetic Parameters
+# ## Set Up the Reaction
 
 # %% [markdown]
-# Source: *page 16 of "Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023*
+# Source of the Kinetic Parameters: *page 16 of "Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023*
 
 # %%
-sim_1 = ReactionSimulator(species_registry=chem_data, method="RK45",
-                          history_frequency=10)
+sim_1 = ReactionSimulator(species_registry=species_data_1, 
+                          method="RK45",
+                          history_frequency=1)
 
 # %%
 # Here we model the enzymatic reaction with a "single substrate mechanism", i.e.  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
 sim_1.add_reaction(reactants=["S", "E"], products=["P", "E"],
-                reaction_model="single substrate mechanism",
-                kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49.})
+                   reaction_model="single substrate mechanism",
+                   kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49.})
 
 sim_1.describe_reactions()
 
@@ -120,10 +119,9 @@ IFrame(log_file, width=1200, height=800)         # You may also open the above l
 # %% [markdown]
 # ### Set the initial concentrations of all the chemicals;  
 # ### in the scenario we're exploring, there's LITTLE ENZYME relative to initial substrate concentration  
-# In the follow-up experiments `enzyme_1_b` and `enzyme_1_c`, the enzyme concentration gets progressively increased.
 
 # %%
-S0 = 0.20  # Units are M
+S0 = 0.2    # Units are M
 E0 = 0.01
 
 # %%
@@ -134,43 +132,87 @@ sim_1.describe_state()
 sim_1.describe_reactions()   # Now that we have set concentrations, we can view the half-times of each reaction
 
 # %% [markdown]
-# ### Notice how the completion with the reaction intermediary (derived reaction 1) is about an order of magnitude faster than the generation of the product from the intermediary
+# #### Notice how the timescale producing the reaction intermediary (derived reaction 1) is about twice as fast as the generation of the product from the intermediate
 
 # %%
 
 # %% [markdown]
-# ### Advance the reactions to near-completion
+# ### Advance the reactions a tiny initial step, at high precision
 
 # %%
 # Perform the reactions
-sim_1.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
+sim_1.single_compartment_react(duration=0.05, rtol=1e-7, atol=1e-10)
 
 # %%
 sim_1.get_history()
 
 # %%
 sim_1.plot_history(show_intervals=True,
-                   title_prefix="Small amount of E relative to S(0)")
-
-# %%
-# Highlight a detail about the initial buildup of ES
-sim_1.plot_history(title_prefix="DETAIL at early times",
-                range_x=[0, 2], range_y=[0, 0.015])
+                   title_prefix="EARLY reaction times")
 
 # %% [markdown]
-# #### Notice how the bound enzyme `ES*` (red) quickly builds up at the very beginning, from time 0 to roughly 0.01 ... and that, in the longer term, the enzyme returns to its unbound state `E`
+# #### In the combined plots, it looks like nothing is happening during this small reaction duration... but zooming in on the reaction intermediate `ES*` shows it stabilizing after a very-fast small buildup, and the enzyme `E` also stabilizing after a small dip
 
 # %%
-# Save up the plot of [P], for later comparisons
-P_conc_run_1 = sim_1.plot_history(species="P")
+sim_1.plot_history(species="ES*",
+                   title_prefix="EARLY reaction times")
+
+# %%
+sim_1.plot_history(species="E",
+                   title_prefix="EARLY reaction times")
+
+# %%
+
+# %% [markdown]
+# ### Let's now advance the reaction to near-completion
+# We'll use less stringent precision, and fewer saved history points
+
+# %%
+sim_1.enable_history(frequency=20)
+
+# %%
+sim_1.single_compartment_react(duration=89.95, rtol=1e-4, atol=1e-7)    # We're advancing to final time = 90 sec
+
+# %%
+sim_1.plot_history(show_intervals=True,
+                   title_prefix="Accurate 2-reaction simulation")
+
+# %% [markdown]
+# ### Let's again take a much closer look at `[ES*]` and `[E]` over their very narrow value ranges - but this time across the entire long simulation
+
+# %%
+sim_1.plot_history(species="ES*")
+
+# %% [markdown]
+# ### Notice that the max concentration of the enzyme-substrate complex is about 235 microMolar; we'll come back to this number at the very end.  
+# The fast buildup in `[ES*]` we saw in the early part of the run, can now be seen decaying back to 0 over the much-longer time span
+
+# %%
+sim_1.plot_history(species="E")
+
+# %% [markdown]
+# The tiny initial dip in `[E]` very slowly reverts to the initial concentration of the enzyme
+
+# %%
+# Save up the plot of of the Product trajectory, for comparisons
+P_conc_run_1 = sim_1.plot_history(species="P", colors="green")
 P_conc_run_1
+
+# %%
+sim_1.get_history(t_start=0.04, t_end=2)    
+# Here we can see the handover between the two runs at time = 0.05 sec (far less history kept in the 2nd one)
+
+# %%
+sim_1.get_history()
+
+# %%
 
 # %%
 
 # %% [markdown]
 # ### What is the rate of production of the final reaction product `P`?   
 # One could take the numerical derivative (gradient) of the time values of [P] - but no need to!  **Reaction rates are computed in the course of the simulation, and stored in a rate-history dataframe**.  
-# #### Note that this enzymatic reaction - modeled as 2 mass-action reactions - has 2 rates
+# #### Note that this enzymatic reaction - modeled as 2 mass-action reactions - has 2 rates.
 
 # %%
 sim_1_rates = sim_1.get_rate_history()   # We'll be interested in rxn1_rate (the reaction that leads to `P`)
@@ -189,17 +231,19 @@ P_rate_run_1
 PlotlyHelper.plot_pandas(df=sim_1_rates, 
                          title="Reaction rate, dP/dt, over time (DETAIL at early times)",
                          x_var="SYSTEM TIME", fields="rxn1_rate", 
-                         range_x=[0,5], range_y=[0.01, 0.012])
+                         x_label="time", y_label="dP/dt",
+                         range_x=[0, 0.5], range_y=[0.01, 0.012])
 
 # %% [markdown]
-# As we saw earlier, the time it took for `ES` to build up was about 0.01  
-# **Ignoring the brief initial transient phase, the reaction rate starts at about 34.1**
+# As we saw earlier, the time it took for `ES` to build up was about 0.04   
+# **Ignoring the brief initial transient phase, the reaction rate starts at about 0.0115**
 
 # %%
 
 # %%
 
 # %% [markdown]
+# ---
 # ### Side note: alternatively, the time derivatives of the concentration of `P` could be computed numerically from the concentration trajectory of `P`
 
 # %%
@@ -214,24 +258,15 @@ P_history
 P_rates = np.gradient(P_history, t)   # A numpy array of dP/dt at the corresponding times in the Pandas series `t`
 
 # %%
-PlotlyHelper.plot_curves(x=t, y=P_rates, colors="brown")
+P_rate_run_1_alt = PlotlyHelper.plot_curves(x=t, y=P_rates, colors="blueviolet", x_label="time", y_label="dP/dt", title="Alternate computation of time derivatives")
+P_rate_run_1_alt
 
 # %%
+PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_1_alt])   # The 2 plots are essentially indistinguishable
 
 # %% [markdown]
-# ### Finally, let's look at the production rate of `P` as a function of [S]
-# First, we'll merge the concentration history and the rate history into a single dataframe
-
-# %%
-sim1_combined_history = sim_1.add_rate_to_conc_history(rate_name="rxn1_rate", new_rate_name="P_rate")
-sim1_combined_history
-
-# %%
-P_rate_vs_S_run_1 = PlotlyHelper.plot_pandas(df=sim1_combined_history, x_var="S", fields="P_rate",
-                                             title="Reaction rate, dP/dt, as a function of Substrate concentration",
-                                             y_label="dP/dt", legend_header="Rates",
-                                             colors="orange")
-P_rate_vs_S_run_1
+# ### END of Side note
+# ---
 
 # %%
 
@@ -243,20 +278,35 @@ P_rate_vs_S_run_1
 # %% [markdown]
 # for background reference, see:  https://vallance.chem.ox.ac.uk/pdfs/KineticsLectureNotes.pdf (p. 20)
 
-# %%
-# We use the "slower" preset for the variable steps, 
-# a conservative option prioritizing accuracy over speed
-sim_2 = ReactionSimulator(species_registry=chem_data, method="RK45",
-                          history_frequency=1)
+# %% [markdown]
+# ### We could simple re-use the species data from earlier; but we re-define it, to emphasize that:  
+# 1. The reaction intermediate ES* is no longer modeled
+# 2. The state variable for the enzyme `E` now represents the TOTAL concentration (free + bound)
 
-# Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
-#       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
+# %%
+# Specify, and assign colors to, the reaction Product and Intermediary
+species_data_2 = SpeciesRegistry(ids=["P"], plot_color=["green"])
+
+# Enzyme
+species_data_2.add_single_species(name="Adenosine deaminase", species_id="E", plot_color="violet", 
+                             annotation="TOTAL enzyme (free + bound)")
+
+# Substrate
+species_data_2.add_single_species(name="2,6-Diamino-9-β-D-deoxyribofuranosyl-9-H-purine", species_id="S", plot_color="darkturquoise", 
+                             annotation="FREE (unbound) substrate")
+
+species_data_2.as_dataframe()
+
+# %%
+sim_2 = ReactionSimulator(species_registry=species_data_2, method="RK45",
+                          history_frequency=1)
 
 # %%
 # Here we use the "michaelis menten" kinetic model
 sim_2.add_reaction(reactants=["S", "E"], products=["P", "E"],
                    reaction_model="michaelis menten",
-                   kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49.})
+                   kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49.})   
+                   # kM and kcat, the parameters for this models, can be derived from our given parameters, and  will get automatically computed
 
 sim_2.describe_reactions()
 
@@ -264,7 +314,7 @@ sim_2.describe_reactions()
 
 # %%
 # Note that kcat = k2_F
-# Let's manually verify the value of kM
+# Let's manually verify the value of kM from the above printout
 (49. + 100.) / 18.
 
 # %%
@@ -280,27 +330,31 @@ initial_rxn_rate = rxn.rate(conc_dict={"S": S0, "E": E0})    #  (vmax * S0) / (k
 initial_rxn_rate
 
 # %% [markdown]
-# Not too far from the value of about 34.1 we saw earlier...   
-# To keep in mind that the initial part of the reaction is affected by transients
+# Not too far from the value of about 0.0115 we saw earlier in the plots...   
 
 # %%
 
 # %% [markdown]
-# ### Initialize concentrations, and advance the reactions to near-completion
+# ### Initialize concentrations
 
 # %%
 sim_2.set_conc(conc={"S": S0, "E": E0})
-sim_2.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
+
+# %% [markdown]
+# ### Advance the reaction to near-completion
 
 # %%
-sim_2.get_history()    # Notice that this simulation mode doesn't touch the concentrations of `ES*`
+sim_2.single_compartment_react(duration=90, rtol=1e-6, atol=1e-9)
+
+# %%
+sim_2.get_history()    # Notice that this simulation mode doesn't touch the concentrations of `E`
 
 # %%
 sim_2.plot_history(show_intervals=True,
-                title_prefix="Small amount of E relative to S(0)")
+                  title_prefix="Michaelis-Menten model")
 
 # %%
-# Save up the plot of [P], for comparisons
+# Save up the plot of the product [P], for comparisons
 P_conc_run_2 = sim_2.plot_history(species="P", colors="greenyellow")
 P_conc_run_2
 
@@ -323,27 +377,12 @@ P_rate_run_2
 
 # %%
 
-# %% [markdown]
-# ### Again, let's look at the production rate of `P` as a function of [S]
-# Like before, we'll merge the concentration history and the rate history into a single dataframe
-
-# %%
-sim2_combined_history = sim_2.add_rate_to_conc_history(rate_name="rxn0_rate", new_rate_name="P_rate")
-sim2_combined_history
-
-# %%
-P_rate_vs_S_run_2 = PlotlyHelper.plot_pandas(df=sim2_combined_history, x_var="S", fields="P_rate",
-                                             title="Reaction rate, dP/dt, as a function of Substrate concentration",
-                                             y_label="dP/dt", legend_header="Rates",
-                                             colors="greenyellow")
-P_rate_vs_S_run_2
-
 # %%
 
 # %%
 
 # %% [markdown]
-# # Comparisons
+# # PART 3. Comparisons
 
 # %%
 PlotlyHelper.combine_plots(fig_list=[P_conc_run_1, P_conc_run_2], 
@@ -351,7 +390,7 @@ PlotlyHelper.combine_plots(fig_list=[P_conc_run_1, P_conc_run_2],
                            title="Product concentration as a function of time", legend_title="Model")
 
 # %% [markdown]
-# ## The match is quite good
+# ## The match is quite good : the two lines are practically indistinguishable
 
 # %%
 
@@ -366,142 +405,43 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2],
 # %%
 
 # %%
-PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten"],
-                           title="Rate of product production, dP/dt, as a function of Substrate concentration", legend_title="Model")
 
 # %% [markdown]
-# ## The Michaelis-Menten model is remarkably accurate EXCEPT at the very early times of the reaction (the large values of `S`), which is the brief initial transient phase when `ES` builds up from zero
-
-# %% [markdown]
-# Let's recall that our reactions started with [S]=20  
-# Virtually overlapped plots, except at the very right! (very early times, when [S] is greater than about 19)
+# ## SUMMARY : Excellent accuracy, as expected. 
+# As we saw in the earlier plots, quasi-steady-state concentration establishes itself very early on, relative to the timescale of the overall reaction...  
+# and only a puny fraction of the initial substrate is sequestered during the initial transient.  
+# #### The following advisory function spells it out in more detail:
 
 # %%
-
-# %% [markdown]
-# ## SUMMARY : The good accuracy is as expected, because the kinetic parameters of this reaction satisfy all the Michaelis-Menten assumptions:
-# 1. `[E] << [S]` 
-# 2. `k1_reverse >> k2_forward`
-
-# %%
+rxn.model.recommend_michaelis_menten(conc={"S": S0, "E": E0})
 
 # %%
 
 # %%
 
 # %% [markdown]
-# # PART 3. Comparing the results to the Morrison model
+# # PART 4. Apply a Morrison correction?
 
 # %% [markdown]
-# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, we'll test out an alternative **Morrison** approach, which is expected to perform better than the **Michaelis-Menten** model when the Enzyme concentration isn't so small.  
-# But, in this scenario, we only have small amounts of enzyme - and we'll see below that no significant improvement is gained by switching model.
+# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, Life123 also implements an alternative **Morrison** approach, which is expected to perform better than the **Michaelis-Menten** model under some circumstances, such as high Enzyme concentrations relative to the substrate.    
+# But, in our scenario, we only have small amounts of enzyme - and, furthermore, we've seen how extremeley accurate the Michaelis-Menten model has turned out to be in this case.
+# #### The following advisory spell out in more detail why no significant improvement is gained by switching model.
 
 # %%
-# We use the "slower" preset for the variable steps, 
-# a conservative option prioritizing accuracy over speed
-sim_3 = ReactionSimulator(species_registry=chem_data, method="RK45",
-                          history_frequency=1)
+rxn.model.recommend_morrison(conc={"S": S0, "E": E0})
 
-# Note: we're making reference to the previously-defined set of species stored in `chem_data`, 
-#       but in this kinetic model, the intermediate ES* is not represented as a separate state variable
+# %% [markdown]
+# ### Indeed, we saw in one of the earlier plots that the max concentration of the enzyme-substrate complex was about 235 microMolar.
 
-# %%
-# Here we again use the "michaelis menten" kinetic model, but this time with the `use_morrison` flag set
-sim_3.add_reaction(reactants=["S", "E"], products=["P", "E"],
-                reaction_model="michaelis menten",
-                kinetic_parameters = {"k1_F": 18., "k1_R": 100., "k2_F": 49., "use_morrison": True})
-
-sim_3.describe_reactions()
+# %% [markdown]
+# ## In future experiments, we'll explore scenarios (such as with very high enzyme concentrations relative to substrate) where the Morrison model out-performs the uncorrected Michaelis-Menten.  
+# Under those circumstances, one may set the `use_morrison` flag, as follows:  
+# add_reaction(reactants=["S", "E"], products=["P", "E"],  
+# &ensp;&emsp;&emsp;&emsp;&emsp;&emsp; reaction_model="michaelis menten",  
+# &ensp;&emsp;&emsp;&emsp;&emsp;&emsp; kinetic_parameters = { ..., **"use_morrison": True**}  
+# )
 
 # %% [markdown]
 # Note the `use_morrison = True` among the kinetic parameters
-
-# %%
-
-# %% [markdown]
-# ### Initialize concentrations, and advance the reactions to near-completion
-
-# %%
-sim_3.set_conc(conc={"S": S0, "E": E0})
-sim_3.single_compartment_react(duration=90, rtol=1e-4, atol=1e-7)
-
-# %%
-sim_3.plot_history(show_intervals=True,
-                title_prefix="Small amount of E relative to S(0)")
-
-# %%
-# Save up the plot of [P], for comparisons
-P_conc_run_3 = sim_3.plot_history(species="P", colors="crimson")
-P_conc_run_3
-
-# %% [markdown]
-# #### Again, we're putting together a set of 3 plots, like before..
-
-# %%
-sim3_rates = sim_3.get_rate_history()  # This time, the simulator operated on just 1 reactions
-#sim3_rates
-
-# %%
-P_rate_run_3 = PlotlyHelper.plot_pandas(df=sim3_rates, 
-                                        title="Reaction rate, dP/dt, over time",
-                                        x_var="SYSTEM TIME", fields="rxn0_rate", 
-                                        x_label="time", y_label="dP/dt",
-                                        colors="violet")
-P_rate_run_3
-
-# %%
-sim3_combined_history = sim_3.add_rate_to_conc_history(rate_name="rxn0_rate", new_rate_name="P_rate")
-#sim3_combined_history
-
-# %%
-P_rate_vs_S_run_3 = PlotlyHelper.plot_pandas(df=sim3_combined_history, x_var="S", fields="P_rate",
-                                             title="Reaction rate, dP/dt, as a function of Substrate concentration",
-                                             y_label="dP/dt", legend_header="Rates",
-                                             colors="gray")
-P_rate_vs_S_run_3
-
-# %%
-
-# %%
-
-# %% [markdown]
-# # 3-way Comparisons
-
-# %%
-PlotlyHelper.combine_plots(fig_list=[P_conc_run_1, P_conc_run_2, P_conc_run_3], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten", "Michaelis-Menten (Morrison)"],
-                           title="Product concentration as a function of time", legend_title="Model")
-
-# %% [markdown]
-# ## The match is quite good
-# ### In particular, it's often hard to separate "Michaelis-Menten (Morrison)" from "Accurate 2-reaction"
-
-# %%
-
-# %%
-PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2, P_rate_run_3], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten", "Michaelis-Menten (Morrison)"],
-                           title="Rate of product production, dP/dt, as a function of time", legend_title="Model")
-
-# %% [markdown]
-# ### The Morrison model appears to be mildly better than the Michaelis-Menten one, but only at the early reaction times (you'll need to zoom in!) 
-
-# %%
-
-# %%
-PlotlyHelper.combine_plots(fig_list=[P_rate_vs_S_run_1, P_rate_vs_S_run_2, P_rate_vs_S_run_3], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten", "Michaelis-Menten (Morrison)"],
-                           title="Rate of product production, dP/dt, as a function of Substrate concentration", legend_title="Model")
-
-# %% [markdown]
-# ### In this plot, Morrison is actually a little less good than the original Michaelis-Menten
-
-# %%
-
-# %% [markdown]
-#
-# #### Given the minimal enhancements from the Morrison method, why even bother with it?  
-# In the two experiments, `enzyme_2` and `enzyme_3`, we'll see how the Morrison model becomes progressively better than Michaelis-Menten at increasingly higher amounts of enzyme.
 
 # %%

@@ -2630,18 +2630,24 @@ class ReactionSimulator:
 
 
 
-    def enable_history(self, kind="all", frequency=1, chem_labels=None, take_snapshot=False) -> None:
+    def enable_history(self, kind="all", frequency=1, species=None, take_snapshot=False) -> None:
         """
         Request history capture, with the specified parameters.
         If history was already enabled, this function can be used to alter its capture parameters.
 
-        :param kind:            [OPTIONAL] Allowed values are "all" (default),
-                                    "conc" (concentration history), and "rate" (reaction rate history)
-        :param frequency:       [OPTIONAL] How often to capture a snapshot of the data
-                                    (default: at every simulation cycle)
-        :param chem_labels:     [OPTIONAL] List of chemicals to include in the history;
-                                    if None (default), include them all.
-        :param take_snapshot:   If True, a snapshot of the system's current configuration is added to the history
+        :param kind:
+                [OPTIONAL] Allowed values are:
+                        - "all" (default),
+                        - "conc" (concentration history)
+                        - "rate" (reaction rate history)
+        :param frequency:
+                [OPTIONAL] How often to capture a snapshot of the data
+                (default: at every simulation cycle)
+        :param species:
+                [OPTIONAL] List of the id's of the species to include in the history;
+                if None (default), include them all.
+        :param take_snapshot:
+                If True, a snapshot of the system's current configuration is added to the history
 
         :return:                None
         """
@@ -2649,12 +2655,12 @@ class ReactionSimulator:
             "enable_history(): argument `kind` must be either 'all' or 'conc' or 'rate'"
 
         if kind in ["all", "conc"]:
-            self.conc_history.enable_history(frequency=frequency, chem_labels=chem_labels)
+            self.conc_history.enable_history(frequency=frequency, chem_labels=species)
             if take_snapshot:
                 self.capture_conc_snapshot()
 
         if kind in ["all", "rate"]:
-            self.rate_history.enable_history(frequency=frequency, chem_labels=chem_labels)
+            self.rate_history.enable_history(frequency=frequency, chem_labels=species)
             if take_snapshot:
                 self.capture_rate_snapshot()
 
@@ -2943,7 +2949,7 @@ class ReactionSimulator:
                 Note: it's still possible to zoom out, and see the excluded portion
         :param range_y:
                 [OPTIONAL] list of the form [y_min, y_max], to initially show only a part of the y values.
-                Note: it's still possible to zoom out, and see the excluded portion
+                Note: it's still possible to zoom out interactively, and see the excluded portion
         :param y_label:
                 [OPTIONAL] Caption to use for the y-axis.
                 By default, the name in `the chemicals` argument, in square brackets, if only 1 chemical,
