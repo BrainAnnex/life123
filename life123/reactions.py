@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, asdict
 from life123.stoichiometry import Stoichiometry
 from life123.thermodynamics import ThermoDynamics
 from life123.species_registry import SpeciesRegistry
-from life123.kinetics import MassAction_Model, MichaelisMenten_Model, Custom_Model
+from life123.kinetics import MassAction_Model, MichaelisMenten_Model, OrderedBiBi_Model, Custom_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.units import show_standard_units, convert, K, C
 
@@ -490,38 +490,6 @@ class SimulationReaction:
 
 #############################################################################################
 
-class Reconciler:
-    # Experimental   TODO: was phased out in favor of ReactionDefinition.reconcile_thermodynamics_kinetics()
-
-    @staticmethod
-    def reconcile(thermodynamics_data, model):
-        """
-        If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
-
-        :param thermodynamics_data:
-        :param model:
-        :return:
-        """
-        #TODO: maybe just pass `K_standard` as arg, in lieu of `thermodynamics_data`
-
-        if thermodynamics_data.K_standard is None:
-            return      # Nothing to do
-
-        if model.supports_equilibrium_constant:
-            if model.K_c is not None:
-                # Check for inconsistency
-                assert math.isclose(model.K_c, thermodynamics_data.K_standard), \
-                       "conflict between thermodynamic value K_standard and kinetic value K"
-            else:
-                # Enrich the kinetic data, from thermodynamic values
-                # This will also update other values derivable from it
-                model.set_parameters(parameters={"K_c":thermodynamics_data.K_standard}, derived_pars={"K_c"})
-
-
-
-
-#############################################################################################
-
 
 class ReactionCompiler_MassAction:
     @staticmethod
@@ -728,6 +696,24 @@ class ReactionCompiler_SingleSubstrateMechanism:
 
         return (r1, r2)
 
+
+
+class ReactionCompiler_OrderedBiBi:
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
+               species_registry=None, analytic_solution_family=None):
+        """
+
+        :param stoichiometry:
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :return:
+        """
+        pass
 
 
 
