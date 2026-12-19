@@ -603,9 +603,9 @@ class ReactionCompiler_MichaelisMenten:
     -- kM + kcat
     -- ES* intermediate eliminated (i.e. not represented)
 
-    More details under "class MichaelisMenten_Model"
+    More details under the class `MichaelisMenten_Model`
 
-    SEE ALSO:  class ReactionCompiler_SingleSubstrateMechanism
+    SEE ALSO:  class `ReactionCompiler_SingleSubstrateMechanism`
     """
     @staticmethod
     def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
@@ -816,8 +816,9 @@ class ReactionModelRegistry:
     REGISTERED_REACTION_MODELS = \
         {
             "mass action": ReactionCompiler_MassAction,
-            "michaelis menten": ReactionCompiler_MichaelisMenten,
             "single substrate mechanism": ReactionCompiler_SingleSubstrateMechanism,
+            "michaelis menten": ReactionCompiler_MichaelisMenten,
+            "ordered bi-bi": ReactionCompiler_OrderedBiBi,
             "custom": ReactionCompiler_Custom
         }
 
@@ -894,8 +895,9 @@ class ReactionDefinition:
         | S -> P, MM mechanism, with kcat, kM        | one                | one                      |
         | E+S ⇌ ES -> E+P , with kF_1, kR_1 and kF_2 | one                | two                      |
         | ordered Bi-Bi                              | one                | several                  |
-        | ping-pong Bi-Bi (2 substrates, 2 products) | one                | several                  |
+        |*ping-pong Bi-Bi (2 substrates, 2 products) | one                | several                  |
 
+    (*) Not yet implemented
     """
 
     def __init__(self, reactants :str|list, products :str|list,
@@ -932,12 +934,14 @@ class ReactionDefinition:
                 if False, an Exception is raised if encountering un-registered species.
                 Default is False
         :param reaction_model:
-                [OPTIONAL] Primarily meant for the kinetics.
-                Allowed values are "mass action", "michaelis menten",
-                "single substrate mechanism", "custom" - as detailed
-                in class ReactionModelRegistry.
-                If not provided, it default to "mass action" if the reaction
-                seems to be elementary from its stoichiometry and kinetic_parameters.
+                [OPTIONAL] To handle the reaction the kinetics.
+                Allowed values are (as detailed in class ReactionModelRegistry):
+                    - "mass action"
+                    - "michaelis menten",
+                    - "single substrate mechanism"
+                    - "custom"
+                If not provided, it defaults to "mass action" if the reaction
+                seems to be an elementary one, from its stoichiometry and kinetic_parameters.
 
         :param name:
                 [OPTIONAL] An arbitrary string to attach to this reaction
@@ -1079,9 +1083,10 @@ class ReactionDefinition:
 
     def _build_model(self) -> None:
         """
-        Process the kinetic data
+        Look up the appropriate "reaction compiler" class, based on `self.reaction_model`,
+        and invoke its get_compiler_class() method
 
-        :return:                    None
+        :return:    None
         """
         # Look up the appropriate "reaction compiler"
         #print(f"reaction_model: {self.reaction_model!r}")    # EXAMPLE: 'mass action'
