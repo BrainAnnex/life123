@@ -698,11 +698,26 @@ class ReactionCompiler_SingleSubstrateMechanism:
 
 
 
+
+
 class ReactionCompiler_OrderedBiBi:
+    """
+    Compile the experimental coarse-grained ordered Bi-Bi model
+    """
+
     @staticmethod
     def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
-               species_registry=None, analytic_solution_family=None):
+               species_registry=None, analytic_solution_family=None)-> tuple:
         """
+        Build one simulation reaction using `OrderedBiBi_Model`.
+
+        The model accepts exactly two unit-stoichiometry substrates, two
+        unit-stoichiometry products, and one catalyst. Substrate order is
+        inherited from the order of reactants in the parsed stoichiometry.
+
+        This is a direct, coarse-grained model: no enzyme-bound intermediate
+        species are generated. The current rate law is irreversible and does
+        not use `thermodynamics_data` to derive an equilibrium constant.
 
         :param stoichiometry:
         :param kinetic_parameters:
@@ -712,8 +727,24 @@ class ReactionCompiler_OrderedBiBi:
         :param species_registry:
                 Object of type "SpeciesRegistry", with info about all the registered species
         :return:
+                A one-element tuple containing a `SimulationReaction`
         """
-        pass
+        if kinetic_parameters is None:
+            kinetic_parameters = {}
+
+        model = OrderedBiBi_Model(stoichiometry=stoichiometry)
+        model.set_parameters(parameters=kinetic_parameters)
+
+        sim_rxn = SimulationReaction(
+            model=model,
+            stoichiometry=stoichiometry,
+            source_object=source_object,
+            derivation="direct",
+            analytic_solution_family=analytic_solution_family,
+        )
+        return (sim_rxn,)
+
+
 
 
 
@@ -880,7 +911,7 @@ class ReactionDefinition:
         | A + B -> C,   mass action                  | one                | one                      |
         | S -> P, MM mechanism, with kcat, kM        | one                | one                      |
         | E+S ⇌ ES -> E+P , with kF_1, kR_1 and kF_2 | one                | two                      |
-        | ordered Bi-Bi                              | one                | several                  |
+        | ordered Bi-Bi (coarse-grained)             | one                | one                      |
         |*ping-pong Bi-Bi (2 substrates, 2 products) | one                | several                  |
 
     (*) Not yet implemented
@@ -925,6 +956,9 @@ class ReactionDefinition:
                     - "mass action"
                     - "michaelis menten",
                     - "single substrate mechanism"
+                    - "ordered bi-bi" (EXPERIMENTAL): a coarse-grained, irreversible initial-rate
+                            model for two substrates and two products, with one enzyme catalyst; the
+                            first listed reactant is the first substrate to bind.
                     - "custom"
                 If not provided, it defaults to "mass action" if the reaction
                 seems to be an elementary one, from its stoichiometry and kinetic_parameters.
@@ -1069,8 +1103,22 @@ class ReactionDefinition:
 
     def _build_model(self) -> None:
         """
-        Look up the appropriate "reaction compiler" class, based on `self.reaction_model`,
-        and invoke its get_compiler_class() method
+        Compile this user-level reaction (which we refer to as a "reaction definition")
+        into simulation-level reactions.
+
+        Look up the compiler class registered for `self.reaction_model`, then invoke its
+        `compile()` method with this reaction definition's stoichiometry, kinetic and
+        thermodynamic parameters, species registry, and provenance object.
+
+        The compiler contract is shared by all reaction models:
+        return a tuple of `SimulationReaction` objects.
+        A simple or coarse-grained model will commonly return a one-element tuple;
+        a compiler for an explicit multi-step mechanism
+        may return several simulation reactions, potentially after registering
+        intermediate species.
+
+        The returned tuple is stored in `self.sim_reactions`. No model-specific
+        kinetic calculations belong in this method.
 
         :return:    None
         """

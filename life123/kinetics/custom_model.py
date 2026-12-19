@@ -2,13 +2,6 @@ from __future__ import annotations      # To facilitate type annotations
 import math
 
 
-class OrderedBiBi_Model:
-    pass    # TODO
-
-class PingPongBiBi_Model:
-    pass    # TODO
-
-
 
 class Custom_Model:
     name = "custom"
