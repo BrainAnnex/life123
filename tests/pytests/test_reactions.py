@@ -901,7 +901,6 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
 
 
 
-
     # Add a reaction with thermodynamic data;
     # the reverse reaction rate will get computed from the thermodynamic data
     rxn_defn = ReactionDefinition(reactants=["A"], products=[(2, "B")], species_registry=sr, autoregister_species=True,
@@ -919,11 +918,32 @@ def test_CONSTRUCTOR_ReactionDefinition_4():
     assert rxn_defn.thermodynamics.derived_pars == {"delta_G", "K_standard"}
 
     sim_rxn = rxn_defn.sim_reactions[0]
-    assert math.isclose(sim_rxn.model.K_c, 1.046134699475)        # From thermodynamics
+    assert math.isclose(sim_rxn.model.K_c, 1.046134699475)      # From thermodynamics
     assert math.isclose(sim_rxn.model.kF, 10)
     assert math.isclose(sim_rxn.model.kR, 9.5589984779)         # 10. / 1.046134699475
-    assert sim_rxn.model.reversible == True
+    assert sim_rxn.model.reversible
     assert sim_rxn.model.derived_pars == {'K_c', 'kR', 'reversible'}
+
+
+def test_CONSTRUCTOR_ReactionDefinition_5():
+    rxn_defn = ReactionDefinition(id=50, reactants=["R1", "R2", "Enz"], products=["P1", "P2", "Enz"],
+                                  species_registry=SpeciesRegistry(), autoregister_species=True,
+                                  reaction_model="ordered bi-bi",
+                                  kinetic_parameters={"kcat": 4, "K_A": 2, "K_B": 3})
+
+    assert rxn_defn.id == 50
+    assert len(rxn_defn.sim_reactions) == 1
+    sim_rxn = rxn_defn.sim_reactions[0]
+
+    assert sim_rxn.model.name == "ordered bi-bi"
+    assert not sim_rxn.model.supports_equilibrium_constant
+    assert sim_rxn.model.ALLOWED_PARAMETERS == {"kcat", "K_A", "K_B"}
+
+    assert sim_rxn.get_kinetic_parameters() == {'kcat': 4, 'K_A': 2, 'K_B': 3,
+                                                'Substrate A (binds first)': 'R1', 'Substrate B (binds second)': 'R2',
+                                                'Enzyme': 'Enz',
+                                                'Product P': 'P1', 'Product Q': 'P2'}
+    assert sim_rxn.model.derived_pars == set()
 
 
 

@@ -21,6 +21,10 @@ class OrderedBiBi_Model:
     are retained as reaction metadata, but do not enter this irreversible
     initial-rate expression.
 
+    IMPORTANT: The overall reaction is:  A + B + E -> P + Q + E ;
+               to be noted that the relative positioning of `A` and `B` matters in
+               this model :  `A` is taken to be the species that binds to the enzyme first.
+
     The enzyme concentration supplied to `rate()` is the total active
     enzyme concentration, E_total = [E] + [EA] + [EAB].
 
@@ -29,17 +33,17 @@ class OrderedBiBi_Model:
         v = kcat * E_total * [A] * [B]
             / (K_A * K_B + K_B * [A] + [A] * [B])
 
-    K_A is the dissociation constant for A binding to free E; K_B is the
-    dissociation constant for B binding to EA.  Both have concentration
-    units.  kcat has inverse-time units.
+    K_A is the dissociation constant for A binding to free E;
+    K_B is the dissociation constant for B binding to EA.
+    Both have concentration units.  kcat has inverse-time units.
 
     Limitations (intentional for this experimental prototype):
-      * only 1:1:1:1 substrate/product stoichiometry is supported;
-      * exactly one enzyme catalyst is required;
+      * only 1:1:1:1 substrate/product stoichiometry is supported
+      * exactly one enzyme catalyst is required
       * substrate order is significant and follows the reactant order in the
-        supplied stoichiometry;
+        supplied stoichiometry
       * reverse kinetics, product inhibition, and detailed thermodynamic
-        constraints are not implemented;
+        constraints are not implemented
       * enzyme-bound intermediates are not represented explicitly.
 
     This is a deliberately minimal rapid-equilibrium model, not a general
@@ -51,6 +55,7 @@ class OrderedBiBi_Model:
     ALLOWED_PARAMETERS = frozenset({"kcat", "K_A", "K_B"})
 
 
+
     def __init__(self, stoichiometry):
         """Create the model and identify its substrates, products, and enzyme.
 
@@ -58,9 +63,9 @@ class OrderedBiBi_Model:
         stoichiometric coefficients equal to one.  E is represented in
         `stoichiometry.catalysts`, not in its signed reaction vector.
         """
-        self.kcat: float | None = None
-        self.K_A: float | None = None
-        self.K_B: float | None = None
+        self.kcat: float | None = None      # Catalytic turnover rate
+        self.K_A: float | None = None       # Dissociation constant for first substrate binding
+        self.K_B: float | None = None       # Dissociation constant for second substrate binding
         self.derived_pars: set[str] = set()
         self.stoichiometry = stoichiometry
 

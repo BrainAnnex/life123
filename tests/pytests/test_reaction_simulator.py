@@ -1592,7 +1592,6 @@ def test_single_step_single_rxn_2():
     assert compare_pandas(df_expected, df)
 
 
-
     # Re-start with a fresh Diagnostics object; this time we'll take an EXCESSIVE step size
     diagnostics = Diagnostics(reactions=reaction_registry, species_index_map=ind)
 
@@ -2505,6 +2504,25 @@ def test_forward_euler_single_rxn_3():
     incr_dict, rate = ReactionSimulator.forward_euler_single_rxn(rxn=sim_rxn, conc_init=initial_conc, delta_time=dt)
     assert rate == 50      # 80 - 2. * 5 * 3
     assert incr_dict == {'A': -5, 'B': -5, 'C': 5, 'D': 5}      # 50 * 0.1 = 5
+
+
+def test_forward_euler_single_rxn_4():
+    rxn_defn = ReactionDefinition(id=50, reactants=["R1", "R2", "Enz"], products=["P1", "P2", "Enz"],
+                                  species_registry=SpeciesRegistry(), autoregister_species=True,
+                                  reaction_model="ordered bi-bi",
+                                  kinetic_parameters={"kcat": 4, "K_A": 2, "K_B": 3})
+
+    sim_rxn = rxn_defn.sim_reactions[0]
+
+    initial_conc = {"R1": 6.0, "R2": 5.0, "Enz": 0.5}
+    dt = 0.01
+
+    incr_dict, rate = ReactionSimulator.forward_euler_single_rxn(rxn=sim_rxn, conc_init=initial_conc, delta_time=dt)
+    #print(incr_dict)
+    assert math.isclose(rate, 60.0 / 54.0)      # 1.11111111111111
+    expected_dict = {'R1': -0.01111111111111111, 'R2': -0.01111111111111111,
+                     'P1': 0.01111111111111111, 'P2': 0.01111111111111111}
+    assert compare_dicts(d1=incr_dict, d2=expected_dict)
 
 
 

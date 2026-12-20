@@ -1887,8 +1887,8 @@ class ReactionSimulator:
 
 
 
-    def single_step_single_rxn(self, increment_vector, delta_time,
-                                rxn, rxn_index) -> float:
+    def single_step_single_rxn(self, increment_vector :np.array, delta_time :float,
+                                rxn, rxn_index :int) -> float:
         """
         Update the Numpy array passed as the argument `increment_vector`.
 
@@ -2027,7 +2027,9 @@ class ReactionSimulator:
     def dispatcher_single_rxn(self, rxn, conc_init :dict, delta_time :float) -> Tuple[dict, float]:
         """
         Dispatch to the appropriate ODE solver for this single reaction,
-        based on the object variable self.method
+        based on the object variable `self.method`.
+
+        Only Life123-supplied solvers ("forward_euler", "heun" and "analytic") are covered.
 
         If the requested method is "analytic", but no analytic solver is available
         for this reaction type, then fall back to "forward_euler" for this reaction
@@ -2212,10 +2214,15 @@ class ReactionSimulator:
         Simulate the given reaction, over the specified single time step,
         using the "forward Euler" method
 
-        :param rxn:         The "SimulationReaction" object for this reaction
-        :param conc_init:   A dictionary of initial concentrations for all the species involved
-        :param delta_time:  The duration of the single time step to take
-        :return:            The pair (increment_dict_single_rxn, rxn_rate)
+        :param rxn:
+                The "SimulationReaction" object for this reaction
+        :param conc_init:
+                A dictionary of initial concentrations for all the species involved;
+                catalysts, if any, are EXCLUDED
+        :param delta_time:
+                The duration of the single time step to take
+        :return:
+                The pair (increment_dict_single_rxn, rxn_rate)
         """
         # Compute the reaction rate ("velocity"), at the current system concentrations, for this reaction
         rate_initial = rxn.model.rate(conc_dict = conc_init)    # Rate at start of time step
@@ -2239,7 +2246,8 @@ class ReactionSimulator:
                                     for species in all_species}
 
         # TODO: maybe raise an "ExcessiveTimeStepHard" Exception, if any of the delta_conc
-        #       components would make its final concentration negative
+        #       components would make its final concentration negative.
+        #       Review where to best place this responsibility
 
         return (delta_conc, rate_initial)
 

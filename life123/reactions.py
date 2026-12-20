@@ -938,9 +938,11 @@ class ReactionDefinition:
 
         :param reactants:
                 A string or list of pairs (stoichiometry, species id),
+                including enzyme if applicable,
                 or simplified terms in various formats; for details, see above
         :param products:
                 A string or list of pairs (stoichiometry, species id),
+                including enzyme if applicable,
                 or simplified terms in various formats; for details, see above
 
         :param species_registry:
