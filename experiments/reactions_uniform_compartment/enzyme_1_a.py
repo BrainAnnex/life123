@@ -49,7 +49,7 @@
 # ### TAGS :  "uniform compartment", "numerical", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 19, 2026"
+LAST_REVISED = "Dec. 20, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -529,5 +529,10 @@ rxn.model.compute_product_half_time(conc={"S": S0, "E": E0})
 # We can predict the overall product-formation half-time analytically, using the `compute_product_half_time()` function, as done above.  
 #
 # TAKE-HOME POINT: Individual reaction half-times characterize the individual reaction steps; they should not be confused with the timescale of the complete, coupled reaction system.
+
+# %% [markdown]
+# For more information:  
+# * Wharton, C.W. & Szawelski, R.J. (1982). Half-time analysis of the integrated Michaelis equation. Biochemical Journal, 203, 351–360 
+#
 
 # %%

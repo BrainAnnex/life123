@@ -20,18 +20,23 @@ class MichaelisMenten_Model:
     while the underlying mechanistic rate constants k1_F, k1_R, and k2_F
     are unknown or are deliberately not being modeled explicitly.
 
+    ENZYME -
     The enzyme species supplied to this model represents the TOTAL
-    concentration of active enzyme available to this reaction:
+    concentration of active enzyme available to this reaction
+    (free + bound):
         E_total = [E] + [ES*]
-    It therefore does NOT represent the instantaneous concentration
-    of free enzyme E.
+    Therefore, the simulator state variable for the enzyme concentration
+    does NOT represent the instantaneous concentration of free enzyme E.
 
+    SUBSTRATE -
     The substrate concentration has a different interpretation depending
-    on the selected formulation:
+    on the selected formulation; the classical Michaelis–Menten formulation
+    and the Morrison formulation use *different meanings*
+    for the substrate concentration supplied to the model:
 
     - Classical Michaelis-Menten:
       The supplied substrate concentration represents FREE substrate [S].
-      If the tracked substrate pool represents total unconverted substrate,
+      If the simulator-tracked substrate pool represents the total unconverted substrate,
       this implicitly relies on the free-substrate approximation:
           [S] ~= S_total, where S_total = [S] + [ES*]
 
@@ -49,7 +54,7 @@ class MichaelisMenten_Model:
 
     The Morrison formulation relaxes the free-substrate approximation,
     making it useful when enzyme binding can account for a significant
-    fraction of the total substrate pool. It still uses a quasi-steady-state
+    fraction of the total substrate pool.  It still uses a quasi-steady-state
     treatment of the intermediate, rather than explicitly simulating
     its transient dynamics.
 
@@ -692,19 +697,22 @@ class MichaelisMenten_Model:
         for the current species concentrations.
 
         Uses either:
-            - Classical Michaelis-Menten kinetics
+            - Classical Michaelis-Menten kinetics, if use_morrison=False or not defined
             - The Morrison model, if use_morrison=True
 
-        The enzyme concentration represents total enzyme:
+        In either model, the enzyme concentration represents TOTAL enzyme:
             E_tot = [E] + [ES]
 
-        Likewise, the substrate concentration supplied
-        in `conc_dict` represents total substrate:
-            S_tot = [S] + [ES]
+        HOWEVER, the substrate concentration supplied
+        in `conc_dict` represents different concepts depending in the model formulation:
+            - If using Classical Michaelis-Menten kinetics, [S] represents the FREE (unbound) substrate
+            - If using the Morrison correction, [S] represents the total substrate:  S_tot = [S] + [ES*]
 
         :param conc_dict:
                 A dict of concentrations,
-                for Substrate ("S"), total Enzyme ("E") and Product ("P")
+                for Substrate ("S"), Product ("P"), and TOTAL Enzyme ("E")
+                IMPORTANT: [S] has a different intepretation depending on whether the `use_morrison=False`
+                           option is employed; see notes above
                 EXAMPLE: {"S": 0.8, "E": 0.01, "P": 0.3}
         :return:
                 Instantaneous reaction rate, at the above concentrations
