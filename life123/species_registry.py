@@ -101,6 +101,9 @@ class Species:
     plot_color: str = ""                                    # For available names, see colors.py
                                                             #       EXAMPLES: "darkorange" , "d07a19"
 
+    # TODO: add a new field, `simulator_notes`
+    #       EXAMPLES: "S":  simulator_notes="Represents free substrate concentration"
+    #                 "E": simulator_notes="Represents total active enzyme concentration"
 
     # PRIVATE fields
     _initialized: bool = field(init=False, default=False, repr=False)   # Indicative of whether the construction of this dataclass

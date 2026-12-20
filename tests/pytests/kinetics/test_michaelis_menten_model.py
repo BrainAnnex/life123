@@ -595,3 +595,40 @@ def test_advisories_do_not_modify_model_parameters():
 
     assert mm.get_parameters() == original_parameters
     assert mm.derived_pars == original_derived
+
+
+
+def test_compute_product_half_time():
+
+    mm = _new_michaelis_menten_model_minimal()
+
+    # Malcata's kinetic parameters (see experiment enzyme_1_a)
+    mm.set_parameters({
+        "k1_F": 18.,
+        "k1_R": 100.,
+        "k2_F": 49.
+    })
+
+    # Initial concentrations (M)
+    result = mm.compute_product_half_time(
+        conc={"S": 0.2, "E": 0.01}
+    )
+
+    # Independently calculated expected half-time (seconds)
+    assert result == pytest.approx(11.9137108734, rel=1e-9)
+
+
+def test_compute_product_half_time_rejects_morrison():
+    # To protect the restriction against using this formula with Morrison
+    mm = _new_michaelis_menten_model_minimal()
+
+    mm.set_parameters({
+        "kM": 149. / 18.,
+        "kcat": 49.,
+        "use_morrison": True
+    })
+
+    with pytest.raises(NotImplementedError):
+        mm.compute_product_half_time(
+            conc={"S": 0.2, "E": 0.01}
+        )

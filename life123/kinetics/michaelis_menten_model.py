@@ -615,7 +615,7 @@ class MichaelisMenten_Model:
         print("\nSupplied initial concentrations:")
         print(f"  Total substrate (S_total) : {S_tot:.4g} M")
         print(f"  Total enzyme   (E_total) : {E_tot:.4g} M")
-        print(f"  Michaelis constant (kM)  : {kM:.4g}")
+        print(f"  Michaelis constant (kM)  : {kM:.4g} M")
 
         print("\nDimensionless indicator:")
         print("  epsilon = E_total / (S_total + kM)")
@@ -631,10 +631,9 @@ class MichaelisMenten_Model:
                 "  The dimensionless indicator is sufficiently small."
             )
             print(
-                "  This suggests that the enzyme-substrate complex "
-                "can approach its quasi-steady-state concentration "
-                "without consuming a significant fraction \n"
-                "  of the initial substrate during the initial transient."
+                "  This suggests that the standard quasi-steady-state approximation is appropriate: \n"
+                "  the enzyme-substrate complex can establish its quasi-steady-state concentration "
+                "while sequestering only a small fraction of the initial substrate pool."
             )
             print(
                 "  The standard Michaelis-Menten approximation is "
@@ -1043,3 +1042,111 @@ class MichaelisMenten_Model:
         :return:
         """
         return kcat / kM
+
+
+
+    def compute_product_half_time(self, conc: dict) -> float:
+        """
+        Compute the time required for half of the initial substrate
+        to be converted into product, using the integrated classical
+        Michaelis-Menten equation.
+
+        Formula:
+            t_half = (S0/2 + kM * ln(2)) / Vmax
+
+        where:
+            Vmax = kcat * E_total
+
+        CAUTION: this calculation uses the classical Michaelis-Menten formulation;
+                 it is NOT applicable to the Morrison formulation.
+
+        Assumptions:
+            - Classical Michaelis-Menten kinetics (NOT Morrison).
+            - Constant total active enzyme concentration.
+            - Irreversible product formation.
+            - Single-substrate, single-product reaction.
+            - No significant initial enzyme-substrate complex.
+            - No product inhibition or competing reactions.
+
+        :param conc:
+                Dictionary of INITIAL concentrations, containing:
+                    self.S : Initial FREE substrate concentration (S0)
+                    self.E : Total active enzyme concentration (E_total)
+
+        :return:
+                Predicted product-formation half-time.
+                The returned time uses the time units implied by kcat.
+        """
+
+        if self.use_morrison:
+            raise NotImplementedError(
+                "MichaelisMenten_Model.compute_product_half_time(): "
+                "The integrated formula currently supports only "
+                "classical Michaelis-Menten kinetics."
+            )
+
+        if self.kM is None or self.kcat is None:
+            raise ValueError(
+                "MichaelisMenten_Model.compute_product_half_time(): "
+                "Both kM and kcat must be specified."
+            )
+
+        if not isinstance(conc, dict):
+            raise TypeError("`conc` must be a dictionary.")
+
+        try:
+            S0 = conc[self.S]
+            E_total = conc[self.E]
+        except KeyError as e:
+            raise KeyError(
+                f"Missing initial concentration for species {e.args[0]!r}."
+            ) from e
+
+
+        # Validate numerical inputs
+        for name, value in (
+            ("S0", S0),
+            ("E_total", E_total),
+            ("kM", self.kM),
+            ("kcat", self.kcat)
+        ):
+            if isinstance(value, bool) or not isinstance(
+                    value, (int, float, np.integer, np.floating)):
+                raise TypeError(f"{name} must be numeric.")
+
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite.")
+
+        S0 = float(S0)
+        E_total = float(E_total)
+        kM = float(self.kM)
+        kcat = float(self.kcat)
+
+        if S0 <= 0:
+            raise ValueError("Initial substrate concentration S0 must be positive.")
+
+        if E_total <= 0:
+            raise ValueError("Total enzyme concentration must be positive.")
+
+        if kM <= 0 or kcat <= 0:
+            raise ValueError("Both kM and kcat must be positive.")
+
+        """
+        Notes about the derivation:
+        
+        Starting with the classical Michaelis–Menten rate equation:
+        
+            -d S/d t = V_max S / (k_M + S)
+            
+        Integration gives:
+        
+            t = ( S0 - S + k_M ln(S0/S) ) / V_max
+            
+        For half-conversion, set S = S0/2
+        
+        This is based on the classical Michaelis–Menten formulation, not the Morrison alternative.
+        """
+
+        Vmax = kcat * E_total
+
+        return (S0 / 2 + kM * math.log(2)) / Vmax

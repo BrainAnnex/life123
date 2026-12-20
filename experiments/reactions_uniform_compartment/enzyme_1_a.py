@@ -14,10 +14,16 @@
 
 # %% [markdown]
 # # **Enzyme Kinetics**
-# ### An _accurate numerical solution_ of an enzymatic reaction `E + S <-> ES* -> E + P` is computed - and then it gets compared to the **Michaelis-Menten model** approximation.  
 #
-# The **"Morrison"** correction is briefly investigated.  
-# Real-life kinetic parameters are being used.  
+# We numerically simulate the explicit two-step enzymatic mechanism `E + S <-> ES* -> E + P`  
+# using two mass-action reactions, with explicit accounting for the reaction intermediate.
+#
+# We then compare the results with the standard **Michaelis–Menten** model, which eliminates the intermediate through a quasi-steady-state approximation.
+#
+# Finally, we examine whether the alternative **Morrison** formulation, which accounts for enzyme-bound substrate, is likely to offer a meaningful improvement under the chosen conditions.
+#
+# Literature-reported kinetic parameters are used.
+#
 # #### Scenario with a **_small amount of Enzyme_**, relative to the initial Substrate concentration.
 
 # %% [markdown]
@@ -32,10 +38,18 @@
 # Source of kinetic parameters:  *page 16 of "Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023*
 
 # %% [markdown]
+# Note: The substrate used here is a modified purine nucleoside, serving as an alternative substrate for adenosine deaminase.  
+# The canonical substrates of `adenosine deaminase` (ADA) are adenosine and 2'-deoxyadenosine. However, 2,6-diaminopurine nucleosides are also documented alternative substrates of this enzyme.  
+# Here we focuses on substrate turnover rather than complete chemical stoichiometry; other reaction by-products are omitted.  
+# References:
+# * https://www.researchgate.net/publication/14770234_Alternative_substrates_for_calf_intestinal_adenosine_deaminase_A_pre-steady-state_kinetic_analysis
+# * https://www.mathnet.ru/rus/mendc2866
+
+# %% [markdown]
 # ### TAGS :  "uniform compartment", "numerical", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 18, 2026"
+LAST_REVISED = "Dec. 19, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -68,7 +82,7 @@ log_file
 # %%
 
 # %% [markdown]
-# # PART 1. Accurate numerical (2-reaction) solution
+# # PART 1. Explicit two-reaction numerical simulation  
 # #### modeled with two mass-action reactions, and explicit accounting of the reaction intermediate.  
 # We are given all 3 parameters `k1F`, `k1R` and `k2F` - so we have the option to pursue this finer model.
 
@@ -124,6 +138,10 @@ IFrame(log_file, width=1200, height=800)         # You may also open the above l
 S0 = 0.2    # Units are M
 E0 = 0.01
 
+# %% [markdown]
+# Note: our initial values of 0.2 M substrate and 0.01 M enzyme are very concentrated. In particular, 10 mM enzyme is a very high protein concentration.  
+# These are arbitrary values chosen for this test simulation, and not meant to represent a typical physiological or experimental mixture.
+
 # %%
 sim_1.set_conc(conc={"S": S0, "E": E0})      # SMALL amount of enzyme `E`, relative to substrate `S`
 sim_1.describe_state()
@@ -132,7 +150,11 @@ sim_1.describe_state()
 sim_1.describe_reactions()   # Now that we have set concentrations, we can view the half-times of each reaction
 
 # %% [markdown]
-# #### Notice how the timescale producing the reaction intermediary (derived reaction 1) is about twice as fast as the generation of the product from the intermediate
+# #### The calculated half-times of the two individual reaction steps suggest that the reversible binding reaction proceeds about *twice* as rapidly as the catalytic conversion of the intermediate into product.
+#
+# These are REACTION-SPECIFIC half-time estimates; the actual transient dynamics of `ES*` in the complete mechanism depend on both reactions operating simultaneously. We'll see below that the half-time of the product production is *orders of magnitude slower* , at 11.9 sec.  The final section, Part 5, discusses why...
+
+# %%
 
 # %%
 
@@ -175,7 +197,7 @@ sim_1.single_compartment_react(duration=89.95, rtol=1e-4, atol=1e-7)    # We're 
 
 # %%
 sim_1.plot_history(show_intervals=True,
-                   title_prefix="Accurate 2-reaction simulation")
+                   title_prefix="Explicit 2-reaction simulation (RK45)")
 
 # %% [markdown]
 # ### Let's again take a much closer look at `[ES*]` and `[E]` over their very narrow value ranges - but this time across the entire long simulation
@@ -193,10 +215,16 @@ sim_1.plot_history(species="E")
 # %% [markdown]
 # The tiny initial dip in `[E]` very slowly reverts to the initial concentration of the enzyme
 
+# %% [markdown]
+# #### Save up the plot of the Product trajectory, for later comparisons
+
 # %%
-# Save up the plot of of the Product trajectory, for comparisons
 P_conc_run_1 = sim_1.plot_history(species="P", colors="green")
 P_conc_run_1
+
+# %% [markdown]
+# ### TIME-SCALE : the Product concentration varies from 0 to about 0.2 ; therefore, the half-time is when [P] = 0.1   
+# Zooming in on the plot, one can see that it happens when t is approx. **11.9 sec** .  Why such a *very long time scale* , compared to the millisecond half-times of the individual reactions?  Part 5, at the end, discusses why... 
 
 # %%
 sim_1.get_history(t_start=0.04, t_end=2)    
@@ -210,7 +238,7 @@ sim_1.get_history()
 # %%
 
 # %% [markdown]
-# ### What is the rate of production of the final reaction product `P`?   
+# ### What is the **rate of production** of the final reaction product `P`?   
 # One could take the numerical derivative (gradient) of the time values of [P] - but no need to!  **Reaction rates are computed in the course of the simulation, and stored in a rate-history dataframe**.  
 # #### Note that this enzymatic reaction - modeled as 2 mass-action reactions - has 2 rates.
 
@@ -223,7 +251,7 @@ sim_1_rates
 P_rate_run_1 = PlotlyHelper.plot_pandas(df=sim_1_rates, 
                                         title="Reaction rate, dP/dt, over time",
                                         x_var="SYSTEM TIME", fields="rxn1_rate", 
-                                        x_label="time", y_label="dP/dt")
+                                        x_label="time", y_label="dP/dt (M/s)")
 P_rate_run_1
 
 # %%
@@ -231,11 +259,11 @@ P_rate_run_1
 PlotlyHelper.plot_pandas(df=sim_1_rates, 
                          title="Reaction rate, dP/dt, over time (DETAIL at early times)",
                          x_var="SYSTEM TIME", fields="rxn1_rate", 
-                         x_label="time", y_label="dP/dt",
+                         x_label="time", y_label="dP/dt (M/s)",
                          range_x=[0, 0.5], range_y=[0.01, 0.012])
 
 # %% [markdown]
-# As we saw earlier, the time it took for `ES` to build up was about 0.04   
+# As we saw earlier, the time it took for `ES*` to build up was about 0.04   
 # **Ignoring the brief initial transient phase, the reaction rate starts at about 0.0115**
 
 # %%
@@ -258,7 +286,7 @@ P_history
 P_rates = np.gradient(P_history, t)   # A numpy array of dP/dt at the corresponding times in the Pandas series `t`
 
 # %%
-P_rate_run_1_alt = PlotlyHelper.plot_curves(x=t, y=P_rates, colors="blueviolet", x_label="time", y_label="dP/dt", title="Alternate computation of time derivatives")
+P_rate_run_1_alt = PlotlyHelper.plot_curves(x=t, y=P_rates, colors="blueviolet", x_label="time", y_label="dP/dt (M/s)", title="Alternate computation of time derivatives")
 P_rate_run_1_alt
 
 # %%
@@ -284,7 +312,7 @@ PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_1_alt])   # The 2 
 # 2. The state variable for the enzyme `E` now represents the TOTAL concentration (free + bound)
 
 # %%
-# Specify, and assign colors to, the reaction Product and Intermediary
+# Specify, and assign colors to, the reaction Product and Intermediate
 species_data_2 = SpeciesRegistry(ids=["P"], plot_color=["green"])
 
 # Enzyme
@@ -371,7 +399,7 @@ sim2_rates
 P_rate_run_2 = PlotlyHelper.plot_pandas(df=sim2_rates, 
                                         title="Reaction rate, dP/dt, over time",
                                         x_var="SYSTEM TIME", fields="rxn0_rate", 
-                                        x_label="time", y_label="dP/dt",
+                                        x_label="time", y_label="dP/dt (M/s)",
                                         colors="navy")
 P_rate_run_2
 
@@ -386,21 +414,35 @@ P_rate_run_2
 
 # %%
 PlotlyHelper.combine_plots(fig_list=[P_conc_run_1, P_conc_run_2], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten"],
+                           line_labels=["Explicit 2-reaction", "Michaelis-Menten"],
                            title="Product concentration as a function of time", legend_title="Model")
 
 # %% [markdown]
-# ## The match is quite good : the two lines are practically indistinguishable
+# ## The match is quite good : the two curves are practically indistinguishable
 
 # %%
 
 # %%
 PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2], 
-                           line_labels=["Accurate 2-reaction", "Michaelis-Menten"],
+                           line_labels=["Explicit 2-reaction", "Michaelis-Menten"],
                            title="Rate of product production, dP/dt, as a function of time", legend_title="Model")
 
 # %% [markdown]
 # ## In our scenario, the Michaelis-Menten model is remarkably accurate EXCEPT at the very early times of the reaction, which is the brief initial transient phase when `ES` builds up from zero
+
+# %%
+# Let's magnify the early portion
+PlotlyHelper.combine_plots(fig_list=[P_rate_run_1, P_rate_run_2], 
+                           line_labels=["Explicit 2-reaction", "Michaelis-Menten"],
+                           title="Rate of product production, dP/dt, as a function of time: EARLY TRANSIENT PHASE", 
+                           legend_title="Model", 
+                           xrange=[0, 0.05])
+
+# %% [markdown]
+# The above magnification of the EARLY TRANSIENT phase highlights the **salient difference between the two models** :  
+# - Explicit mechanism: product formation initially starts at zero because `ES*` is initially zero.
+# - Standard Michaelis-Menten: product formation starts immediately at approximately 0.01156 M/s.
+# - After the rapid transient, around 0.04 sec, the two rates become very similar.
 
 # %%
 
@@ -423,9 +465,17 @@ rxn.model.recommend_michaelis_menten(conc={"S": S0, "E": E0})
 # # PART 4. Apply a Morrison correction?
 
 # %% [markdown]
-# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, Life123 also implements an alternative **Morrison** approach, which is expected to perform better than the **Michaelis-Menten** model under some circumstances, such as high Enzyme concentrations relative to the substrate.    
-# But, in our scenario, we only have small amounts of enzyme - and, furthermore, we've seen how extremeley accurate the Michaelis-Menten model has turned out to be in this case.
-# #### The following advisory spell out in more detail why no significant improvement is gained by switching model.
+# #### Following section 7.1 of _"Analysis of Enzyme Reaction Kinetics, Vol. 1", by F. Xavier Malcata, Wiley, 2023_, Life123 also implements the **Morrison** (total-QSSA) formulation.  
+#
+# Unlike standard Michaelis–Menten kinetics, this formulation accounts algebraically for substrate sequestered in the enzyme-substrate complex `ES*`. It can provide a better approximation when the enzyme-bound fraction represents a significant portion of the total substrate pool.  
+#
+# This situation can arise at relatively high enzyme concentrations, although the Michaelis constant also plays an important role.  
+#
+# The Morrison formulation still uses a quasi-steady-state treatment of the intermediate; it does not explicitly simulate the initial transient of ES* formation.
+
+# %% [markdown]
+# In our scenario, we only have small amounts of enzyme - and, furthermore, we've seen how extremely accurate the Michaelis-Menten model has turned out to be in this case.
+# #### The following advisory explains why switching to the Morrison formulation is unlikely to provide a significant improvement in this particular scenario.
 
 # %%
 rxn.model.recommend_morrison(conc={"S": S0, "E": E0})
@@ -436,12 +486,48 @@ rxn.model.recommend_morrison(conc={"S": S0, "E": E0})
 # %% [markdown]
 # ## In future experiments, we'll explore scenarios (such as with very high enzyme concentrations relative to substrate) where the Morrison model out-performs the uncorrected Michaelis-Menten.  
 # Under those circumstances, one may set the `use_morrison` flag, as follows:  
+#
+# ```python
 # add_reaction(reactants=["S", "E"], products=["P", "E"],  
-# &ensp;&emsp;&emsp;&emsp;&emsp;&emsp; reaction_model="michaelis menten",  
-# &ensp;&emsp;&emsp;&emsp;&emsp;&emsp; kinetic_parameters = { ..., **"use_morrison": True**}  
+#              reaction_model="michaelis menten",  
+#              kinetic_parameters = { HERE_YOUR_OTHER_PARAMETERS , "use_morrison": True}  
 # )
+# ```
 
 # %% [markdown]
 # Note the `use_morrison = True` among the kinetic parameters
+
+# %% [markdown]
+# If you use the Morrison option, please keep in mind an important distinction: in the standard Michaelis–Menten formulation, `S` represents **free** substrate. By contrast, in the Morrison formulation, `S` represents **total** unconverted substrate, including the fraction bound to enzyme.
+#
+# In our present scenario, these initial concentrations coincide because the enzyme-substrate complex is initially zero.
+
+# %%
+
+# %%
+
+# %% [markdown]
+# # PART 5. Time Scales
+
+# %% [markdown]
+# #### We saw earlier that the half-time of product formation is about 11.9 sec ; it can be computed as follows:
+
+# %%
+rxn.model.compute_product_half_time(conc={"S": S0, "E": E0})
+
+# %% [markdown]
+# ### A surprising difference in timescales
+#
+# Although the individual reaction steps have half-times measured in milliseconds, the overall conversion of substrate into product takes roughly 12 seconds. Why?
+#
+# The key is that enzyme-substrate binding is reversible: **many binding events end with dissociation rather than product formation.**  
+#
+# Furthermore, our substrate concentration (0.2 M) is much smaller than the Michaelis constant (8.278 M). **The enzyme is therefore mostly unoccupied** : only about 2.4% (0.2/8.278) of the total enzyme is substrate-bound at the initial quasi-steady-state occupancy.
+#
+# Consequently, the overall reaction operates in the low-substrate regime, where its rate is approximately proportional to substrate concentration. The effective rate of substrate depletion is much slower than the individual reaction rates might suggest.
+#
+# We can predict the overall product-formation half-time analytically, using the `compute_product_half_time()` function, as done above.  
+#
+# TAKE-HOME POINT: Individual reaction half-times characterize the individual reaction steps; they should not be confused with the timescale of the complete, coupled reaction system.
 
 # %%
