@@ -10,56 +10,74 @@ class MichaelisMenten_Model:
         E + S <-> ES* -> E + P
 
     The intermediate ES* is NOT represented as a separate state variable;
-    its dynamics are eliminated through the Michaelis-Menten approximation.
+    its concentration is eliminated algebraically through a
+    quasi-steady-state approximation.
 
-    This model may be less accurate during initial transients,
-    or whenever the transient dynamics or concentration of ES* itself are important.
+    This model is primarily intended for situations where the
+    available kinetic parameters are kM (Michaelis constant) and
+    kcat (catalytic rate constant), while the underlying mechanistic
+    rate constants k1_F, k1_R and k2_F are unknown or are deliberately
+    not being modeled explicitly.
 
-    This model is primarily intended for cases where the available kinetic
-    parameters are kM (Michaelis constant) and kcat (catalytic rate constant),
-    while the underlying mechanistic rate constants k1_F, k1_R, and k2_F
-    are unknown or are deliberately not being modeled explicitly.
 
     ENZYME -
-    The enzyme species supplied to this model represents the TOTAL
-    concentration of active enzyme available to this reaction
-    (free + bound):
-        E_total = [E] + [ES*]
-    Therefore, the simulator state variable for the enzyme concentration
-    does NOT represent the instantaneous concentration of free enzyme E.
+    The enzyme species supplied to this model always represents the
+    TOTAL concentration of active enzyme (free + bound):
+        E_total = [E_free] + [ES*]
+    It therefore does NOT represent the instantaneous concentration
+    of free enzyme.
 
     SUBSTRATE -
-    The substrate concentration has a different interpretation depending
-    on the selected formulation; the classical Michaelis–Menten formulation
-    and the Morrison formulation use *different meanings*
-    for the substrate concentration supplied to the model:
+    The interpretation of the supplied substrate concentration depends
+    on the selected formulation:
 
-    - Classical Michaelis-Menten:
-      The supplied substrate concentration represents FREE substrate [S].
-      If the simulator-tracked substrate pool represents the total unconverted substrate,
-      this implicitly relies on the free-substrate approximation:
-          [S] ~= S_total, where S_total = [S] + [ES*]
+    1 - Classical Michaelis-Menten (parameter `use_morrison=False`):
+      The substrate concentration represents FREE substrate [S],
+      as used in the classical Michaelis-Menten rate equation.
 
-    - Morrison:
-      The supplied substrate concentration represents TOTAL substrate:
-          S_total = [S] + [ES*]
-      The bound substrate is accounted for algebraically, rather than
-      being neglected.
+      In this approximation, the enzyme-bound fraction of substrate
+      is assumed to be negligible, so free substrate approximates
+      the total unconverted substrate concentration.
 
-    The classical Michaelis-Menten formulation is based on the standard
-    quasi-steady-state assumption (sQSSA), under which the intermediate
-    ES* rapidly approaches a quasi-steady state following an initial
-    transient. A commonly cited condition is that enzyme concentration
-    be small relative to S_total + kM.
+    2 - Morrison / total-QSSA  (`use_morrison=True`):
+      The substrate concentration represents TOTAL unconverted
+      substrate:
+          S_total = [S_free] + [ES*]
 
-    The Morrison formulation relaxes the free-substrate approximation,
-    making it useful when enzyme binding can account for a significant
-    fraction of the total substrate pool.  It still uses a quasi-steady-state
-    treatment of the intermediate, rather than explicitly simulating
-    its transient dynamics.
+      The enzyme-bound fraction is accounted for algebraically,
+      using the total concentrations of substrate and enzyme.
+
+
+    Both formulations eliminate the explicit dynamics of ES*.
+    Neither reproduces the initial transient of intermediate formation.
+    For situations where these transient dynamics matter, the
+    underlying two-reaction mechanism should be simulated explicitly.
+
+
+    The CLASSICAL standard quasi-steady-state approximation (sQSSA),
+    under which the intermediate ES* rapidly approaches a quasi-steady state
+    following an initial transient,
+    is generally most appropriate when:
+        epsilon = E_total / (S0 + kM)   << 1
+    where S0 is the initial substrate concentration, and no
+    enzyme-substrate complex is initially present.
+
+    The MORRISON formulation can be useful when enzyme binding
+    sequesters a significant fraction of the total substrate pool.
+    This model relaxes the free-substrate approximation, but does not
+    automatically guarantee the validity of the quasi-steady-state
+    treatment.
 
     Is it worthwhile to use the Morrison formulation?  The advisory function
     recommend_morrison() provides a suggestion, and the reasoning behind.
+
+
+    See also:
+        * Segel (1988), On the Validity of the Steady State Assumption of Enzyme Kinetics
+            https://perso.ens-lyon.fr/russell.harmer/AIV/1988_Segel.pd
+
+        * Eilertsen, Schnell & Walcher (2024), The unreasonable effectiveness of the total quasi-steady state approximation, and its limitations.
+            https://pubmed.ncbi.nlm.nih.gov/38423205/
     """
     name = "Michaelis-Menten"
     supports_equilibrium_constant = False
@@ -69,7 +87,7 @@ class MichaelisMenten_Model:
 
         self.kM: float|None = None      # "Michaelis constant"
         self.kcat: float|None = None    # "Catalytic rate constant"
-                                        #  aka "Turnover number", or "Collective rate constant"
+                                        #  aka "Turnover number"
 
         # The three mechanistic constants
         self.k1_F: float|None = None
@@ -153,7 +171,8 @@ class MichaelisMenten_Model:
                                 externally (i.e. not directly supplied by the user)
         :return:                None
         """
-        # TODO: maybe warn if the customary Michaelis-Menten assumptions isn't satisfied: `k1_reverse >> k2_forward`
+        # TODO: maybe give an advisory about the presence (NOT necessary!), or otherwise,
+        #       of the rapid-equilibrium approximation : `k1_reverse >> k2_forward`
 
         if parameters is None:
             parameters = {}
@@ -365,7 +384,7 @@ class MichaelisMenten_Model:
 
                 derived_kM = (k1_R + k2_F) / k1_F
 
-                if derived_kM <= 0:     # TODO: this will never apply if we require k1_R and k2_F to both be positite
+                if derived_kM <= 0:     # TODO: this will never apply if we require k1_R and k2_F to both be positive
                     raise ValueError(
                         "MichaelisMenten_Model._harmonize_parameters(): "
                         "Derived kM must be strictly positive"
@@ -552,7 +571,7 @@ class MichaelisMenten_Model:
         if not isinstance(conc, dict):
             raise TypeError(
                 "MichaelisMenten_Model.recommend_michaelis_menten(): "
-                "`conc_dict` must be a dictionary."
+                "`conc` must be a dictionary."
             )
 
         try:
@@ -664,8 +683,9 @@ class MichaelisMenten_Model:
             )
             print(
                 "\n  RECOMMENDATION: Consider explicitly simulating "
-                "the enzyme-substrate mechanism, or evaluating a "
-                "total-QSSA (Morrison) formulation."
+                "the enzyme-substrate mechanism. "
+                "The total-QSSA (Morrison) formulation may also be worth evaluating, "
+                "provided its own applicability is established."
             )
 
         print(
@@ -686,6 +706,8 @@ class MichaelisMenten_Model:
                 The total concentration of active enzyme available to this reaction
                 (corresponding to [E] + [ES*] in the underlying mechanistic model)
         :return:
+                Maximum reaction rate (Vmax) for the supplied total
+                enzyme concentration, calculated as kcat * E_tot
         """
         return self.kcat * E_tot
 
@@ -696,22 +718,22 @@ class MichaelisMenten_Model:
         Compute the instantaneous reaction rate,
         for the current species concentrations.
 
-        Uses either:
-            - Classical Michaelis-Menten kinetics, if use_morrison=False or not defined
-            - The Morrison model, if use_morrison=True
+        Uses classical Michaelis-Menten kinetics by default.
+        When `use_morrison=True`, uses the Morrison (total-QSSA)
+        formulation instead.
 
         In either model, the enzyme concentration represents TOTAL enzyme:
-            E_tot = [E] + [ES]
+            E_tot = [E] + [ES*]
 
         HOWEVER, the substrate concentration supplied
-        in `conc_dict` represents different concepts depending in the model formulation:
+        in `conc_dict` represents different concepts depending on the model formulation:
             - If using Classical Michaelis-Menten kinetics, [S] represents the FREE (unbound) substrate
             - If using the Morrison correction, [S] represents the total substrate:  S_tot = [S] + [ES*]
 
         :param conc_dict:
                 A dict of concentrations,
                 for Substrate ("S"), Product ("P"), and TOTAL Enzyme ("E")
-                IMPORTANT: [S] has a different intepretation depending on whether the `use_morrison=False`
+                IMPORTANT: [S] has a different interpretation depending on whether the `use_morrison=False`
                            option is employed; see notes above
                 EXAMPLE: {"S": 0.8, "E": 0.01, "P": 0.3}
         :return:
@@ -725,7 +747,7 @@ class MichaelisMenten_Model:
             )
 
         E_tot = conc_dict[self.E]       # Note: self.E represents E_tot in this model
-        S_conc = conc_dict[self.S]      # Note: self.S represents S_tot in this model
+        S_conc = conc_dict[self.S]      # Note: Interpretation depends on the selected formulation
 
         V_max = self.kcat * E_tot
 
@@ -748,22 +770,34 @@ class MichaelisMenten_Model:
 
     def rate_morrison(self, S_tot :float, E_tot :float, V_max :float) -> float:
         """
-        Based on the Morrison model.
-        Especially useful in scenarios with high concentrations of enzyme.
-        The arguments may also be Numpy arrays.
+        Compute the reaction rate using the Morrison (total-QSSA)
+        formulation.
 
-        NOTE: when Morrison is selected, the concentration supplied for self.S must represent total substrate,
-            including enzyme-bound substrate.
-            Since this coarse-grained model does not represent ES separately,
-            the concentration passed to the Morrison calculation must be interpreted accordingly.
+        This formulation accounts for substrate bound to enzyme,
+        rather than approximating total substrate as free substrate.
+
+        It is particularly useful when the enzyme-bound fraction
+        represents a significant portion of the total substrate pool.
+
+        NOTE: when Morrison is selected, the concentration supplied for `self.S`
+              must represent TOTAL unconverted substrate,
+              including enzyme-bound substrate.
+              Since this coarse-grained model does not represent ES* separately,
+              the concentration passed to the Morrison calculation must be interpreted accordingly.
 
         Reference: eqn 7.32 on page 124 of "Analysis of Enzyme Reaction Kinetics, Vol. 1",
                    by F. Xavier Malcata, Wiley, 2023
 
         :param S_tot:   The total concentration of free Substrate and Substrate bound to Enzyme
-                            (i.e. [S] + [ES])
-        :param E_tot:   Total Enzyme concentration (bound and unbound enzyme);
-                            at times referred to as E0
+                            (i.e. [S] + [ES*])
+        :param E_tot:
+            Total concentration of active enzyme, both free and
+            substrate-bound:
+                E_total = [E_free] + [ES*]
+
+            In a closed system with conserved enzyme, this equals
+            the initial total enzyme concentration E0.
+
         :return:        The corresponding reaction rate, in terms of production of the product P
         """
 
@@ -788,9 +822,12 @@ class MichaelisMenten_Model:
         Provide an advisory on whether to use the Morrison formulation,
         based on the estimated fraction of total substrate bound to enzyme.
 
-        The estimate uses the quadratic (total-substrate) formulation,
-        with the current kM and the supplied total substrate and enzyme
-        concentrations.
+        The estimate uses the algebraic enzyme-substrate-complex
+        concentration from the total-QSSA (Morrison) formulation.
+
+        It is an equilibrium-like quasi-steady-state estimate,
+        not a prediction of the actual transient concentration
+        of ES* during initial complex formation.
 
         A recommendation to use Morrison is made when the estimated
         fraction of substrate bound to enzyme meets or exceeds
@@ -833,7 +870,7 @@ class MichaelisMenten_Model:
         if not isinstance(conc, dict):
             raise TypeError(
                 "MichaelisMenten_Model.recommend_morrison(): "
-                "`conc_dict` must be a dictionary."
+                "`conc` must be a dictionary."
             )
 
         try:
@@ -922,7 +959,7 @@ class MichaelisMenten_Model:
         print("\nSupplied concentrations:")
         print(f"  Total substrate (S_total) : {S_tot:.4g} M")
         print(f"  Total enzyme   (E_total)  : {E_tot:.4g} M")
-        print(f"  Michaelis constant (kM)   : {self.kM:.4g}")
+        print(f"  Michaelis constant (kM)   : {self.kM:.4g} M")
 
         print("\nEstimated enzyme-substrate complex:")
         print(f"  [ES*]                 : {ES_estimated:.4g} M")
@@ -985,8 +1022,8 @@ class MichaelisMenten_Model:
         Compute and return the value for k1_forward, given kM, kcat and k1_reverse.
         Note that this is a linear affine transformation : k1_forward = k1_reverse * (1 / kM) + (kcat / kM)
 
-        :param kM:
-        :param kcat:
+        :param kM:          Michaelis constant
+        :param kcat:        Turnover number (or catalytic rate constant)
         :param k1_reverse:
         :param verbose:
         :return:
@@ -995,8 +1032,8 @@ class MichaelisMenten_Model:
 
         k1_forward = (k1_reverse + kcat) / kM
         if verbose:
-                K = k1_forward / k1_reverse
-                print(f"k1_forward: {k1_forward} , K (k1_f / k1_r) = {K}")
+                K_c = k1_forward / k1_reverse
+                print(f"k1_forward: {k1_forward} , K_c (k1_f / k1_r) = {K_c}")
 
         return k1_forward
 
@@ -1007,8 +1044,8 @@ class MichaelisMenten_Model:
         Compute and return the value for k1_reverse, given kM, kcat and k1_forward
         Note that this is a linear affine transformation : k1_reverse = k1_forward * kM  - kcat
 
-        :param kM:
-        :param kcat:
+        :param kM:          Michaelis constant
+        :param kcat:        Turnover number (or catalytic rate constant)
         :param k1_forward:
         :param verbose:
         :return:
@@ -1033,8 +1070,8 @@ class MichaelisMenten_Model:
             if np.allclose(k1_reverse, 0):
                 print (f"k1_reverse: {k1_reverse} , K (k1_f / k1_r) = INFINITE")
             else:
-                K = k1_forward / k1_reverse
-                print(f"k1_reverse: {k1_reverse} , K (k1_f / k1_r) = {K}")
+                K_c = k1_forward / k1_reverse
+                print(f"k1_reverse: {k1_reverse} , K_c (k1_f / k1_r) = {K_c}")
 
         return k1_reverse
 
@@ -1045,8 +1082,8 @@ class MichaelisMenten_Model:
         Return the minimum physically-possible value for k1_forward,
         for the given kinetic parameters kM and kcat
 
-        :param kM:
-        :param kcat:
+        :param kM:      Michaelis constant
+        :param kcat:    Turnover number (or catalytic rate constant)
         :return:
         """
         return kcat / kM
@@ -1058,6 +1095,10 @@ class MichaelisMenten_Model:
         Compute the time required for half of the initial substrate
         to be converted into product, using the integrated classical
         Michaelis-Menten equation.
+
+        The half-time is defined here as the time at which
+        half of the initial substrate concentration has been
+        converted into product.
 
         Formula:
             t_half = (S0/2 + kM * ln(2)) / Vmax
@@ -1072,7 +1113,7 @@ class MichaelisMenten_Model:
             - Classical Michaelis-Menten kinetics (NOT Morrison).
             - Constant total active enzyme concentration.
             - Irreversible product formation.
-            - Single-substrate, single-product reaction.
+            - Single-substrate, single-product mechanism with 1:1 conversion.
             - No significant initial enzyme-substrate complex.
             - No product inhibition or competing reactions.
 
