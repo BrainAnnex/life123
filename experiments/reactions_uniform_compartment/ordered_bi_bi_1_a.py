@@ -263,4 +263,59 @@ PlotlyHelper.plot_pandas(df=rates_2,
                          x_label="time", y_label="Rate (mM/s)")
 
 
+
+# %%
+
+# %%
+
+# %% [markdown]
+# # Part 3
+# ## A cautionary note about generic ODE solvers
+#
+# Part 1 used Life123's **chemistry-aware Heun solver** ; Part 2 uses SciPy's
+# **general-purpose RK45 solver.**  With the same reaction, kinetic parameters,
+# and initial concentrations, the two methods now produce very similar,
+# physically sensible trajectories.
+#
+# There is a lesson behind this apparent agreement.  Before we added a small
+# *domain guard* to `OrderedBiBi_Model.rate()`, RK45 could take the simulation
+# badly off course: NADH's **concentration became negative**, and the computed reaction rate
+# continued to drive the reaction forward.  The problem was caused by the behavior of
+# the rate equation when RK45 evaluated it at *intermediate trial states*
+# outside its physical domain.
+#
+# The rate law being used here is:
+#
+# `v = kcat * E_total * A * B / (K_A*K_B + K_B*A + A*B)`
+#
+# where `A` and `B` are the two substrate concentrations.  For nonnegative
+# concentrations, the denominator is positive.  But if a numerical solver
+# probes negative trial concentrations, the denominator can approach or cross
+# zero.  The formula is then being evaluated outside the domain for which this
+# model is intended, and can return misleading values.  In this example, that
+# allowed RK45 to cross into an unphysical branch without its usual local-error
+# estimate detecting the problem.
+#
+# We protected the rate calculation with this simple guard:
+#
+# ```python
+# if A_conc <= 0.0 or B_conc <= 0.0 or E_total <= 0.0:
+#     return 0.0
+# ```
+#
+# This prevents the rate law from being evaluated in that invalid region.  With
+# the guard in place, RK45 follows the expected trajectory and agrees closely
+# with the chemistry-aware Heun result.
+#
+# **The broader lesson:** general-purpose ODE solvers control numerical error;
+# they do not automatically enforce chemical admissibility.  A solver can
+# satisfy its own error tolerance while visiting an impossible intermediate
+# state.  Here, the model-level guard protects this particular rate law; it is
+# not a general guarantee that an external solver will preserve nonnegative
+# concentrations for every reaction model.  Life123's native Forward Euler
+# and Heun solvers provide an additional, solver-level safeguard by rejecting
+# inadmissible tentative steps and retrying with a smaller step when operating
+# in variable-step mode.
+
+
 # %%
