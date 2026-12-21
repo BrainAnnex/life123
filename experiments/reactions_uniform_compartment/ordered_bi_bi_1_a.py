@@ -11,6 +11,7 @@
 #     language: python
 #     name: python3
 # ---
+
 # %% [markdown]
 # # **Ordered Bi-Bi Enzyme Kinetics**
 # ### A minimalist demonstration of Life123's experimental, coarse-grained `ordered bi-bi` model.
@@ -26,14 +27,13 @@
 # **No explicit enzyme-bound intermediates are simulated.**  The model uses a
 # single coarse-grained rate law and is intentionally irreversible.
 #
-# **No frills!**  This experiment is intended as a quick-start demonstration;
+# This experiment is intended as a quick-start demonstration;
 # it is not a quantitative reconstruction of a particular LDH preparation.
-#
 # %% [markdown]
-# ### TAGS :  "quick-start", "uniform compartment", "enzymes", "ordered bi-bi", "experimental"
+# ### TAGS :  "quick-start", "uniform compartment", "enzymes"
 
 # %%
-LAST_REVISED = "Dec. 19, 2026"
+LAST_REVISED = "Dec. 20, 2026"
 LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 
 # %%
@@ -45,10 +45,10 @@ LIFE123_VERSION = "1.0.0rc9"     # Library version this experiment is based on
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
 # NOTE: If the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
-import life123
+from life123 import check_version, SpeciesRegistry, ReactionSimulator, PlotlyHelper
 
 # %%
-life123.check_version(LIFE123_VERSION)    # To check compatibility
+check_version(LIFE123_VERSION)    # To check compatibility
 
 # %% [markdown]
 # ## Initialize the System
@@ -56,10 +56,10 @@ life123.check_version(LIFE123_VERSION)    # To check compatibility
 # %%
 # Instantiate the simulator and specify the chemical species.
 # Concentrations in this experiment are expressed in mM.
-chem_data = life123.SpeciesRegistry(ids=["NADH", "Pyruvate", "NAD+", "Lactate", "LDH"])
+chem_data = SpeciesRegistry(ids=["NADH", "Pyruvate", "NAD+", "Lactate", "LDH"])
 
-# Use SciPy's adaptive RK45 integrator for this short demonstration.
-rs = life123.ReactionSimulator(species_registry=chem_data, method="RK45")
+# Use SciPy's adaptive RK45 integrator for this short demonstration
+sim = ReactionSimulator(species_registry=chem_data, method="RK45")
 
 # %% [markdown]
 # ## Define the ordered Bi-Bi reaction
@@ -93,12 +93,12 @@ kinetic_parameters = {
     "K_B": 0.055       # mM; illustrative second-binding dissociation constant
 }
 
-rs.add_reaction(reactants=["NADH", "Pyruvate", "LDH"],
+sim.add_reaction(reactants=["NADH", "Pyruvate", "LDH"],
                 products=["NAD+", "Lactate", "LDH"],
                 reaction_model="ordered bi-bi",
                 kinetic_parameters=kinetic_parameters)
 
-rs.describe_reactions()
+sim.describe_reactions()
 
 # %% [markdown]
 # ## Set the initial concentrations
@@ -116,8 +116,8 @@ initial_concentrations = {
     "LDH": 0.00005      # mM (0.05 uM = 50 nM total active enzyme)
 }
 
-rs.set_conc(initial_concentrations)
-rs.describe_state()
+sim.set_conc(initial_concentrations)
+sim.describe_state()
 
 # %%
 # Inspect the initial rate predicted by the model's coarse-grained equation.
@@ -131,14 +131,18 @@ kcat = kinetic_parameters["kcat"]
 initial_rate = kcat * E_total * A0 * B0 / (K_A * K_B + K_B * A0 + A0 * B0)
 print(f"Initial rate: {initial_rate:.4f} mM/s")
 
+# %%
+
 # %% [markdown]
 # ## Run the reaction
 
 # %%
-rs.single_compartment_react(duration=25.0)
+sim.single_compartment_react(duration=200, rtol=1e-4, atol=1e-7)
 
 # %%
-rs.get_history()
+sim.get_history()
+
+# %%
 
 # %% [markdown]
 # ## Plot the concentration changes
@@ -147,8 +151,21 @@ rs.get_history()
 # produced in a 1:1 ratio.  The catalyst concentration remains unchanged.
 
 # %%
-rs.plot_history(show_intervals=True,
-                title_prefix="LDH: NADH + pyruvate -> NAD+ + lactate")
+sim.plot_history(show_intervals=True,
+                title_prefix="Catalyzed by LDH (lactate dehydrogenase)")
+
+# %%
+rates = sim.get_rate_history()   # We'll be interested in rxn1_rate (the reaction that leads to `P`)
+rates
+
+# %%
+PlotlyHelper.plot_pandas(df=rates, 
+                         title="Reaction rate over time",
+                         x_var="SYSTEM TIME", fields="rxn0_rate", 
+                         x_label="time", y_label="Rate (mM/s)")
+
+
+# %%
 
 # %% [markdown]
 # ## Source and interpretation notes

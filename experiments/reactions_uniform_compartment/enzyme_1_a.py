@@ -247,7 +247,7 @@ sim_1_rates = sim_1.get_rate_history()   # We'll be interested in rxn1_rate (the
 sim_1_rates
 
 # %%
-# Let's take a look at how the reaction rate varies with time
+# Let's take a look at how the reaction rate leading to the product varies with time
 P_rate_run_1 = PlotlyHelper.plot_pandas(df=sim_1_rates, 
                                         title="Reaction rate, dP/dt, over time",
                                         x_var="SYSTEM TIME", fields="rxn1_rate", 
