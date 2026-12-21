@@ -24,11 +24,12 @@
 # ### TAGS :  "diffusion 1D", "quick-start"
 
 # %%
-LAST_REVISED = "July 13, 2026"
-LIFE123_VERSION = "1.0.0rc8"      # Library version this experiment is based on
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
 #import sys, os
@@ -97,7 +98,7 @@ delta_time = 10.
 status = bio.diffuse(total_duration=delta_time, time_step=0.1)
 print(status)
 
-bio.describe_state(detail="minimal")
+bio.describe_state(concise=True)
 
 # %%
 bio.visualize_system(title_prefix="Diffusion")   # Line curve view; by default, smoothed
@@ -116,7 +117,7 @@ for i in range(50):
     status = bio.diffuse(total_duration=delta_time, time_step=0.1)
 
     if i<2 or i==6 or i>=49:
-        bio.describe_state(detail="minimal")
+        bio.describe_state(concise=True)
     
         # Line curve view
         fig = bio.visualize_system(title_prefix="Diffusion")   # Line curve view

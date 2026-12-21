@@ -10,7 +10,7 @@
     :license:       MIT.  See LICENSE file for more details.
 """
 
-__version__ = "1.0.0rc9"    # IN-PROGRESS
+__version__ = "1.0.0rc9"
 
 
 from life123.analytic_reaction_solver import AnalyticReactionSolver

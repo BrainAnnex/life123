@@ -136,7 +136,7 @@ class System1D:
 
 
 
-    def describe_state(self, concise=False) -> Union[pd.DataFrame, None]:
+    def describe_state(self, concise=False) -> pd.DataFrame|None:
         """
         Either a simple printout of the state of the system ("concise" option)
         or a more detailed printout with a returned Pandas data frame (not "concise")
@@ -540,19 +540,23 @@ class System1D:
 
 
 
-    def set_all_uniform_concentrations(self, conc_list: Union[list, tuple]) -> None:
+    def set_all_uniform_concentrations(self, conc_list: list|tuple) -> None:
         """
-        Set the concentrations of all chemical species at once, uniformly across all bins
+        Set the concentrations of all the species at once, uniformly across all bins
 
-        :param conc_list:   List or tuple of concentration values for each of the chemical species,
-                                in their index order
-        :return:            None
+        :param conc_list:
+                List or tuple of concentration values for each of the species,
+                in their index order
+        :return:
+                None
         """
         assert len(conc_list) == self.species_data.number_of_species(), \
             f"set_all_uniform_concentrations(): the argument must be a list or tuple of size {self.species_data.number_of_species()}"
 
         for i, conc in enumerate(conc_list):
             self.set_uniform_concentration(chem_index=i, conc=conc)
+
+        self.capture_snapshot()         # Save historical values (if enabled)
 
 
 
@@ -583,7 +587,7 @@ class System1D:
         :param chem_label:      [OPTIONAL] If provided, it over-rides the value for chem_index
         :return:                None
         """
-        # TODO: add option to set concentrations of multiple chemicals at once in this bin
+        # TODO: add option to set concentrations of multiple species at once in this bin
         self.assert_valid_bin(bin_address)
 
         assert conc >= 0., \
@@ -1051,7 +1055,7 @@ class System1D:
 
         :param bins:            Bin address (integer), or list of bin addresses. Use None to indicate all
         :param frequency:       [OPTIONAL] How many simulation cycles to wait until taking another data snapshot
-        :param chem_labels:     [OPTIONAL] List of chemicals to include in the history;
+        :param chem_labels:     [OPTIONAL] List of species to include in the history;
                                     if None (default), include them all.
         :param take_snapshot:   If True, a snapshot of the system's current configuration
                                     is immediately added to the history
@@ -1075,13 +1079,13 @@ class System1D:
                 self.capture_snapshot(caption=caption)
 
         if (bins is None) and (chem_labels is None):
-            print(f"History enabled for ALL bins and ALL chemicals")
+            print(f"History enabled for ALL bins and ALL species")
         elif bins is None:
-            print(f"History enabled for ALL bins, for chemicals {chem_labels}")
+            print(f"History enabled for ALL bins, for species {chem_labels}")
         elif chem_labels is None:
-            print(f"History enabled for bins {bins}, for ALL chemicals")
+            print(f"History enabled for bins {bins}, for ALL species")
         else:
-            print(f"History enabled for bins {bins} and chemicals {chem_labels}")
+            print(f"History enabled for bins {bins} and species {chem_labels}")
 
 
 
@@ -1747,7 +1751,7 @@ class BioSim1D(System1D):
 
         if self.debug:
             print(f"\nSystem after Delta time {total_duration}, at end of {n_steps} steps of size {time_step:.5g}:")
-            self.describe_state(detail="minimal")
+            self.describe_state(concise=True)
             print()
 
         status = {"steps": n_steps, "system time": f"{self.system_time:,.5g}", "time_step": time_step}
@@ -1974,13 +1978,13 @@ class BioSim1D(System1D):
             self.diffuse_step(time_step, delta_x=delta_x)
             # Merge into the concentrations of the various bins/chemical species pairs,
             # the increments concentrations computed separately by the reaction and the diffusion steps
-            self.system_state+= self.delta_reactions     # Matrix operation to update all the concentrations
-                                                    #   from the reactions
-            self.system_state+= self.delta_diffusion     # Matrix operation to update all the concentrations
-                                                    #   from the diffusion
+            self.system_state+= self.delta_reactions    # Matrix operation to update all the concentrations
+                                                        #   from the reactions
+            self.system_state+= self.delta_diffusion    # Matrix operation to update all the concentrations
+                                                        #   from the diffusion
             self.system_time += time_step
 
-            self.capture_snapshot(step_count=i)     # Save historical values (if enabled)
+            self.capture_snapshot(step_count=i)         # Save historical values (if enabled)
 
         status = {"steps": n_steps, "system time": f"{self.system_time:,.5g}", "time_step": time_step}
 
