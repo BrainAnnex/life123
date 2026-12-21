@@ -55,11 +55,21 @@ check_version(LIFE123_VERSION)    # To check compatibility
 
 # %%
 # Instantiate the simulator and specify the chemical species.
-# Concentrations in this experiment are expressed in mM.
+# Concentrations in this experiment are expressed in mM
 chem_data = SpeciesRegistry(ids=["NADH", "Pyruvate", "NAD+", "Lactate", "LDH"])
 
-# Use SciPy's adaptive RK45 integrator for this short demonstration
-sim = ReactionSimulator(species_registry=chem_data, method="RK45")
+# %%
+
+# %% [markdown]
+#
+
+# %% [markdown]
+# # Part 1  
+# #### Here we're using the Life123 *chemistry-aware* "Heun" (aka "improved Euler") solver. 
+# #### In Part 2, we'll repeat the experiment with SciPy's adaptive RK45 integrator
+
+# %%
+sim_1 = ReactionSimulator(species_registry=chem_data, method="heun", preset="mid")
 
 # %% [markdown]
 # ## Define the ordered Bi-Bi reaction
@@ -93,12 +103,13 @@ kinetic_parameters = {
     "K_B": 0.055       # mM; illustrative second-binding dissociation constant
 }
 
-sim.add_reaction(reactants=["NADH", "Pyruvate", "LDH"],
-                products=["NAD+", "Lactate", "LDH"],
-                reaction_model="ordered bi-bi",
-                kinetic_parameters=kinetic_parameters)
+# %%
+sim_1.add_reaction(reactants=["NADH", "Pyruvate", "LDH"],
+                   products=["NAD+", "Lactate", "LDH"],
+                   reaction_model="ordered bi-bi",
+                   kinetic_parameters=kinetic_parameters)
 
-sim.describe_reactions()
+sim_1.describe_reactions()
 
 # %% [markdown]
 # ## Set the initial concentrations
@@ -116,8 +127,9 @@ initial_concentrations = {
     "LDH": 0.00005      # mM (0.05 uM = 50 nM total active enzyme)
 }
 
-sim.set_conc(initial_concentrations)
-sim.describe_state()
+# %%
+sim_1.set_conc(initial_concentrations)
+sim_1.describe_state()
 
 # %%
 # Inspect the initial rate predicted by the model's coarse-grained equation.
@@ -131,16 +143,19 @@ kcat = kinetic_parameters["kcat"]
 initial_rate = kcat * E_total * A0 * B0 / (K_A * K_B + K_B * A0 + A0 * B0)
 print(f"Initial rate: {initial_rate:.4f} mM/s")
 
+# %% [markdown]
+# We'll confirm the above value, further down
+
 # %%
 
 # %% [markdown]
 # ## Run the reaction
 
 # %%
-sim.single_compartment_react(duration=200, rtol=1e-4, atol=1e-7)
+sim_1.single_compartment_react(duration=55)
 
 # %%
-sim.get_history()
+sim_1.get_history()
 
 # %%
 
@@ -151,15 +166,23 @@ sim.get_history()
 # produced in a 1:1 ratio.  The catalyst concentration remains unchanged.
 
 # %%
-sim.plot_history(show_intervals=True,
-                title_prefix="Catalyzed by LDH (lactate dehydrogenase)")
+sim_1.plot_history(show_intervals=True,
+                  title_prefix="Catalyzed by LDH (lactate dehydrogenase)")
 
 # %%
-rates = sim.get_rate_history()   # We'll be interested in rxn1_rate (the reaction that leads to `P`)
-rates
+
+# %% [markdown]
+# ## Plot the rates
 
 # %%
-PlotlyHelper.plot_pandas(df=rates, 
+rates_1 = sim_1.get_rate_history()
+rates_1
+
+# %% [markdown]
+# Notice that the initial rate, **4.300883e-03** mM/s , matches the value we manually computed earlier
+
+# %%
+PlotlyHelper.plot_pandas(df=rates_1, 
                          title="Reaction rate over time",
                          x_var="SYSTEM TIME", fields="rxn0_rate", 
                          x_label="time", y_label="Rate (mM/s)")
@@ -184,3 +207,60 @@ PlotlyHelper.plot_pandas(df=rates,
 #   Its K_A and K_B are dissociation-constant parameters, not Michaelis
 #   constants; the numerical values above are illustrative rather than a
 #   claim of a fitted kinetic model for PfLDH.
+
+# %%
+
+# %%
+
+# %% [markdown]
+# # Part 2  
+# #### Repeating the same experiment with SciPy's adaptive RK45 integrator.   
+# We'll move thru more quickly this time
+
+# %%
+sim_2 = ReactionSimulator(species_registry=chem_data, method="RK45")
+
+# %%
+sim_2.add_reaction(reactants=["NADH", "Pyruvate", "LDH"],
+                   products=["NAD+", "Lactate", "LDH"],
+                   reaction_model="ordered bi-bi",
+                   kinetic_parameters=kinetic_parameters)
+
+sim_2.describe_reactions()
+
+# %%
+sim_2.set_conc(initial_concentrations)
+sim_2.describe_state()
+
+# %%
+
+# %% [markdown]
+# ## Run the reaction
+
+# %%
+sim_2.single_compartment_react(duration=55, rtol=1e-4, atol=1e-7)
+
+# %%
+sim_2.get_history()
+
+# %%
+sim_2.plot_history(show_intervals=True,
+                   title_prefix="Catalyzed by LDH (lactate dehydrogenase)")
+
+# %%
+
+# %% [markdown]
+# ## Plot the rates
+
+# %%
+rates_2 = sim_1.get_rate_history()
+rates_2
+
+# %%
+PlotlyHelper.plot_pandas(df=rates_2, 
+                         title="Reaction rate over time",
+                         x_var="SYSTEM TIME", fields="rxn0_rate", 
+                         x_label="time", y_label="Rate (mM/s)")
+
+
+# %%

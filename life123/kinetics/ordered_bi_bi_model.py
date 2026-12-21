@@ -207,5 +207,14 @@ class OrderedBiBi_Model:
         B_conc = conc_dict[self.B]
         E_total = conc_dict[self.E]
 
+
+        # Defensive check ("domain guard"): the rate equation is physically meaningful
+        # only for non-negative concentrations. Numerical ODE solvers
+        # may occasionally probe slightly negative intermediate states.
+        # (Scenario actually detected with RK45!)
+        if A_conc <= 0.0 or B_conc <= 0.0 or E_total <= 0.0:
+            return 0.0
+
+
         denominator = self.K_A * self.K_B + self.K_B * A_conc + A_conc * B_conc
         return self.kcat * E_total * A_conc * B_conc / denominator

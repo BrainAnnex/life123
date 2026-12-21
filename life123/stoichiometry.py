@@ -26,7 +26,7 @@ class Stoichiometry:
         # Catalysts are not represented here, since their net coefficient is zero.
         # The signed coefficients ν_i, given a set of species X_i,
         #       allow the reaction to be expressed as : ∑i ν_i X_i = 0
-        # Note: the order matters in some kinetic models; python dictionaries preserve the order
+        # Note: the ORDER matters in some kinetic models; python dictionaries preserve the order
 
         # EXAMPLE: {"A": -1, "B": 1}
 

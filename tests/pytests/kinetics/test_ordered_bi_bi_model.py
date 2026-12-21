@@ -119,3 +119,19 @@ def test_rejects_unsupported_stoichiometry(vector, catalysts):
     model_stoich = Stoichiometry(vector=vector, catalysts=catalysts)
     with pytest.raises(ValueError):
         OrderedBiBi_Model(stoichiometry=model_stoich)
+
+
+
+def test_rate_returns_zero_for_nonpositive_substrate_concentrations():
+
+    model = _new_model()    # Use the existing test fixture/setup
+
+    model.set_parameters({"kcat": 4.0, "K_A": 2.0, "K_B": 3.0})
+
+    conc = {
+        model.A: -0.1,
+        model.B: 0.2,
+        model.E: 0.00005
+    }
+
+    assert model.rate(conc) == 0.0

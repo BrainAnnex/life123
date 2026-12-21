@@ -98,6 +98,23 @@ class ReactionSimulator:
     OUR CONVENTION IN HISTORY REPORTING:
         1) reaction rates are associated with the beginning of a step
         2) concentrations with its end
+
+    Two solver families are currently available:
+
+        1, Native Life123 solvers
+        - forward_euler
+        - heun
+        - analytic
+        These have chemistry-aware behavior, including rejection and automatic retry when variable-step operation is enabled.
+
+        2. External SciPy solvers
+        - RK45
+        - RK23
+        - DOP853
+        - Radau
+        - BDF
+        - LSODA
+        These offer sophisticated general-purpose numerical integration, but do not inherently guarantee chemical admissibility.
     """
     
     def __init__(self, initial_state=None, initial_conc=None,
@@ -1907,7 +1924,7 @@ class ReactionSimulator:
         :return:                The initial rate of the reaction
         """
         conc_init = self._fetch_concs_for_rxn(rxn=rxn)
-        # For the species in this rxn only.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        # For the species in this rxn only, including enzymes if applicable.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
 
         increment_dict_single_rxn, rxn_rate = self.dispatcher_single_rxn(rxn=rxn, conc_init=conc_init,
                                                                          delta_time=delta_time)
@@ -2008,15 +2025,18 @@ class ReactionSimulator:
 
 
 
-    def _fetch_concs_for_rxn(self, rxn):
+    def _fetch_concs_for_rxn(self, rxn) -> dict:
         """
         Extract, out of the Numpy array of the system concentrations,
         just the concentrations of relevance for the specified reaction
 
-        :param rxn:         An object of type "SimulationReaction"
-        :return:            A dict mapping species id's to their concentrations,
-                                for ALL the species involved in the given reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :param rxn:
+                An object of type "SimulationReaction"
+        :return:
+                A dict mapping species id's to their concentrations,
+                for ALL the species involved in the given reaction,
+                including enzymes if applicable
+                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
         """
         # Get the SET of the id's of ALL the species appearing in this reaction
         species_ids = rxn.stoichiometry.get_all_species_ids()   # EXAMPLE: {"B", "F", "D"}
@@ -2034,21 +2054,25 @@ class ReactionSimulator:
         If the requested method is "analytic", but no analytic solver is available
         for this reaction type, then fall back to "forward_euler" for this reaction
 
-        :param rxn:         Object of type "SimulationReaction"
-        :param conc_init:   Initial concentrations of all the species involved in the given reaction,
-                                as a dict mapping species id's to their concentrations
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :param delta_time:  The duration of the single time step to take
+        :param rxn:
+                Object of type "SimulationReaction"
+        :param conc_init:
+                Initial concentrations of all the species involved in the given reaction,
+                as a dict mapping species id's to their concentrations
+                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :param delta_time:
+                The duration of the single time step to take
 
-        :return:            The pair (increment_dict_single_rxn, rxn_rate)
-                                - increment_dict_single_rxn     The mapping of chemical labels
-                                                                    to their concentration CHANGES
-                                                                    during this step
-                                - rxn_rate                      The reaction rate ("velocity") for this reaction
-                            EXAMPLE: (
-                                        {"B": -1.3, "F": 2.9, "D": -1.6} ,
-                                        35.
-                                     )
+        :return:
+                The pair (increment_dict_single_rxn, rxn_rate)
+                    - increment_dict_single_rxn     The mapping of chemical labels
+                                                        to their concentration CHANGES
+                                                        during this step
+                    - rxn_rate                      The reaction rate ("velocity") for this reaction
+                EXAMPLE: (
+                            {"B": -1.3, "F": 2.9, "D": -1.6} ,
+                            35.
+                         )
         """
         method = self.method
 
@@ -2217,8 +2241,9 @@ class ReactionSimulator:
         :param rxn:
                 The "SimulationReaction" object for this reaction
         :param conc_init:
-                A dictionary of initial concentrations for all the species involved;
-                catalysts, if any, are EXCLUDED
+                A dictionary of initial concentrations for all the species involved,
+                including catalysts if applicable (no concentration change is generated for catalysts,
+                but some reaction kinetic models need their value)
         :param delta_time:
                 The duration of the single time step to take
         :return:
@@ -2260,14 +2285,19 @@ class ReactionSimulator:
         Simulate the given reaction, over the specified single time step,
         using the "Heun" method (aka "explicit trapezoidal rule")
 
-        :param rxn:         The "SimulationReaction" object for this reaction
-        :param conc_init:   A dictionary of initial concentrations for all the species involved
-        :param delta_time:  The duration of the single time step to take
-        :return:            The pair (increment_dict_single_rxn, rxn_rate)
+        :param rxn:
+                The "SimulationReaction" object for this reaction
+        :param conc_init:
+                A dictionary of initial concentrations for all the species involved,
+                including catalysts if applicable (no concentration change is generated for catalysts,
+                but some reaction kinetic models need their value)
+        :param delta_time:
+                The duration of the single time step to take
+        :return:
+                The pair (increment_dict_single_rxn, rxn_rate)
         """
         # The first part is just like the forward Euler method: we'll compute the
         # final concentrations after the given single time step
-
         # Compute the reaction rate ("velocity"), at the current system concentrations, for this reaction
         rate_initial = rxn.model.rate(conc_dict = conc_init)    # Rate at start of time step
 
@@ -2279,7 +2309,7 @@ class ReactionSimulator:
         final_conc = {species: (stoich.vector[species] * delta_rxn_prelim) + conc_init[species]
                                     for species in all_species}
         # So far, same as the "Forward Euler" method
-        #print("Euler final_conc: ", final_conc)
+        #print("Heun/Euler final_conc: ", final_conc)
 
         #min_conc = min(final_conc.values())
         first_negative_species = next((k for k, v in final_conc.items() if v < 0), None)
@@ -2299,6 +2329,14 @@ class ReactionSimulator:
 
         # Now compute the rate at END of time step, UNDER THE ASSUMPTION that the reaction
         # proceeded as predicted by the "Forward Euler" approximation
+
+        if len(stoich.catalysts) > 0:   # If catalyst are present in the reaction
+            # Some reaction kinetic models need the concentrations of the catalysts;
+            # restore their presence in the concentration dictionary
+            for k in stoich.catalysts:
+                final_conc[k] = conc_init[k]    # Restore the initial concentration passed to this function
+            #print("Heun corrected final_conc: ", final_conc)
+
         rate_final = rxn.model.rate(conc_dict = final_conc)
         #print(f"final rate: {rate_final}")
 
