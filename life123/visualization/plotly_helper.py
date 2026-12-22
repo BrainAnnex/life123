@@ -127,7 +127,7 @@ class PlotlyHelper:
         """
         Using plotly, draw line plots from the values in the given dataframe.
         One column supplies the values for the x-axis,
-        and one or more other columns supply the y-axis values for one or more line plots.
+        while one or more others supply the y-axis values for one or more line plots.
 
         Note: if this plot is to be later combined with others, use PlotlyHelper.combine_plots()
 
@@ -144,17 +144,24 @@ class PlotlyHelper:
                 [OPTIONAL] If True, a log scale is used for the y-axis
         :param colors:
                 [OPTIONAL] Either a single color (string with standard plotly name, such as "red"),
-                or list of names to use, in order; some of the entries may be None.
+                or list of names to use, in the same order as `fields` (if specified) or as the dataframe columns;
+                some of the entries may be None.
                 If None, then the hardwired default colors are used
-        :param title:           [OPTIONAL] Title for the plot
-        :param title_prefix:    [OPTIONAL] String to prefix (automatically followed by the newline " <br>") to the title
-        :param range_x:         [OPTIONAL] list of the form [t_start, t_end], to initially show only a part of the timeline.
-                                    Note: it's still possible to zoom out, and see the excluded portion
-        :param range_y:         [OPTIONAL] list of the form [y_min, y_max], to initially show only a part of the y values.
-                                    Note: it's still possible to zoom out, and see the excluded portion
-        :param x_label:         [OPTIONAL] Caption to use for the x-axis
-        :param y_label:         [OPTIONAL] Caption to use for the y-axis.
-                                    Default: the value of the argument `fields` if a string; otherwise, "Y"
+        :param title:
+                [OPTIONAL] Title for the plot
+        :param title_prefix:
+                [OPTIONAL] String to prefix (automatically followed by the newline " <br>") to the title
+        :param range_x:
+                [OPTIONAL] list of the form [t_start, t_end], to initially show only a part of the timeline.
+                Note: it's still possible to zoom out, and see the excluded portion
+        :param range_y:
+                [OPTIONAL] list of the form [y_min, y_max], to initially show only a part of the y values.
+                Note: it's still possible to zoom out, and see the excluded portion
+        :param x_label:
+                [OPTIONAL] Caption to use for the x-axis
+        :param y_label:
+                [OPTIONAL] Caption to use for the y-axis.
+                Default: the value of the argument `fields` if a string; otherwise, "Y"
         :param legend_header:   [OPTIONAL] Caption to use at the top of the legend box.
                                             Only applicable if more than 1 curve is being shown.
         :param vertical_lines_to_add:  [OPTIONAL] Ignored if the argument `show_intervals` is specified.
@@ -717,7 +724,8 @@ class PlotlyHelper:
 
         :param data_matrix:     NumPy 2-D array of floats, of dimension: (n_variables) x (n_bins)
                                     Each row represents a different variable, and contains its bin data
-        :param labels:          List of names for the variables, in the same order as they appear in argument `data_matrix`.
+        :param labels:          List of names for the variables,
+                                    IN THE SAME ORDER as they appear in argument `data_matrix`.
                                     The number of labels must match the number of rows of `data_matrix`.
                                     Labels will be shown to the left of their respective heatmaps,
                                     and will also appear when the mouse hovers over heatmap cells

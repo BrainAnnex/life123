@@ -31,17 +31,19 @@
 # ### TAGS : "reactions 1D", "diffusion 1D", "membranes 1D"
 
 # %%
-LAST_REVISED = "Mar. 17, 2026"
-LIFE123_VERSION = "1.0.0rc7"       # Library version this experiment is based on
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"       # Library version this experiment is based on
 
 # %%
-#import set_path              # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
-
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
+  
 from life123 import BioSim1D, SpeciesRegistry, ReactionRegistry, PlotlyHelper, check_version
 
 # %%
@@ -58,11 +60,12 @@ chem_data = SpeciesRegistry(ids=["A", "B", "C"],
                             diffusion_rate=[100., 800., 500.],  # The diffusion rate of `A` will later be increased in scenario 2
                             plot_color=["red", "turquoise", "green"])
 
-rxns = ReactionRegistry(species_data=chem_data)
+rxns = ReactionRegistry(species_registry=chem_data)
 
 # Reaction A + B <-> C , with 1st-order kinetics for each species
 # Note that the reaction is mostly in the forward direction
-rxns.add_reaction(reactants=["A", "B"], products="C", kF=0.1, kR=0.02)
+rxns.add_reaction(reactants=["A", "B"], products="C", kinetic_parameters={"kF": 0.1, "kR": 0.02})
+
 rxns.describe_reactions()
 
 # %%
@@ -241,7 +244,7 @@ bio.set_uniform_concentration(chem_label="B", conc=80.)
 # %%
 # 15 times faster diffusion rate of 'A', and of its membrane permeability, than before
 
-chem_data.set_diffusion_rate(chem_label="A", diff_rate = 1500)  # **** x15 from scenario 1
+chem_data.set_value(species_id="A", field_name="diffusion_rate", value=1500)   # **** x15 from scenario 1
 
 bio.membranes().change_permeability("A", 750.)  # **** x15 from scenario 1 
 bio.membranes().change_permeability("B", 400.)  # Same as before

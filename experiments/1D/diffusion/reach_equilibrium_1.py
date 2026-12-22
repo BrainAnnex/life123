@@ -46,7 +46,7 @@ check_version(LIFE123_VERSION)
 
 # %%
 chem_data = SpeciesRegistry(n_species=1, diffusion_rate=0.1)
-bio = BioSim1D(n_bins=10, species_data=chem_data)
+bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
 bio.set_uniform_concentration(chem_index=0, conc=0.)
 bio.inject_conc_to_bin(chem_index=0, bin_address=2, delta_conc=10.)

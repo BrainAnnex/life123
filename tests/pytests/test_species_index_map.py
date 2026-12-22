@@ -76,6 +76,49 @@ def test_species_at():
 
 
 
+def test_get_all_species_ids():
+    ind = SpeciesIndexMap()
+
+    ind.add_species(["E", "X", "L", "P", "U", "UP"])
+
+    assert ind.get_all_species_ids(sort=False) == ["E", "X", "L", "P", "U", "UP"]
+    assert ind.get_all_species_ids(sort=True) == ["E", "L", "P", "U", "UP", "X"]
+
+
+
+def test_order_by_index():
+    ind = SpeciesIndexMap()
+
+    ind.add_species(["E", "X", "L", "P", "U", "UP"])
+
+    # List input
+    scrambled = ["U", "E"]
+
+    assert ind.order_by_index(scrambled) == ["E", "U"]  # In canonical order
+
+    # Make sure the original list wasn't modified
+    assert scrambled == ["U", "E"]
+
+    # Tuple input
+    assert ind.order_by_index(("UP", "U", "X")) == ["X", "U", "UP"]
+
+    # Set input
+    assert ind.order_by_index({"UP", "P", "E"}) == ["E", "P", "UP"]
+
+    # Empty input
+    assert ind.order_by_index([]) == []
+
+    # Unknown species ID
+    with pytest.raises(IndexError):
+        ind.order_by_index(["E", "UNKNOWN"])
+
+
+
+def test_add_single_species():
+    pass    # TODO
+
+
+
 def test_add_species():
     ind = SpeciesIndexMap()
     assert ind.index_to_species == []

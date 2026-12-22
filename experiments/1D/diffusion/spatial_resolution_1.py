@@ -49,7 +49,7 @@ conc_list=[10,13,17,21,25,28,30,38,42,55,65,47,35,32,27,23,20,17,14,8,3,10,16,18
            20,25,30,35,40,65,85,115,150,92,73,69,65,50,42,36,20,45,50,55,69,82,95,
            77,60,43,37,31,25,22,20,18,15,11,9, 8]
 
-bio = BioSim1D(n_bins=len(conc_list), species_data=chem_data)
+bio = BioSim1D(n_bins=len(conc_list), species_registry=chem_data)
 
 bio.set_species_conc(chem_label="A", conc_list=conc_list)
 

@@ -50,7 +50,7 @@ check_version(LIFE123_VERSION)
 # %%
 chem_data = SpeciesRegistry(ids=["A", "B"], diffusion_rate=[0.1, 2.], plot_color=["turquoise", "green"])
 
-bio = BioSim1D(n_bins=9, species_data=chem_data)
+bio = BioSim1D(n_bins=9, species_registry=chem_data)
 
 # %%
 bio.set_bin_conc(bin_address=4, chem_label="A", conc=10.)

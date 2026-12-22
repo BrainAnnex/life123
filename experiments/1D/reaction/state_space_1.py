@@ -64,7 +64,7 @@ uc.add_reaction(reactants="A", products=[(3,"B",1)], forward_rate=5., reverse_ra
 uc.describe_reactions()
 
 # %%
-bio = BioSim1D(n_bins=1, reaction_handler=uc)
+bio = BioSim1D(n_bins=1, reaction_simulator=uc)
 
 bio.set_uniform_concentration(chem_label="A", conc=10.)
 bio.set_uniform_concentration(chem_label="B", conc=50.)
@@ -103,7 +103,7 @@ bio.get_bin_history(bin_address=0)
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
+bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %% [markdown]
 # # Plots of changes of concentration with time

@@ -147,8 +147,8 @@ class ReactionSimulator:
                 if not passed, the reactions can be added later, with calls to add_reaction()
         :param species_registry:
                 [OPTIONAL ] Object of type "SpeciesRegistry" (with data about the species).
-                            If passed, cannot pass either of the args `reactions` (an object that contains `species_data`)
-                            nor `names` (names are contained in the `species_data` object)
+                If passed, cannot pass either of the args `reactions` (an object that contains `species_data`)
+                nor `names` (names are contained in the `species_data` object)
 
         :param diagnostics:
                 [OPTIONAL] Object of type "Diagnostics".
@@ -197,7 +197,7 @@ class ReactionSimulator:
 
         # Check for some argument incompatibilities
         if (species_registry is not None) and (reaction_registry is not None):
-            assert reaction_registry.get_species_registry() == species_registry, \
+            assert reaction_registry.get_species_data() == species_registry, \
                 "ReactionSimulator() instantiation: the argument `reaction_registry` is based " \
                 "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `species_registry`"
 
@@ -1433,17 +1433,23 @@ class ReactionSimulator:
                 * this method doesn't modify the step sizes: in case of any error caused by an excessively-large
                   step size, an Exception is raised.
 
-        :param delta_time:      The requested time duration of the reaction step
-        :param conc_array:      [OPTIONAL]All initial concentrations at the start of the reaction step,
-                                    as a Numpy array for ALL the chemical species, in their index order.
-                                    If not provided, self.system.system is used instead
-        :param step_counter:    [OPTIONAL] Integer currently only used for diagnostics
+        :param delta_time:
+                The requested time duration of the reaction step
+        :param conc_array:
+                [OPTIONAL]All initial concentrations at the start of the reaction step,
+                as a Numpy array for ALL the chemical species, in their index order.
+                If not provided, self.system.system is used instead
+        :param step_counter:
+                [OPTIONAL] Integer currently only used for diagnostics
 
-        :return:                The increment vector for the concentrations of ALL the chemical species,
-                                    in their array index order, as a Numpy array
-                                    EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
-                                        array([7. , -21.])
+        :return:
+                The increment vector for the concentrations of ALL the chemical species,
+                in their array index order, as a Numpy array
+                EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
+                    array([7. , -21.])
         """
+        #print("MAPPING 3: ", self.species_index_map.index_to_species)
+        #print("MAPPING 3 in UC: ", self.system.species_index_map.index_to_species)
         # TODO: no longer pass conc_array .  Use the object variable self.system.system instead
         #       Determine whether 1 or multiple UC objects are to be used by Bio1D, etc.
 
@@ -1926,20 +1932,26 @@ class ReactionSimulator:
         and addition diagnostics are logged in case of Exceptions
         resulting from the proposed concentration increments
 
-        :param increment_vector:Numpy array that gets updated in place
-        :param delta_time:      The duration of the single time step to take
-        :param rxn:             Object of type "SimulationReaction"
+        :param increment_vector:
+                Numpy array that gets updated in place
+        :param delta_time:
+                The duration of the single time step to take
+        :param rxn:
+                Object of type "SimulationReaction"
 
-        (The remaining arguments are just for diagnostics and error printing
-        :param rxn_index:       The index (0-based) of the above reaction in self.reaction_registry  (ONLY USED for diagnostics and error printing)
+        :param rxn_index:
+                The index (0-based) of the above reaction in self.reaction_registry  (ONLY USED for diagnostics and error printing)
 
-        :return:                The initial rate of the reaction
+        :return:
+                The initial rate of the reaction
         """
         conc_init = self._fetch_concs_for_rxn(rxn=rxn)
         # For the species in this rxn only, including enzymes if applicable.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
 
         increment_dict_single_rxn, rxn_rate = self.dispatcher_single_rxn(rxn=rxn, conc_init=conc_init,
                                                                          delta_time=delta_time)
+        #print("    rxn_rate: ", rxn_rate)
+        #print("    increment_dict_single_rxn: ", increment_dict_single_rxn)
         # EXAMPLE of increment_dict_single_rxn: {"B": -1.3, "F": 2.9, "D": -1.6}
 
         if self.reaction_step_diagnostics is None:  # Typically the case if this function gets directly invoked
@@ -2255,17 +2267,18 @@ class ReactionSimulator:
         :param conc_init:
                 A dictionary of initial concentrations for all the species involved,
                 including catalysts if applicable (no concentration change is generated for catalysts,
-                but some reaction kinetic models need their value)
+                but some reaction kinetic models need their values)
         :param delta_time:
                 The duration of the single time step to take
         :return:
                 The pair (increment_dict_single_rxn, rxn_rate)
         """
         # Compute the reaction rate ("velocity"), at the current system concentrations, for this reaction
+        #print(f"  ---- In forward_euler_single_rxn(): delta_time = {delta_time} | conc_init = {conc_init}")
         rate_initial = rxn.model.rate(conc_dict = conc_init)    # Rate at start of time step
-
+        #print(f"  ---- rate_initial = {rate_initial}")
         delta_rxn = rate_initial * delta_time      # forward reaction - reverse reaction
-
+        #print(f"  ---- delta_rxn = {delta_rxn}")
         #Note: conc_final = conc_init + v_i * rate_initial * delta_time
         #      We return conc_final - conc_init , which we call delta_conc
 

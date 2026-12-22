@@ -75,7 +75,7 @@ uc.describe_reactions()
 uc.plot_reaction_network("vue_cytoscape_2")
 
 # %%
-bio = BioSim1D(n_bins=1, reaction_handler=uc)
+bio = BioSim1D(n_bins=1, reaction_simulator=uc)
 
 bio.set_uniform_concentration(chem_label="A", conc=5.)     # Scarce
 bio.set_uniform_concentration(chem_label="B", conc=100.)   # Plentiful
@@ -113,7 +113,7 @@ bio.get_bin_history(bin_address=0)
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
+bio.reaction_simulator.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
 
 # %% [markdown]
 # ## Plots of changes of concentration with time
@@ -151,7 +151,7 @@ bio.get_bin_history(bin_address=0)
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0), tolerance=7)
+bio.reaction_simulator.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0), tolerance=7)
 
 # %%
 bio.plot_history_single_bin(bin_address=0, 
@@ -188,7 +188,7 @@ bio.get_bin_history(bin_address=0)
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
+bio.reaction_simulator.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
 bio.plot_history_single_bin(bin_address=0, 

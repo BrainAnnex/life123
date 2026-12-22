@@ -51,7 +51,7 @@ chem_data = SpeciesRegistry(ids="A", diffusion_rate=diffusion_rate)
 
 # %%
 # Initialize the system with just a few bins
-bio = BioSim1D(n_bins=10, species_data=chem_data)
+bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
 # %%
 # Initialize the concentrations to a sine wave with 1 cycle over the system

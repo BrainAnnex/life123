@@ -44,7 +44,7 @@ check_version(LIFE123_VERSION)
 # Initialize the system
 chem_data = SpeciesRegistry(ids="A", diffusion_rate=10.)
 
-bio = BioSim1D(n_bins=200, species_data=chem_data)
+bio = BioSim1D(n_bins=200, species_registry=chem_data)
 
 # %%
 # Set up the initial bell-shape concentration, with the peak close to one end of the system

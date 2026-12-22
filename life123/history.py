@@ -29,7 +29,7 @@ class History:
         self.active = active                # Flag indicating whether the history is enabled
         self.capture_frequency = frequency
 
-        self.restrict_chemicals = chem_labels   # None means "no restriction" (i.e. ALL chemicals)
+        self.restrict_chemicals = chem_labels   # None means "no restriction" (i.e. ALL species)
 
         self.step_of_last_snapshot = -1     # An out-of-range value
 
@@ -65,9 +65,13 @@ class History:
         Activate the keeping of historical data (the specifics
         will depend on the child class)
 
-        :param frequency:   How many simulation cycles to wait until taking another data snapshot
+        :param frequency:
+                How many simulation cycles to wait until taking another data snapshot
         :param chem_labels:
-        :return:            None
+                List of species id's for which history is to be maintained;
+                use None to mean "ALL"
+        :return:
+                None
         """
         self.active = True
         self.capture_frequency = frequency

@@ -49,7 +49,7 @@ check_version(LIFE123_VERSION)
 # %%
 chem_data = SpeciesRegistry(ids=["A", "B"], plot_color=["turquoise", "green"])
 
-bio = BioSim1D(n_bins=21, species_data=chem_data)
+bio = BioSim1D(n_bins=21, species_registry=chem_data)
 
 # %%
 bio.inject_gradient(chem_label="A", conc_left = 0., conc_right = 100.)

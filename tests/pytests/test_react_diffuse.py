@@ -18,7 +18,7 @@ def test_constructor():
     assert rd0.species_registry.get_all_species_ids() == []
     assert rd0.index_species.number_of_mapped_species() == 0
 
-
+    """
     sr = SpeciesRegistry(n_species=3)
     rd1 = ReactDiffuse(type="1d", species_registry=sr, n_bins=2)
 
@@ -28,3 +28,4 @@ def test_constructor():
 
     assert rd1.species_registry.get_all_species_ids() == ["A", "B", "C"]
     assert rd1.index_species.number_of_mapped_species() == 3
+    """

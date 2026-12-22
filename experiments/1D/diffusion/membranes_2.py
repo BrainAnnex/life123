@@ -47,7 +47,7 @@ check_version(LIFE123_VERSION)
 # %%
 chem_data = SpeciesRegistry(n_species=1, diffusion_rate=10.)   # Name "A" automatically assigned to single chemical
 
-bio = BioSim1D(n_bins=4, species_data=chem_data)
+bio = BioSim1D(n_bins=4, species_registry=chem_data)
 
 # %%
 initial_conc = [20, 50, 150, 250]

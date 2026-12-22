@@ -1361,7 +1361,7 @@ def test_single_step_all_rxns_1():
     rxns.clear_reactions_data()       # Re-start with a blank slate of reactions
     # Reaction A <-> 3B , hypothetically with 1st-order kinetics for each species
     # Based on experiment "1D/reactions/reaction2"
-    #rxns = ReactionRegistry(species_data=species_registry)
+    #rxns = ReactionRegistry(species_registry=species_registry)
     #sim.reaction_registry = rxns
     rxns.add_reaction(reactants="A", products=[(3,"B")],
                       reaction_model="custom",

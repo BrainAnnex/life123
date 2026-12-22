@@ -24,16 +24,18 @@
 # ### TAGS :  "reactions 1D", "diffusion 1D", "membranes 1D"
 
 # %%
-LAST_REVISED = "June 6, 2025"
-LIFE123_VERSION = "1.0.0rc6"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
 from life123 import check_version, BioSim1D, SpeciesRegistry
 
@@ -49,13 +51,15 @@ check_version(LIFE123_VERSION)
 # %%
 chem_data = SpeciesRegistry(n_species=2, diffusion_rate=[2., 2.], plot_color=["turquoise", "green"])   # Names "A", "B" automatically assigned
 
-bio = BioSim1D(n_bins=9, species_data=chem_data)
+bio = BioSim1D(n_bins=9, species_registry=chem_data)
 
 # %%
 reactions = bio.get_reactions()
 
 # Reaction A <-> B , 1st-order kinetics, mostly (but not hugely) in the forward direction
-reactions.add_reaction(reactants="A", products="B", forward_rate=8., reverse_rate=2.)
+reactions.add_reaction(reactants="A", products="B", 
+                       kinetic_parameters={"kF": 8., "kR": 2.})
+
 reactions.describe_reactions()
 
 # %%
@@ -102,9 +106,6 @@ bio.plot_history_single_bin(bin_address=4)
 # %%
 # Check the reaction equilibrium
 bio.reaction_in_equilibrium(bin_address=4, rxn_index=0, explain=True) 
-
-# %% [markdown]
-#
 
 # %%
 

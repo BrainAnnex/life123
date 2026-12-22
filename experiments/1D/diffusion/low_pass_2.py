@@ -44,7 +44,7 @@ check_version(LIFE123_VERSION)
 # Initialize the system.  We use a RELATIVELY LARGE NUMBER OF BINS, 
 # to captures the finer changes in the frequency components of the concentration function
 chem_data = SpeciesRegistry(ids="A", diffusion_rate=0.5)
-bio = BioSim1D(n_bins=500, species_data=chem_data)
+bio = BioSim1D(n_bins=500, species_registry=chem_data)
 
 # %%
 
@@ -196,7 +196,7 @@ fig_freq_2.show()
 # #### Everything same as before EXCEPT the frequency is now 5 times bigger (10 cycles over the length of the system)
 
 # %%
-bio = BioSim1D(n_bins=500, species_data=chem_data)
+bio = BioSim1D(n_bins=500, species_registry=chem_data)
 
 # %%
 bio.inject_sine_conc(chem_label="A", amplitude=10, bias=30, number_cycles=10)   # x5 higher frequency than before

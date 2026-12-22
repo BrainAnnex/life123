@@ -60,7 +60,7 @@ GraphicLog.config(filename=log_file,
 # Initialize the system.  NOTE: Diffusion not applicable (using just 1 bin)
 chem_data = SpeciesRegistry(ids=["A", "B", "C"], plot_color=['red', 'darkorange', 'green'])
 
-bio = BioSim1D(n_bins=1, species_data=chem_data)
+bio = BioSim1D(n_bins=1, species_registry=chem_data)
 
 bio.set_uniform_concentration(chem_index=0, conc=10.)
 bio.set_uniform_concentration(chem_index=1, conc=50.)

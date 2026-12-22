@@ -393,11 +393,14 @@ class ReactionRegistry:
         :param reaction_model:
                 [OPTIONAL] Primarily meant for the kinetics.
                 Allowed values are:
-                    * "mass action"
-                    * "michaelis menten",
-                    * "single substrate mechanism"
-                    * "custom"
-                    For more details, see the class ReactionModelRegistry.
+                    - "mass action"
+                    - "michaelis menten"
+                    - "single substrate mechanism"
+                    - "ordered bi-bi" (EXPERIMENTAL): a coarse-grained, irreversible initial-rate
+                            model for two substrates and two products, with one enzyme catalyst; the
+                            first listed reactant is the first substrate to bind
+                    - "custom"
+                For more details, see the class `ReactionModelRegistry`.
                 If not provided, it defaults to "mass action" *if* the reaction
                     seems to be elementary from its stoichiometry AND kinetic_parameters.
                 If the value "custom" is passed, the dict argument `kinetic_parameters`

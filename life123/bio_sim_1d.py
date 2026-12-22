@@ -30,11 +30,12 @@ class System1D:
     "system coordinates": real numbers in the interval [0-1]
     """
 
-    def __init__(self, n_bins :int, species_data, index_species=None):
+    def __init__(self, n_bins :int, species_registry, species_index_map=None):
         """
 
-        :param n_bins:          The number of compartments (bins) to model our 1D system
-        :param species_data:    Object of class "SpeciesRegistry"
+        :param n_bins:              The number of compartments (bins) to model our 1D system
+        :param species_registry:    Object of class "SpeciesRegistry"
+        :param species_index_map:   Object of class "SpeciesIndexMap"
         """
         self.n_bins = n_bins        # Number of spatial compartments (bins) used in the simulation
 
@@ -45,27 +46,28 @@ class System1D:
                                     #  The de-facto default value, though not used, is (n_bins-1)
 
         self.system_state = None    # Concentration data in the System we're simulating, for all the chemicals:
-                                #   NumPy array of floats, of dimension: (n_species) x (n_bins)
-                                #   Each row represents a species;
-                                #   For example, self.system[0] is the linear sequence of bin concentrations
-                                #   for the 0-th chemical
-                                #   TODO: maybe rename system_conc
+                                    #   NumPy array of floats, of dimension: (n_species) x (n_bins)
+                                    #   Each row represents a species;
+                                    #   For example, self.system[0] is the linear sequence of bin concentrations
+                                    #   for the 0-th chemical
+                                    #   TODO: maybe rename system_conc
 
         self.system_earlier = None  # NOT IN CURRENT USE.  Envisioned for simulations where the past 2 time states are used
                                     # to compute the state at the next time step
 
 
         # Indexes to reconcile the species id's to their position in the system state array
-        if index_species is not None:
-            # Index was passed by the calling module (which will be initiating it)
-            self.index_species = index_species
+        if species_index_map is not None:
+            # If the species index was passed by the calling module
+            self.species_index_map = species_index_map
         else:
             # We'll proceed independently, as a top-level module
-            self.index_species = SpeciesIndexMap()
-            all_registry_species = species_data.get_all_species_ids()
+            self.species_index_map = SpeciesIndexMap()
+            all_registry_species = species_registry.get_all_species_ids()
             assert len(all_registry_species) > 0, \
-                "No species were specified, thru argument `species_data`"
-            self.index_species.add_species(all_registry_species)
+                "System1D constructor: No species were specified, thru argument `species_data`"
+            self.species_index_map.add_species(all_registry_species)
+            print("In System1D constructor : self.index_species were set to: ", self.species_index_map.index_to_species)
 
 
         self.system_time = 0        # Global time of the system, from initialization on
@@ -73,18 +75,18 @@ class System1D:
         assert type(n_bins) == int, "System1D() instantiation: the argument `n_bins` must be an integer"
         assert n_bins >= 1, "System1D() instantiation: the number of bins must be at least 1"
 
-        assert species_data is not None, \
-            "System1D() instantiation: the argument `chem_data` (Object of class `SpeciesRegistry`) must be set"
+        assert species_registry is not None, \
+            "System1D() instantiation: the argument `species_data` (Object of class `SpeciesRegistry`) must be set"
             # TODO: maybe drop this requirement?  And then set it later on?
 
 
-        self.species_data = species_data      # Object of type "SpeciesRegistry", with info on the individual species
+        self.species_registry = species_registry      # Object of type "SpeciesRegistry", with info on the individual species
 
-        #self.n_species = self.species_data.number_of_species()   # The number of (non-water) chemical species   TODO: turn into a method?
-        self.n_species = self.index_species.number_of_mapped_species()
+        #self.n_species = self.species_registry.number_of_species()   # The number of species   TODO: turn into a method?
+        self.n_species = self.species_index_map.number_of_mapped_species()
 
         assert self.n_species >= 1, \
-            "System1D() instantiation: At least 1 chemical species must be declared prior to instantiating class"
+            "System1D() instantiation: At least 1 species must be declared prior to instantiating class"
 
         # Initialize all bin concentrations to zero, for all the chemical species
         self.system_state = np.zeros((self.n_species, n_bins), dtype=float)
@@ -175,8 +177,14 @@ class System1D:
 
         df = pd.DataFrame(self.system_state, columns=[f"Bin {i}" for i in range(self.n_bins)])
 
-        df.insert(0, "Species", self.species_data.get_all_species_ids())
-        df.insert(1, "Diff rate", self.species_data.get_all_values(field="diffusion_rate")) # Missing values will show up as None
+        #df.insert(0, "Species", self.species_registry.get_all_species_ids())
+        species_ids = self.species_index_map.get_all_species_ids(sort=False)    # In same order as system state variables
+        df.insert(0, "Species", species_ids)
+
+        diff_list = [self.species_registry.get_value(species_id=sp, field="diffusion_rate")
+                        for sp in species_ids]
+        df.insert(1, "Diff rate", diff_list) # Missing values will show up as None
+        #df.insert(1, "Diff rate", self.species_registry.get_all_values(field="diffusion_rate")) # Missing values will show up as None
 
         return df
 
@@ -189,7 +197,7 @@ class System1D:
 
         :return:    An Object of type "SpeciesRegistry"
         """
-        return self.species_data
+        return self.species_registry
 
 
 
@@ -287,9 +295,9 @@ class System1D:
 
         self.system_state = new_state["system"]
         self.n_species, self.n_bins = self.system_state.shape     # Extract from the new state
-        assert self.n_species == self.species_data.number_of_species(), \
+        assert self.n_species == self.species_registry.number_of_species(), \
             f"restore_system(): inconsistency in the number of chemical species in the specified new state ({self.n_species}) " \
-            f"vs. what's stored in the `Chemicals` object ({self.species_data.number_of_species()})"
+            f"vs. what's stored in the `Chemicals` object ({self.species_registry.number_of_species()})"
 
         self.system_time = new_state["system_time"]
 
@@ -306,7 +314,7 @@ class System1D:
         """
         self.system_state = new_state
         self.n_species, self.n_bins = new_state.shape     # Extract from the new state
-        assert self.n_species == self.species_data.number_of_species(), \
+        assert self.n_species == self.species_registry.number_of_species(), \
             "replace_system(): inconsistency in the number of chemical species vs. what's stored in the `Chemicals` object"
 
 
@@ -529,9 +537,9 @@ class System1D:
         :return:            None
         """
         if chem_label is not None:
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         assert conc >= 0., \
             f"set_uniform_concentration(): the concentration must be a positive number or zero (the requested value was {conc})"
@@ -551,8 +559,8 @@ class System1D:
         :return:
                 None
         """
-        assert len(conc_list) == self.species_data.number_of_species(), \
-            f"set_all_uniform_concentrations(): the argument must be a list or tuple of size {self.species_data.number_of_species()}"
+        assert len(conc_list) == self.species_registry.number_of_species(), \
+            f"set_all_uniform_concentrations(): the argument must be a list or tuple of size {self.species_registry.number_of_species()}"
 
         for i, conc in enumerate(conc_list):
             self.set_uniform_concentration(chem_index=i, conc=conc)
@@ -595,9 +603,9 @@ class System1D:
             f"set_bin_conc(): the concentration must be a positive number or zero (the requested value was {conc})"
 
         if chem_label is not None:
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         self.system_state[chem_index, bin_address] = conc
 
@@ -617,11 +625,11 @@ class System1D:
         """
         if chem_label is not None:
             # If the chemical is being identified by name, look up its index
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         elif chem_index is None:
             raise Exception("System1D.set_species_conc(): must provide a `chem_label` or `chem_index`")
         else:
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         assert (type(conc_list) == list) or (type(conc_list) == tuple) or (type(conc_list) == np.ndarray), \
             f"System1D.set_species_conc(): the argument `conc_list` must be a list, tuple or Numpy array; " \
@@ -659,10 +667,10 @@ class System1D:
             "inject_conc_to_bin(): at least one of the args `chem_label` or `chem_index` must be provided"
         if chem_label is not None:
             assert chem_index is None, "inject_conc_to_bin(): cannot pass both arguments `chem_label` and `chem_index`"
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
             assert chem_index is not None, "inject_conc_to_bin(): must pass one of the arguments `chem_label` or `chem_index`"
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
 
         if (self.system_state[chem_index, bin_address] + delta_conc) < 0. :
@@ -694,7 +702,7 @@ class System1D:
         assert self.n_bins > 1, \
                     f"System1D.inject_gradient(): minimum system size must be 2 bins"
 
-        species_index = self.index_species.index_of(chem_label)
+        species_index = self.species_index_map.index_of(chem_label)
 
         # Create an array of equally-spaced values from conc_left to conc_right
         # Size of array is same as the number of bins in the system
@@ -726,7 +734,7 @@ class System1D:
                                     otherwise, an Exception will be raised
         :return:                None
         """
-        species_index = self.index_species.index_of(chem_label)
+        species_index = self.species_index_map.index_of(chem_label)
 
         period = self.n_bins / number_cycles
         #print("period: ", period)
@@ -799,7 +807,7 @@ class System1D:
             assert amplitude >= 0, \
                 f"System1D.inject_bell_curve(): the value for the `amplitude` ({amplitude}) cannot be negative"
 
-        species_index = self.index_species.index_of(chem_label)
+        species_index = self.species_index_map.index_of(chem_label)
 
         # Create an array of equally-spaced values from 0. to 1.
         # Size of array is same as the number of bins in the system
@@ -866,9 +874,9 @@ class System1D:
         #TODO: merge this function and system_snapshot_arr(), maybe under the name chem_snapshot_arr()
 
         if chem_label is not None:
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         species_conc = self.system_state[chem_index]
 
@@ -897,10 +905,10 @@ class System1D:
 
         if chem_label is not None:
             assert chem_index is None, "system_snapshot_arr(): cannot pass both arguments `chem_label` and `chem_index`"
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
             assert chem_index is not None, "system_snapshot_arr(): must pass one of the arguments `chem_label` or `chem_index`"
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         arr = self.system_state[chem_index]    # A 1-D Numpy array with the chemical data along bin coordinates
 
@@ -918,7 +926,8 @@ class System1D:
                         and each column a chemical species
         """
         #TODO: rename snapshot_concentrations()
-        all_chem_names = self.species_data.get_all_species_ids()
+        #all_chem_names = self.species_registry.get_all_species_ids()
+        all_chem_names = self.species_index_map.get_all_species_ids(sort=False)
         if self.system_state is None:
             return pd.DataFrame(columns = all_chem_names)   # Empty dataframe
 
@@ -940,9 +949,9 @@ class System1D:
         :return:            A concentration value at the indicated bin, for the requested species
         """
         if chem_label is not None:
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
 
-        self.species_data.assert_valid_species_index(chem_index)
+        self.species_registry.assert_valid_species_index(chem_index)
 
         return self.system_state[chem_index, bin_address]
 
@@ -961,7 +970,7 @@ class System1D:
 
         d = {}
         for species_index in range(self.n_species):
-            name = self.index_species.species_at(species_index)
+            name = self.species_index_map.species_at(species_index)
             conc = self.bin_concentration(bin_address, species_index)
             d[name] = conc
 
@@ -997,7 +1006,7 @@ class System1D:
 
     def selected_concentrations(self, bins=None, chem_labels=None) -> dict:
         """
-        Extract and return the concentration values of one or more chemicals,
+        Extract and return the concentration values of one or more species,
         in one or more bins.
         The value is returned as a dictionary where the keys are bin addresses, and the values are dicts of
         concentration values for the various chemicals (identified by their labels)
@@ -1021,7 +1030,8 @@ class System1D:
             bins = [bins]
 
         if chem_labels is None:
-            chem_labels = self.species_data.get_all_species_ids()
+            #chem_labels = self.species_registry.get_all_species_ids()
+            chem_labels = self.species_index_map.get_all_species_ids(sort=False)
         elif type(chem_labels) != list:
             chem_labels = [chem_labels]
 
@@ -1203,15 +1213,16 @@ class System1D:
 
         title = PlotlyHelper.assemble_title(title, title_prefix)
 
-
-        chem_labels = self.species_data.get_all_species_ids()
+        # Note: MUST BE in the same order as the data index in the system
+        #chem_labels = self.species_registry.get_all_species_ids()
+        chem_labels = self.species_index_map.get_all_species_ids(sort=False)
         n_chem = len(chem_labels)
 
 
         if colors is None:
             # Attempt to make use of previously-registered colors, if available;
             # or assign new default colors as needed
-            colors = self.species_data.assign_colors(chem_labels)
+            colors = self.species_registry.assign_colors(chem_labels)
 
 
         line_shape = "spline" if smoothed else "linear"
@@ -1259,7 +1270,7 @@ class System1D:
                         title_prefix ="", **kwargs) -> pgo.Figure:
         """
 
-        :param chem_labels: [OPTIONAL] NOT YET USED.  For now, ALL chemicals get shown
+        :param chem_labels: [OPTIONAL] NOT YET USED.  For now, ALL species get shown
         :param colors:      [OPTIONAL] If None, then use the registered colors (if specified),
                                 or the hardwired defaults as a last resort
                                 (but only if more than 1 chemical; if only 1, go monochromatic)
@@ -1276,13 +1287,14 @@ class System1D:
 
         #if chem_labels is None:
         # TODO: for now, it's always ALL chemicals that get shown
-        chem_labels = self.species_data.get_all_species_ids()
-
+        # Note: MUST BE in the same order as the data in conc_matrix
+        #chem_labels = self.species_registry.get_all_species_ids()
+        chem_labels = self.species_index_map.get_all_species_ids(sort=False)
 
         if colors is None:
             # Attempt to make use of previously-registered colors, if available;
             # or assign new default colors as needed
-            colors = self.species_data.assign_colors(chem_labels)
+            colors = self.species_registry.assign_colors(chem_labels)
 
 
         conc_matrix = self.system_state
@@ -1336,7 +1348,7 @@ class System1D:
         #print(species_concentrations)
 
         all_data = {
-            "curve_labels": self.species_data.get_all_species_ids(),
+            "curve_labels": self.species_index_map.get_all_species_ids(sort=False),
 
             # Concentration data for the plots
             "plot_data": species_concentrations,
@@ -1354,7 +1366,7 @@ class System1D:
         # If a color mapping was provided, add it to the data
         if color_mapping:
             all_data["color_mapping"] = color_mapping
-        elif col_map := self.species_data.get_color_mapping_by_index():
+        elif col_map := self.species_registry.get_color_mapping_by_index():
             all_data["color_mapping"] = col_map
 
 
@@ -1374,28 +1386,36 @@ class System1D:
 
         Note: if this plot is to be later combined with others, use PlotlyHelper.combine_plots()
 
-        :param bin_address: A single bin address (an integer)
-        :param colors:      [OPTIONAL] List of CSS color names for each of the heatmaps.
-                                If provided, its length must match that of the data;
-                                if None, then use the registered colors (if specified),
-                                or the hardwired defaults as a last resort
-        :param title_prefix:[OPTIONAL] Prefix to the auto-generated title;
-                                either a string,
-                                or a list/tuple (2 entries) max to insert on separate lines
-        :param title:       [OPTIONAL] If set, it over-rides `title_prefix.  If not passed, a default one is used
-        :param smoothed:    [OPTIONAL] If True, a spline is used to smooth the lines;
-                                otherwise (default), line segments are used
-        :param vertical_lines_to_add: [OPTIONAL] List or tuple or Numpy array or Pandas series
-                                    of x-coordinates at which to draw thin vertical dotted gray lines.
-                                    If the number of vertical lines is so large as to overwhelm the plot,
-                                    only a sample of them is shown.
-                                    Note that vertical lines, if requested, go into the plot's "layout";
-                                    as a result they might not appear if this plot is later combined with another one.
-        :param max_points:  [OPTIONAL] Maximum number of points to include in the plot; if exceeded,
-                                only an appropriate sampling of historical data is used,
-                                and an informational message is printed out
+        :param bin_address:
+                A single bin address (an integer)
+        :param colors:
+                [OPTIONAL] List of CSS color names for each of the heatmaps.
+                If provided, its length must match that of the data;
+                if None, then use the registered colors (if specified),
+                or the hardwired defaults as a last resort
+        :param title_prefix:
+                [OPTIONAL] Prefix to the auto-generated title;
+                either a string,
+                or a list/tuple (2 entries) max to insert on separate lines
+        :param title:
+                [OPTIONAL] If set, it over-rides `title_prefix.  If not passed, a default one is used
+        :param smoothed:
+                [OPTIONAL] If True, a spline is used to smooth the lines;
+                otherwise (default), line segments are used
+        :param vertical_lines_to_add:
+                [OPTIONAL] List or tuple or Numpy array or Pandas series
+                of x-coordinates at which to draw thin vertical dotted gray lines.
+                If the number of vertical lines is so large as to overwhelm the plot,
+                only a sample of them is shown.
+                Note that vertical lines, if requested, go into the plot's "layout";
+                as a result they might not appear if this plot is later combined with another one.
+        :param max_points:
+                [OPTIONAL] Maximum number of points to include in the plot; if exceeded,
+                only an appropriate sampling of historical data is used,
+                and an informational message is printed out
 
-        :return:            A plotly "Figure" object; an Exception is raised if no historical data is found
+        :return:
+                A plotly "Figure" object; an Exception is raised if no historical data is found
         """
         # TODO: add more options, such as "show"
 
@@ -1411,10 +1431,10 @@ class System1D:
         self.assert_valid_bin(bin_address)
 
         if title is None:
-            if self.species_data.number_of_species() == 1:
-                chem_title = f"chemical `{self.index_species.species_at(0)}`"    # The label of the only chemical in the system
+            if self.species_registry.number_of_species() == 1:
+                chem_title = f"species `{self.species_index_map.species_at(0)}`"    # The label of the only chemical in the system
             else:
-                chem_title = "all chemicals"
+                chem_title = "all species"
 
             title = f"Concentration as a function of time of {chem_title} at bin {bin_address}"
 
@@ -1434,13 +1454,23 @@ class System1D:
         if type(df) == str:         # No data was found
             raise Exception(df)     # df contains an error message rather than a dataframe
 
-        chem_labels = self.conc_history.restrict_chemicals  # The chemicals for which history was kept
+        species_to_include = self.conc_history.restrict_chemicals
+                            # List (in arbitrary order) of species id's for which history was kept,
+                            # or None for all species
+
+        all_ordered_species_ids = self.species_index_map.get_all_species_ids(sort=False)    # In same order as system state variables
+        if species_to_include is None:
+            species_ids = all_ordered_species_ids    # In same order as system state variables
+        else:
+            species_ids = self.species_index_map.order_by_index(species_to_include)
+
+        # Note `species_ids` is now in correct system-state index order
 
         if colors is None:  # Attempt to make use of the previously-registered colors, if available
-            colors = self.species_data.assign_colors(chem_labels)
+            colors = self.species_registry.assign_colors(species_ids)
 
         return PlotlyHelper.plot_pandas(df, x_var="SYSTEM TIME", y_label="Concentration",
-                                        colors=colors, legend_header="Chemical", title=title,
+                                        colors=colors, legend_header="Species", title=title,
                                         smoothed=smoothed, vertical_lines_to_add=vertical_lines_to_add)
 
 
@@ -1459,47 +1489,73 @@ class BioSim1D(System1D):
     with optional membranes
     """
 
-    def __init__(self, n_bins :int, species_data=None, reaction_handler=None, reactions=None, index_species=None):
+    def __init__(self, n_bins :int, species_registry=None, reaction_simulator=None):
         """
         Initialize all concentrations to zero.
         Membranes, if present, need to be set later.
 
         :param n_bins:          The number of compartments (bins) to use in the simulation
 
-        [IMPORTANT: At least one of the 3 following arguments MUST be provided]
-        :param species_data:       [OPTIONAL] Object of class "SpeciesRegistry";
-                                    if not specified, it will get extracted
-                                    from the "ReactionSimulator" class (if passed to the next argument)
-        :param reaction_handler:[OPTIONAL] Object of class "ReactionSimulator";
-                                    if not specified, it'll get instantiated here
-        :param reactions:       [OPTIONAL] Object of type "Reactions", with data about the reactions and the chemicals
-        :param index_species:   [OPTIONAL] Object of type "IndexSpecies"
+        :param species_registry:
+                [OPTIONAL] Object of class "SpeciesRegistry";
+                if not specified, it will get extracted
+                from the the value of the argument `reaction_simulator`
+        :param reaction_simulator:
+                [OPTIONAL] Object of class "ReactionSimulator";
+                if not specified, it'll get instantiated here.
+                If passed, cannot pass arg `species_registry` (that object is contained in "SpeciesRegistry")
         """
-        #TODO?: maybe allow optionally passing n_species in lieu of chem_data,
-        #       (or passing the names, like with UniformCompartment?)
-        #       and let it create and store the "Chemicals" object in that case
-        if reaction_handler and species_data:
-            assert reaction_handler.get_species_registry() == species_data, \
-                "BioSim1D() instantiation: the argument `reaction_handler` is based " \
-                "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `chem_data`"
+        #TODO?: maybe allow optionally passing `n_species` in lieu of `species_data`,
+        #       (or passing the names, like with UniformCompartment?),
+        #       and let it create and store the "SpeciesRegistry" object in that case
 
-        if species_data and reactions:
-            assert reactions.get_species_registry() == species_data, \
-                "BioSim1D() instantiation: the argument `reactions` is based " \
-                "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `chem_data`"
+        assert (species_registry is not None) or (reaction_simulator is not None) , \
+            "BioSim1D() constructor: at least one of the arguments `species_data` or `reaction_handler` must be set"
 
-        if reactions and reaction_handler:
-            assert reaction_handler.get_reactions() == reactions, \
+
+        self.reaction_simulator = None      # Object of class "ReactionSimulator"
+        self.species_index_map = None       # Object of class "SpeciesIndexMap"
+        self.reaction_registry = None       # Object of type "ReactionRegistry", with info on all the reactions
+
+
+        if reaction_simulator is not None:
+            assert type(reaction_simulator) is ReactionSimulator, \
+                "BioSim1D() constructor: the argument `reaction_handler`, if passed, " \
+                "must be an object of type 'ReactionSimulator'"
+            self.reaction_simulator = reaction_simulator
+            self.species_index_map = reaction_simulator.species_index_map
+
+
+        # If multiple optional arguments are provided, verify their consistency
+        if (species_registry is not None) and (reaction_simulator is not None):
+            assert reaction_simulator.get_species_registry() == species_registry, \
                 "BioSim1D() instantiation: the argument `reaction_handler` is based " \
-                "on a 'Reactions' object that doesn't match the one passed by the argument `reactions`"
+                "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `species_data`"
+
+
+        if species_registry is None:
+            species_registry = reaction_simulator.species_registry
+
+
+        super().__init__(n_bins,
+                         species_registry=species_registry,
+                         species_index_map=self.species_index_map)     # Invoke the constructor of its parent class;
+
+
+        if self.reaction_simulator is None:
+            # TODO: for now just 1 object is instantiated;
+            #       in the future, it might be 1 per bin cluster
+            self.reaction_simulator = ReactionSimulator(species_registry=species_registry,
+                                                        species_index_map=self.species_index_map)
+
+        self.reaction_registry = self.reaction_simulator.reaction_registry
+
+        #print("In BioSim1D constructor : setting self.species_index_map is: ", self.species_index_map.index_to_species)
+
+        self.diff_obj = Diffusion1D(n_bins=self.n_bins, membranes=self.membranes_obj)
 
         self.debug = False
 
-        self.reactions = reactions   # Object of type "Reactions", with info on all the reactions
-
-        self.reaction_dynamics = None   # Object of class "ReactionSimulator"
-                                        # TODO: for now just 1 object is instantiated;
-                                        #       in the future, it might be 1 per bin cluster
 
 
         self.delta_diffusion = None # Buffer for the concentration changes from diffusion step (n_species x n_bins)
@@ -1515,30 +1571,6 @@ class BioSim1D(System1D):
         self.time_step_threshold = 0.33333  # This is used to set an Upper Bound on the single time steps
                                             #   in the diffusion process.
                                             #   See explanation in file overly_large_single_timesteps.py
-
-
-        assert species_data is not None or reaction_handler is not None, \
-            "BioSim1D() instantiation: at least one of the arguments `chem_data` or `reaction_handler` must be set"
-            # TODO: maybe drop this requirement?  And then set it later on?
-
-        if not species_data:
-            species_data = reaction_handler.species_registry
-
-        if reaction_handler:
-            self.reaction_dynamics = reaction_handler
-        else:
-            self.reaction_dynamics = ReactionSimulator(species_registry=species_data, reaction_registry=reactions)
-
-        self.reactions = self.reaction_dynamics.get_reactions()
-
-        self.index_species = None   # Indexes to reconcile the species id's to their position in the system state array
-
-        super().__init__(n_bins, species_data=species_data, index_species=index_species)    # Invoke the constructor of its parent class
-
-
-        self.reaction_dynamics.species_index_map = self.index_species
-
-        self.diff_obj = Diffusion1D(n_bins=self.n_bins, membranes=self.membranes_obj)
 
 
 
@@ -1561,7 +1593,7 @@ class BioSim1D(System1D):
 
         :return:    Object ot type "Reactions" (with data about all the reactions)
         """
-        return self.reactions
+        return self.reaction_registry
 
 
 
@@ -1574,7 +1606,7 @@ class BioSim1D(System1D):
         :param bin_address: CURRENTLY NOT USED
         :return:            Object ot type "ReactionSimulator"
         """
-        return self.reaction_dynamics
+        return self.reaction_simulator
 
 
 
@@ -1624,8 +1656,8 @@ class BioSim1D(System1D):
         # TODO: expand, or drop (not sure if really needed anymore)
         self.system_state= None
         self.system_earlier = None
-        self.species_data = None
-        self.reaction_dynamics = None
+        self.species_registry = None
+        self.reaction_simulator = None
         self.saved_values = None
         self.conc_history = None
 
@@ -1729,15 +1761,15 @@ class BioSim1D(System1D):
                 "diffuse(): cannot specify both arguments `time_step` and `fraction_max_step`"
             assert 0 < fraction_max_step <= 1, \
                  "diffuse(): arguments `fraction_max_step` must be > 0 and <= 1"
-            max_diff_rate = self.species_data.max_value(field="diffusion_rate")     # The largest diffusion rate is the one
+            max_diff_rate = self.species_registry.max_value(field="diffusion_rate")     # The largest diffusion rate is the one
                                                                         # setting the upper bound on max time steps
 
             time_step = fraction_max_step * self.diff_obj.max_time_step(diff_rate=max_diff_rate, delta_x=delta_x)
 
 
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
         for i in range(n_steps):
             if self.debug:
                 if (i < 2) or (i >= n_steps-2):
@@ -1784,7 +1816,7 @@ class BioSim1D(System1D):
         assert self.system_state is not None, \
             "diffuse_step(): Must first initialize the system"
 
-        assert not self.species_data.has_missing_values(field="diffusion_rate"), \
+        assert not self.species_registry.has_missing_values(field="diffusion_rate"), \
             "diffuse_step(): Must first set the diffusion rates"
 
         assert self.sealed == True, \
@@ -1807,9 +1839,9 @@ class BioSim1D(System1D):
 
         # Loop over all the chemical species in the system
         for chem_index in range(self.n_species):
-            species_id = self.index_species.species_at(chem_index)
-            diff = self.species_data.get_value(species_id=species_id, field="diffusion_rate")     # The diffusion rate of this chemical
-            chem_label = self.index_species.species_at(chem_index)
+            species_id = self.species_index_map.species_at(chem_index)
+            diff = self.species_registry.get_value(species_id=species_id, field="diffusion_rate")     # The diffusion rate of this chemical
+            chem_label = self.species_index_map.species_at(chem_index)
             permeability = self.membranes_obj.permeability.get(chem_label)
             # TODO: maybe skip any species that have exactly zero as diffusion/permeability (species that
             #       in a simplified model we don't want to bother with)
@@ -1859,9 +1891,9 @@ class BioSim1D(System1D):
         """
         #TODO: TODO: in case of any Exception, the state of the system is still valid, as of the time before this call
 
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
 
 
         for i in range(n_steps):
@@ -1902,8 +1934,8 @@ class BioSim1D(System1D):
                             concentration won't vary significantly during this span
         :return:            None (note: the class variable "delta_reactions" gets updated)
         """
-        assert self.reaction_dynamics is not None, \
-            "reaction_step(): must first set the Reactions object"
+        assert self.reaction_simulator is not None, \
+            "reaction_step(): must first set the 'ReactionSimulator' object"
 
         self.delta_reactions = np.zeros((self.n_species, self.n_bins), dtype=float)
 
@@ -1914,13 +1946,15 @@ class BioSim1D(System1D):
 
             # Obtain the Delta-concentration for each species, for this bin
             conc_array = self.bin_snapshot_array(bin_address=bin_n)
-            #print(f"\conc_array in bin {bin_n}: ", conc_array)
+            if self.debug:
+                print(f"  * conc_array in bin {bin_n}: ", conc_array)
+                #print("MAPPING 2: ", self.reaction_simulator.species_index_map.index_to_species)
 
             # Obtain the Delta-conc for each species, for the reactions in bin number bin_n (a NumPy array)
             # A fixed time step is being used for now
             increment_vector = \
-                self.reaction_dynamics.reaction_step_common_fixed_step(delta_time=delta_time,
-                                                                       conc_array=conc_array)
+                self.reaction_simulator.reaction_step_common_fixed_step(delta_time=delta_time,
+                                                                        conc_array=conc_array)
 
             # Replace the "bin_n"-th column of the self.delta_reactions matrix with the contents of the vector increment_vector
             self.delta_reactions[:, bin_n] = np.array([increment_vector])
@@ -1939,21 +1973,28 @@ class BioSim1D(System1D):
 
         If only the `total_duration` is specified, then a default is used for the step sizes
 
-        :param total_duration:  The overall time advance (i.e. time_step * n_steps)
-        :param time_step:       The size of each constant time step
-        :param fraction_max_step: The fraction (> 0 and <= 1) of what is regarded as the max allowed step,
-                                    based on stability considerations for the diffusion of the chemical with the
-                                    largest diffusion rate
-        :param n_steps:         The desired number of constant steps
-        :param delta_x:         Distance between consecutive bins  (the spatial dimension of each bin)
-        :param show_status:     If True, the return value gets printed
-                                    (note: in Jupyterlab, it gets automatically shown, if run as the last statement)
+        :param total_duration:
+                The overall time advance (i.e. time_step * n_steps)
+        :param time_step:
+                The size of each fixed time step
+        :param fraction_max_step:
+                Alternate way to specify the `time_step`, by means of a fraction (> 0 and <= 1)
+                of what is determined as the max allowed step,
+                based on stability considerations for the diffusion of the species with the
+                largest diffusion rate
+        :param n_steps:
+                The desired number of constant steps
+        :param delta_x:
+                Distance between consecutive bins  (the spatial dimension of each bin)
+        :param show_status:
+                If True, the return value gets printed
+                (note: in Jupyterlab, it gets automatically shown, if run as the last statement)
 
         :return:                A dictionary with data about the status of the operation
         """
         # Assign a default for fraction_max_step (based on diffusion considerations)
         # in cases when no other step information was provided
-        if n_steps is None and time_step is None and fraction_max_step is None:
+        if (n_steps is None) and (time_step is None) and (fraction_max_step is None):
             fraction_max_step = 0.5    # THE DEFAULT being used in case of minimal guidelines from the user
 
 
@@ -1963,19 +2004,21 @@ class BioSim1D(System1D):
                 "react_diffuse(): cannot specify both arguments `time_step` and `fraction_max_step`"
             assert 0 < fraction_max_step <= 1, \
                  "react_diffuse(): arguments `fraction_max_step` must be > 0 and <= 1"
-            max_diff_rate = self.species_data.max_value(field="diffusion_rate")     # The largest diffusion rate is the one
-                                                                        # setting the upper bound on max time steps
+            max_diff_rate = self.species_registry.max_value(field="diffusion_rate")     # The largest diffusion rate is the one
+                                                                                    # setting the upper bound on max time steps
 
             time_step = fraction_max_step * self.diff_obj.max_time_step(diff_rate=max_diff_rate, delta_x=delta_x)
 
 
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
 
         for i in range(n_steps):
             # TODO: split off the diffusion step and the reaction steps to different computing cores
-            self.reaction_step(time_step)        # TODO: catch Exceptions in this step; in case of failure, repeat with a smaller time_step
+            #print("--- Starting react/diffuse step ", i, " with time_step: ", time_step)
+            #print("MAPPING 1: ", self.reaction_simulator.species_index_map.index_to_species)
+            self.reaction_step(time_step)        # TODO: catch Exceptions in this step; in case of failure, repeat with a smaller `time_step`
             self.diffuse_step(time_step, delta_x=delta_x)
             # Merge into the concentrations of the various bins/chemical species pairs,
             # the increments concentrations computed separately by the reaction and the diffusion steps

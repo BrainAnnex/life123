@@ -958,14 +958,15 @@ class ReactionDefinition:
                 Default is False
         :param reaction_model:
                 [OPTIONAL] To handle the reaction the kinetics.
-                Allowed values are (as detailed in class ReactionModelRegistry):
+                Allowed values are:
                     - "mass action"
-                    - "michaelis menten",
+                    - "michaelis menten"
                     - "single substrate mechanism"
                     - "ordered bi-bi" (EXPERIMENTAL): a coarse-grained, irreversible initial-rate
                             model for two substrates and two products, with one enzyme catalyst; the
-                            first listed reactant is the first substrate to bind.
+                            first listed reactant is the first substrate to bind
                     - "custom"
+                For more details, see the class `ReactionModelRegistry`.
                 If not provided, it defaults to "mass action" if the reaction
                 seems to be an elementary one, from its stoichiometry and kinetic_parameters.
 

@@ -186,12 +186,15 @@ class UniformCompartment:
 
         Synchronization, if registered, will take place
 
-        :param species_ids: [OPTIONAL] List, tuple or set of the id's of the species of interest;
-                                by default, return all
+        :param species_ids:
+                [OPTIONAL] List, tuple or set of the id's of the species of interest;
+                by default, return all
 
-        :return:            A dictionary, possibly empty, indexed by the species id's, of the concentration values;
-                                EXAMPLE: {"A": 1.2, "D": 4.67}
+        :return:
+                A dictionary, possibly empty, indexed by the species id's, of the concentration values;
+                EXAMPLE: {"A": 1.2, "D": 4.67}
         """
+        #print("~~~~~~~~~~~~~ self.species_index_map.index_to_species : ", self.species_index_map.index_to_species)
         if species_ids is None:
             return {self.species_index_map.species_at(index): self.system_state[index]
                     for index, conc in enumerate(self.system_state)}

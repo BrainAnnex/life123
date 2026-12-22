@@ -69,6 +69,10 @@ class Species:
 
     sort_order: float = 0                           # By default, zero-based order of registration
     diffusion_rate: float|None = None
+
+    annotation: str = ""                            # Freeform notes
+    plot_color: str = ""                            # For available names, see colors.py
+                                                    #       EXAMPLES: "darkorange" , "d07a19"
     charge: int = 0
 
     ec_number: str = ""                             # EXAMPLE: "2.5.1.6"
@@ -97,9 +101,6 @@ class Species:
     """
 
     metadata: dict[str, Any] = field(default_factory=dict)  # A dict of any extra fields. EXAMPLE: {"compartment": "cytosol"}
-    annotation: str = ""                                    # Freeform notes
-    plot_color: str = ""                                    # For available names, see colors.py
-                                                            #       EXAMPLES: "darkorange" , "d07a19"
 
     # TODO: add a new field, `simulator_notes`
     #       EXAMPLES: "S":  simulator_notes="Represents free substrate concentration"
@@ -584,6 +585,7 @@ class SpeciesRegistry:
 
     def max_value(self, field :str):
         """
+        Return the largest value found across the requested field
 
         :param field:  The name of the property of interest.  EXAMPLE: "diffusion_rate"
         :return:       The max of all values.
@@ -600,7 +602,6 @@ class SpeciesRegistry:
                 raise Exception("get_max_value(): cannot determine a max, because some values are missing")
             else:
                 raise Exception(f"get_max_value(): {ex}")       # Just pass thru the Exception message
-
 
         return max_value
 
@@ -697,7 +698,7 @@ class SpeciesRegistry:
     def update(self, species_id :str, **kwargs) -> None:
         """
         Set the values of any number of fields (properties) for the given species.
-        See also set_value()
+        If only operating on 1 value, may alternatively use: set_value()
 
         EXAMPLE:    update(species_id="X", diffusion_rate=123, plot_color="red")
 
@@ -734,7 +735,7 @@ class SpeciesRegistry:
         :return:            None
         """
         s = self.get_species(species_id)
-        # TODO: validate for unique name and label, if applicable
+        # TODO: validate for unique name and label, if applicable, after the update operation
 
         setattr(s, field_name, value)       # In-place modification.  Note: value could be None
 
@@ -765,15 +766,18 @@ class SpeciesRegistry:
 
     def assign_colors(self, species_ids=None) -> list[str]:
         """
-        Return a list of the colors registered for the requested chemical species
-        or, if not specified, for all chemicals.
+        Return a list of the colors registered for the requested list of species
+        or, if not specified, for all species.
         If any species lacks a registered color, assign new ones from a palette of default colors,
         and register the new assignments for future use.
 
-        :param species_ids: List of species id's; use None to mean ALL the species
-        :return:            List of color names, with as many entries as the species of interest,
-                                and in their same order
-                                EXAMPLE:   ["blue", "yellow", "cyan"]
+        :param species_ids:
+                List of species id's;
+                use None to mean ALL the species (in their registration order in this SpeciesRegister)
+        :return:
+                List of color names, with as many entries as the passed species,
+                and in their same order
+                EXAMPLE:   ["blue", "yellow", "cyan"]
         """
         if species_ids is None:
             species_ids = self.get_all_species_ids()

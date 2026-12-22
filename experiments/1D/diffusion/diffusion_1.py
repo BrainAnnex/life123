@@ -51,7 +51,7 @@ check_version(LIFE123_VERSION)
 # %%
 chem_data = SpeciesRegistry(ids="A", diffusion_rate=0.1)     # If you want to assign a default color, pass arg:  plot_color=["SOME_COLOR_NAME"]
 
-bio = BioSim1D(n_bins=10, species_data=chem_data)
+bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
 # %%
 bio.inject_conc_to_bin(bin_address=2, chem_label="A", delta_conc=10.)

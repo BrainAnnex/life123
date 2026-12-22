@@ -72,7 +72,7 @@ class SpeciesIndexMap:
 
         if enforce:
             if species_index is None:
-                raise IndexError(f'IndexSpecies.index_of(): no species with id "{species_id}" is currently registered ' \
+                raise IndexError(f'IndexSpecies.index_of(): no species with id "{species_id}" is currently registered '
                                  f'in the system-state array. \nDid you include it?')
 
         return species_index
@@ -102,17 +102,35 @@ class SpeciesIndexMap:
 
     def get_all_species_ids(self, sort=False) -> list[str]:
         """
-        Return a list with the id's of all the species,
-        NOT in any particular order
+        Return a list with the id's of all the species
 
-        :param sort:    [OPTIONAL]
-        :return:        A list of strings with the species id's,
-                            NOT in any particular order (unless `sort` is True)
+        :param sort:
+                [OPTIONAL] If True, the list is returned in alphabetical order;
+                otherwise, returned in index order
+                Default is False
+        :return:
+                A list of strings with the species id's
         """
         if sort:
             return sorted(list(self.index_to_species))
 
-        return list(self.index_to_species)     # The dictionary keys as a list
+        return self.index_to_species
+
+
+
+    def order_by_index(self, species_ids: set[str] | list[str] | tuple[str, ...]) -> list[str]:
+        """
+        Accept a list/tuple/set of species id's,
+        and return a list of those names arranged in canonical order (system-state index order)
+
+        :param species_ids:
+                Set, list or tuple of species IDs
+
+        :return: A new list containing the supplied IDs, ordered according
+                 to their index in the system-state array.
+                If any ID isn't currently indexed, an IndexError is raised.
+        """
+        return sorted(species_ids, key=self.index_of)
 
 
 

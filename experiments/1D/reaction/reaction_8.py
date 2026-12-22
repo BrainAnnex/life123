@@ -47,7 +47,7 @@ from life123 import SpeciesRegistry, BioSim1D
 # %%
 # Initialize the system
 chem_data = SpeciesRegistry(ids=["A", "B", "C", "D", "E"])     # NOTE: Diffusion not applicable (just 1 bin)
-bio = BioSim1D(n_bins=1, species_data=chem_data)
+bio = BioSim1D(n_bins=1, species_registry=chem_data)
 
 # %%
 # Specify the reactions
@@ -132,10 +132,10 @@ bio.describe_state()
 
 # %%
 # Verify that each reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
+bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=1, conc=bio.bin_snapshot(bin_address = 0))
+bio.reaction_simulator.is_in_equilibrium(rxn_index=1, conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
 # Do a consistent check with the equilibrium concentrations:

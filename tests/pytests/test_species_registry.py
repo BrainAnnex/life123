@@ -533,9 +533,10 @@ def test_as_dataframe():
 
     expected_recordset = [
                             {   'id': 'A', 'name': 'A', 'label': 'A',
-                                'formula': '', 'sort_order': 0, 'diffusion_rate': None, 'charge': 0,
-                                'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
-                                'molecular_weight': None, 'categories': [], 'metadata': {}, 'annotation': '', 'plot_color': ''
+                                'formula': '', 'sort_order': 0, 'diffusion_rate': None,
+                                'annotation': '', 'plot_color': '',
+                                'charge': 0, 'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
+                                'molecular_weight': None, 'categories': [], 'metadata': {}
                             }
                          ]
     expected_df = pd.DataFrame(expected_recordset)
@@ -546,13 +547,15 @@ def test_as_dataframe():
     result = sr.as_dataframe()
 
     expected_recordset = [
-                        {   'id': 'A', 'name': 'A', 'label': 'A', 'formula': '', 'sort_order': 0, 'diffusion_rate': None, 'charge': 0,
-                            'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
-                            'molecular_weight': None, 'categories': [], 'metadata': {}, 'annotation': '', 'plot_color': ''
+                        {   'id': 'A', 'name': 'A', 'label': 'A', 'formula': '', 'sort_order': 0, 'diffusion_rate': None,
+                            'annotation': '', 'plot_color': '',
+                            'charge': 0, 'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
+                            'molecular_weight': None, 'categories': [], 'metadata': {}
                         },
-                        {   'id': 'NAD', 'name': 'NAD', 'label': 'NAD', 'formula': '', 'sort_order': 1, 'diffusion_rate': None, 'charge': 0,
-                            'ec_number': '', 'cas_number': '53-84-9', 'chebi': '', 'locus_tag': '',
-                            'molecular_weight': None, 'categories': ["enzyme"], 'metadata': {}, 'annotation': '', 'plot_color': ''
+                        {   'id': 'NAD', 'name': 'NAD', 'label': 'NAD', 'formula': '', 'sort_order': 1, 'diffusion_rate': None,
+                            'annotation': '', 'plot_color': '',
+                            'charge': 0, 'ec_number': '', 'cas_number': '53-84-9', 'chebi': '', 'locus_tag': '',
+                            'molecular_weight': None, 'categories': ["enzyme"], 'metadata': {},
                         }
                      ]
     expected_df = pd.DataFrame(expected_recordset)
@@ -562,13 +565,15 @@ def test_as_dataframe():
 
     result = sr.as_dataframe(sort=True)
     expected_recordset = [
-                        {   'id': 'NAD', 'name': 'NAD', 'label': 'NAD', 'formula': '', 'sort_order': 1, 'diffusion_rate': None, 'charge': 0,
-                            'ec_number': '', 'cas_number': '53-84-9', 'chebi': '', 'locus_tag': '',
-                            'molecular_weight': None, 'categories': ["enzyme"], 'metadata': {}, 'annotation': '', 'plot_color': ''
+                        {   'id': 'NAD', 'name': 'NAD', 'label': 'NAD', 'formula': '', 'sort_order': 1, 'diffusion_rate': None,
+                            'annotation': '', 'plot_color': '',
+                            'charge': 0, 'ec_number': '', 'cas_number': '53-84-9', 'chebi': '', 'locus_tag': '',
+                            'molecular_weight': None, 'categories': ["enzyme"], 'metadata': {}
                         },
-                        {   'id': 'A', 'name': 'A', 'label': 'A', 'formula': '', 'sort_order': 3, 'diffusion_rate': None, 'charge': 0,
-                            'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
-                            'molecular_weight': None, 'categories': [], 'metadata': {}, 'annotation': '', 'plot_color': ''
+                        {   'id': 'A', 'name': 'A', 'label': 'A', 'formula': '', 'sort_order': 3, 'diffusion_rate': None,
+                            'annotation': '', 'plot_color': '',
+                            'charge': 0, 'ec_number': '', 'cas_number': '', 'chebi': '', 'locus_tag': '',
+                            'molecular_weight': None, 'categories': [], 'metadata': {}
                         }
                      ]     # Reversed order, with updated the `sort_order` of 'A`
     expected_df = pd.DataFrame(expected_recordset)

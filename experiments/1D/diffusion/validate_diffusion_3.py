@@ -64,7 +64,7 @@ algorithm = None   # "Explicit, with 3+1 stencil"
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=12, bias=40)
@@ -139,7 +139,7 @@ algorithm = "5_1_explicit"   # "Explicit, with 5+1 stencil"
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=12, bias=40)
