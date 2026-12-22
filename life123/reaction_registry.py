@@ -270,7 +270,7 @@ class ReactionRegistry:
 
     def get_reactions_participating_in(self, species_id :str, side :str) -> list[ReactionDefinition]:
         """
-        Return a list of all the reactions that the given chemical species
+        Return a list of all the reactions that the given species
         is involved in
 
         :param species_id:  To identify a particular species
@@ -493,6 +493,7 @@ class ReactionRegistry:
 
         :return:    None
         """
+        # TODO: also implement delete_reaction()
         self.reaction_list = []
         self.reaction_defn_list = []
         self.active_chemicals = set()

@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.14.1
+#       jupytext_version: 1.15.2
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -17,20 +17,22 @@
 #
 # ### Identical to experiment `diffusion_2_a` EXCEPT for some extra rows of bins at the top of the system (high y-bin values), which breaks the previously-perfect symmetry of the 2 chemicals: now, one of them (`A`) is more "hemmed in by the walls", compared to the other one
 
-# %% [markdown] jp-MarkdownHeadingCollapsed=true tags=[]
+# %% [markdown]
 # ### TAGS :  "diffusion 2D", "basic"
 
 # %%
-LAST_REVISED = "Jan. 20, 2025"
-LIFE123_VERSION = "1.0.0rc2"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
 from life123 import BioSim2D, SpeciesRegistry, check_version
 
@@ -114,7 +116,7 @@ bio.system_heatmaps(title_prefix="Diffusion")
 # %% [markdown]
 # ## This is still an early stage in the diffusion process; let's advance it more... (Visualization from results shown at selected times)
 
-# %% tags=[]
+# %%
 for i in range(300):
     status = bio.diffuse(total_duration=delta_time, time_step=0.2)
 

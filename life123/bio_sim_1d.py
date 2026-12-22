@@ -542,11 +542,12 @@ class System1D:
 
     def set_all_uniform_concentrations(self, conc_list: list|tuple) -> None:
         """
-        Set the concentrations of all the species at once, uniformly across all bins
+        Set the concentrations of all the species at once, uniformly across all bins.
+        If history was previously enabled, also take a snapshot of the current concentrations.
 
         :param conc_list:
                 List or tuple of concentration values for each of the species,
-                in their index order
+                in their index order in the system state
         :return:
                 None
         """

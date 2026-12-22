@@ -28,11 +28,12 @@
 # ### TAGS :  "basic", "uniform compartment"
 
 # %%
-LAST_REVISED = "Dec. 14, 2026"
+LAST_REVISED = "Dec. 21, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
 #import sys
@@ -61,13 +62,13 @@ log_file
 # # PART 1 - simulation of the reaction
 
 # %%
-# Instantiate the simulator and specify the chemicals
+# Instantiate the simulator and specify the reaction and initial concentrations
 uc = ReactionSimulator()     # We call this "uc" because it's a "uniform compartment"
 
 # Reaction A <-> B , with 1st-order kinetics in both directions
 uc.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 3., "kR": 2.})
 
-# Set initial concentrations of all the chemicals
+# Set initial concentrations of all the species
 uc.set_conc({"A": 10., "B": 50.})
 
 # %%

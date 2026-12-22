@@ -6,7 +6,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.14.1
+#       jupytext_version: 1.15.2
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -14,70 +14,83 @@
 # ---
 
 # %% [markdown]
-# ## Violating the Laws of Physics for Fun and Insight!
-# ###  A cascade of reactions `A <-> B <-> C` , mostly in the forward direction
+# # Violating the Laws of Physics for Fun and Insight!
+# ####  A cascade of reactions `A <-> B <-> C`
 # ### [PART 1](#impossible_1_part1) : the above, together with a PHYSICALLY-IMPOSSIBLE "closing" of the cycle with :
-# #### `C <-> A`,  *ALSO* mostly in the forward direction _(never mind the laws of thermodynamics)!_
+# #### `C <-> A`,  utilizing kinetic parameters ARBITRARILY set by us _(never mind the laws of thermodynamics)!_
 # ### [PART 2](#impossible_1_part2) : restoring the law of physics (by letting `C <-> A` adjust its kinetics based on the energy difference.)
 #
-# All 1st-order kinetics.    
-#
-# LAST REVISED: June 23, 2024 (using v. 1.0 beta36)
+# All mass-action kinetics
 
 # %% [markdown]
 # ![Temporarily suspending the Laws of Physics](../../docs/impossible_1.png)
 
+# %% [markdown]
+# ### TAGS :  "uniform compartment", "chemistry"
+
 # %%
-import set_path      # Importing this module will add the project's home directory to sys.path
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
-# %% tags=[]
-from experiments.get_notebook_info import get_notebook_basename
+# %%
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
-from life123 import SpeciesRegistry as chem
-from life123 import UniformCompartment
+# %%
+#import sys, os
+#os.getcwd()
+#sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
-import plotly.express as px
-import plotly.graph_objects as go
-from life123 import GraphicLog
+import ipynbname
+from IPython.display import IFrame
 
-# %% tags=[]
-# Initialize the HTML logging
-log_file = get_notebook_basename() + ".log.htm"    # Use the notebook base filename for the log file
+from life123 import check_version, ReactionSimulator, ThermoDynamics, PlotlyHelper
 
-# Set up the use of some specified graphic (Vue) components
-GraphicLog.config(filename=log_file,
-                  components=["vue_cytoscape_2"],
-                  extra_js="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.21.2/cytoscape.umd.js")
+# %%
+check_version(LIFE123_VERSION)
+
+# %%
+# Initialize the HTML logging (for the graphics)
+log_file = ipynbname.name() + ".log.htm"    # Use the notebook base filename for the log file
+                                            # IN CASE OF PROBLEMS, set manually to any desired name
+log_file
+
+# %%
+
+# %%
 
 # %% [markdown]
 # ### Initialize the system
 
 # %%
-# Initialize the system
-chem_data = chem(names=["A", "B", "C"])
+# Instantiate the simulator and specify the reactions
+sim = ReactionSimulator(method="forward_euler", preset="slow", enable_diagnostics=True) 
 
-# Reaction A <-> B, mostly in forward direction (favored energetically)
-# Note: all reactions in this experiment have 1st-order kinetics for all species
-chem_data.add_reaction(reactants="A", products="B",
-                       forward_rate=9., reverse_rate=3.)
+# Reaction A <-> B , with mass-action kinetics
+sim.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 9., "kR": 3.})
 
-# Reaction B <-> C, also favored energetically
-chem_data.add_reaction(reactants="B", products="C",
-                       forward_rate=8., reverse_rate=4.)
+# Reaction B <-> C , with mass-action kinetics
+sim.add_reaction(reactants="B", products="C", kinetic_parameters={"kF": 8., "kR": 4.})
+
+# %%
 
 # %% [markdown]
 # # <a name="impossible_1_part1"></a> Part 1 - "Turning off the Laws of Physics"!
 
 # %%
 # LET'S VIOLATE THE LAWS OF PHYSICS!
-# Reaction C <-> A, also mostly in forward direction - MAGICALLY GOING "UPSTREAM" from C, to the higher-energy level of "A"
-chem_data.add_reaction(reactants="C" , products="A",
-                       forward_rate=3., reverse_rate=2.) # *** PHYSICALLY IMPOSSIBLE! *** Future versions of Life123 may flag this!
+# Reaction C <-> A, with ad-hoc kinetic parameters picked by us, flaunting (as we'll see soon) thermodynamics
+sim.add_reaction(reactants="C", products="A", kinetic_parameters={"kF": 3., "kR": 2.})
+# *** PHYSICALLY IMPOSSIBLE! *** Future versions of Life123 may flag this!
 
-chem_data.describe_reactions()
+# %%
+sim.describe_reactions()
 
-# Send the plot of the reaction network to the HTML log file
-chem_data.plot_reaction_network("vue_cytoscape_2")
+# %% [markdown]
+# ### Add up the `delta_G`'s going around the cycle A <-> B <-> C : NOT ZERO! :o 
+# The various delta_G's (Gibbs Free Energy) were automatically computed from the kinetic parameters and the default temperature of 15 C  
+# Their sum is negative : we have created **a perpetual forward cycle!  Eat Dirty, Thermodynamics!** 
 
 # %% [markdown]
 # # Notice the absurdity of the energy levels always going down, throughout the cycle (like in an Escher painting!)
@@ -85,53 +98,70 @@ chem_data.plot_reaction_network("vue_cytoscape_2")
 # %% [markdown]
 # ![Energy levels always going down](../../docs/impossible_1b.jpg)
 
+# %%
+# Send a plot of the network of reactions to the HTML log file
+sim.plot_reaction_network(log_file=log_file)
+
+
+# %%
+IFrame(log_file, width=1000, height=600)         # You may also open the above log file in a browser
+
+# %%
+
+# %%
+
 # %% [markdown]
-# ### Set the initial concentrations of all the chemicals
+# ### Set the initial concentrations
 
 # %%
 initial_conc = {"A": 100.} 
 initial_conc
 
 # %%
-dynamics = ReactionSimulator(species_registry=chem_data)
-dynamics.set_conc(conc=initial_conc, snapshot_funct=True)
-dynamics.describe_state()
+sim.set_conc(initial_conc)
+    
+sim.describe_state()
 
 # %%
-dynamics.enable_diagnostics()       # To save diagnostic information about the call to single_compartment_react()
-
-dynamics.single_compartment_react(first_step=0.01, target_end_time=2.0,
-                                  variable_steps=False)   # To avoid extra complexity, we're sticking to simple fixed-time steps
+#sim.enable_diagnostics()       # To save diagnostic information about the call to single_compartment_react()
 
 
 # %%
-dynamics.plot_history()
+sim.single_compartment_react(first_step=0.01, target_end_time=2.0)
+
 
 # %%
-# dynamics.explain_time_advance()
+sim.plot_history(show_intervals=True)
 
-# dynamics.get_history()
+# %%
+#sim.get_history()
 
 # %% [markdown]
 # ### It might look like an equilibrium has been reached.  But NOT!  Verify the LACK of final equilibrium state:
 
 # %%
-dynamics.is_in_equilibrium()
+sim.is_in_equilibrium()
 
 # %% [markdown]
-# ## Not surprisingly, _none_ of the reactions of this physically-impossible hypothetical system are in equilibrium
+# ## Not surprisingly, _none_ of the reactions of this PHYSICALLY-IMPOSSIBLE hypothetical system are in equilibrium
 # ### Even though the concentrations don't change, it's NOT from equilibrium in the reactions - but rather from a balancing out of consuming and replenishing across reactions. 
 # #### Consider, for example, the concentrations of the chemical `A` at the end time, and contributions to its change ("Delta A") from the _individual_ reactions affecting `A`, as available from the diagnostic data:
 
 # %%
-dynamics.get_diagnostic_rxn_data(rxn_index=0, tail=3)
+sim.get_diagnostics().rxn_data.get_rxn_data(rxn_index=0, tail=3)
 
 # %%
-dynamics.get_diagnostic_rxn_data(rxn_index=2, tail=3)
+sim.get_diagnostics().rxn_data.get_rxn_data(rxn_index=2, tail=3)
 
 # %% [markdown]
-# ### Looking at the last row from each of the 2 dataframes above, one case see that, at every reaction cycle, [A] gets reduced by some quantity (0.914286) by the reaction `A <-> B`, while simultaneously getting increased by the SAME amount by the (fictional) reaction `C <-> A`.   
-# ### Hence, the concentration of A remains constant - but none of the reactions is in equilibrium!
+# #### Looking at the last row from each of the 2 dataframes above, one case see that, at every reaction cycle:  
+# * [A] gets reduced by some quantity (16.884956) by the reaction `A <-> B`
+# * while simultaneously getting increased by the SAME amount by the (fictional) reaction `C <-> A`.   
+# ### Hence, the concentration of A remains constant - but none of the reactions is in equilibrium!  
+# We can see the high reaction rates below : A CONSTANT "CHURNING" THAT DOESN'T CHANGE ANY CONCENTRATION
+
+# %%
+sim.get_rate_history().tail(3) 
 
 # %%
 
@@ -141,81 +171,96 @@ dynamics.get_diagnostic_rxn_data(rxn_index=2, tail=3)
 # # <a name="impossible_1_part2"></a> PART 2 - Let's restore the Laws of Physics!
 
 # %%
-chem_data.describe_reactions()
+sim.clear_reactions()       # Let's start over with the reactions
 
 # %%
-dynamics.clear_reactions()       # Let's start over with the reactions  (without affecting the data from the reactions)
+# The first 2 reactions are identical to before
 
-# %%
-# For the reactions A <-> B, and B <-> C, everything is being restored to the way it was before
-chem_data.add_reaction(reactants="A", products="B",
-                       forward_rate=9., reverse_rate=3.)
+# Reaction A <-> B , with mass-action kinetics
+sim.add_reaction(reactants="A", products="B", kinetic_parameters={"kF": 9., "kR": 3.})
 
-# Reaction , also favored energetically
-chem_data.add_reaction(reactants="B", products="C",
-                       forward_rate=8., reverse_rate=4.)
-
-# %%
-chem_data.describe_reactions()
-
-# %%
-# But for the reaction C <-> A, this time we'll "bend the knee" to the laws of thermodynamics!
-# We'll use the same forward rate as before, but we'll let the reverse rate be picked by the system, 
-# based of thermodynamic data consistent with the previous 2 reactions : i.e. an energy difference of -(-2,723.41 - 1,718.28) = +4,441.69 (reflecting the  
-# "going uphill energetically" from C to A
-chem_data.add_reaction(reactants="C", products="A",
-                       forward_rate=3., delta_G=4441.69)   # Notice the positive Delta G: we're going from "C", to the higher-energy level of "A"
-
-# %%
-chem_data.describe_reactions()
+# Reaction B <-> C , with mass-action kinetics
+sim.add_reaction(reactants="B", products="C", kinetic_parameters={"kF": 8., "kR": 4.})
 
 # %% [markdown]
-# # Notice how, now that we're again following the laws of thermodynamics, the last reaction is mostly IN REVERSE (low K < 1), as it ought to be! 
-# #### (considering how energetically unfavorable it is)
+# ## But for the reaction C <-> A, this time we'll RESPECT THERMODYNAMICS!
+
+# %%
+sim.describe_reactions()
+
+# %%
+# Let's look at the delta_G's of the (two) reactions added so far
+for i in range(2):
+    print(sim.get_reactions().reaction_defn_list[i].get_thermodynamics().delta_G)
 
 # %% [markdown]
-# ### Now, let's continue with this "legit" set of reactions, from where we left off in our fantasy world at time t=2:
+# Those are the values shown by describe_reactions(), above.   
+#
+# To respect thermodynamics, the `C <-> A` reaction, which closes the cycle, must have:
 
 # %%
-dynamics.single_compartment_react(first_step=0.005, target_end_time=4.0,
-                                  variable_steps=False)
-
-#dynamics.explain_time_advance()
-
-#dynamics.get_history()
+delta_G_last_rxn = - (-2.723412655801379 -1.7182820757981523)
+delta_G_last_rxn     # kJ/mol
 
 # %%
-fig0 = dynamics.plot_history()   # Prepare, but don't show, the main plot
+# For the reaction C <-> A, this time we'll use the same forward rate as before,  
+# but we'll let the reverse rate be picked by the system, 
+# based of thermodynamic data consistent with the previous 2 reactions : 
+# i.e. an energy difference of 4.441694731599531 (reflecting the  "going uphill energetically" from C to A)
+sim.add_reaction(reactants="C", products="A",
+                 kinetic_parameters={"kF": 3.},
+                 thermodynamic_parameters={"delta_G": 4.441694731599531})
+                  # Notice the positive Delta G: we're going from "C", to the higher-energy level of "A"
 
 # %%
-# Add a second plot, with a vertical gray line at t=2
-fig1 = px.line(x=[2,2], y=[0,100], color_discrete_sequence = ['gray'])
-
-# Combine the plots, and display them
-all_fig = go.Figure(data=fig0.data + fig1.data, layout = fig0.layout)    # Note that the + is concatenating lists
-all_fig.update_layout(title="On the left of vertical gray line: FICTIONAL world; on the right: REAL world!")
-all_fig.show()
+sim.describe_reactions()
 
 # %% [markdown]
-# ### Notice how [A] drops at time t=2, when we re-enact the Laws of Physics, because A no longer receives the extra boost from the previous mostly-forward (and thus physically-impossible given the unfavorable energy levels!) reaction `C <-> A`.   
-# ### Back to the real world, that (energetically unfavored) reaction now mostly goes IN REVERSE; hence, the boost in [C] as well
+# ## Notice how, now that we're again *following* the laws of thermodynamics, the last reaction has a very different `K_c` from before
+# It now has a low value < 1, as it ought to be, considering how energetically unfavorable that reaction is!
+
+# %%
+
+# %% [markdown]
+# ### Now, let's continue with this "legit" set of reactions, from where we left off in our fantasy world at time where we stopped the first round of simulation:
+
+# %%
+sim.describe_state()   # Clearing the reactions did NOT alter the system state
+
+# %%
+switchover_system_time = sim.get_system_time()
+
+# %%
+sim.single_compartment_react(first_step=0.005, target_end_time=4)
+
+#sim.explain_time_advance()
+
+#sim.get_history()
+
+# %%
+sim.plot_history(vertical_lines_to_add=switchover_system_time,
+                 title="On the left of vertical gray dotted line: FICTIONAL world; on the right: REAL world!")
+
+# %% [markdown]
+# #### Notice how [A] drops  when we re-enact the Laws of Physics, because` A` no longer receives the extra boost from the previous mostly-forward (and thus physically-impossible given the unfavorable energy levels!) reaction `C <-> A`.   
+# Back to the real world, that reaction now mostly goes IN REVERSE; hence, the boost in [C] as well
 
 # %% [markdown]
 # ### Now, we have a REAL equilibrium!
 
 # %%
-dynamics.is_in_equilibrium()
+sim.is_in_equilibrium()
 
 # %% [markdown]
 # ### The fact that individual reactions are now in actual, real equilibrium, can be easily seen from the last rows in the diagnostic data.  Notice all the delta-concentration values at the final times are virtually zero:
 
 # %%
-dynamics.get_diagnostic_rxn_data(rxn_index=0, tail=1)
+sim.get_diagnostics().rxn_data.get_rxn_data(rxn_index=0, tail=1)
 
 # %%
-dynamics.get_diagnostic_rxn_data(rxn_index=1, tail=1)
+sim.get_diagnostics().rxn_data.get_rxn_data(rxn_index=1, tail=1)
 
 # %%
-dynamics.get_diagnostic_rxn_data(rxn_index=2, tail=1)
+sim.get_diagnostics().rxn_data.get_rxn_data(rxn_index=2, tail=1)
 
 # %%

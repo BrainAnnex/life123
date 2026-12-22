@@ -60,7 +60,7 @@ class ReactionThermodynamics:
 
 
 
-    def set_thermodynamics_data(self, parameters :dict, temp=None):
+    def set_thermodynamics_data(self, parameters :dict, temp=None) -> None:
         """
         Set all the thermodynamic data; missing values that are already set aren't changed.
         If the temperature is specified, also set any thermodynamic data derivable from
@@ -68,8 +68,10 @@ class ReactionThermodynamics:
         Raise an Exception if any inconsistency is detected.
 
         :param parameters:
+                A dictionary that may contain the keys "delta_H", "delta_S", "delta_G"
         :param temp:
         :return:
+                None
         """
         if "delta_H" in parameters:
             self.delta_H = parameters["delta_H"]
@@ -193,7 +195,7 @@ class SimulationReaction:
 
 
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         """
         Provide a string description about this object;
         automatically invoked when printing it.
@@ -203,7 +205,8 @@ class SimulationReaction:
         return f'Object "SimulationReaction"\n' \
                f'    To see its stoichiometry, use: get_stoichiometry()\n' \
                f'    To see its kinetic parameters, use: get_kinetic_parameters()\n' \
-               f'    To see its thermodynamic parameters, use: get_thermodynamics()\n'
+               f'    To see its thermodynamic parameters, use: get_thermodynamics()\n' \
+               f'    To summarize it, use: describe()'
 
 
 
@@ -261,6 +264,7 @@ class SimulationReaction:
         :param derived_pars:
         :return:                None
         """
+        # TODO: maybe rename set_kinetic_parameters()
         self.model.set_parameters(parameters=parameters, derived_pars=derived_pars)
 
 
@@ -1046,6 +1050,19 @@ class ReactionDefinition:
 
         if self.reaction_model is not None:
             self._build_model()
+
+
+
+    def __repr__(self) -> str:
+        """
+        Provide a string description about this object;
+        automatically invoked when printing it.
+
+        :return:    An informative string
+        """
+        return f'Object "ReactionDefinition"\n' \
+               f'    To see its thermodynamic parameters, use: get_thermodynamics()\n' \
+               f'    To summarize it, use: describe()'
 
 
 

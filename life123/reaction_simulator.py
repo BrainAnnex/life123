@@ -101,20 +101,22 @@ class ReactionSimulator:
 
     Two solver families are currently available:
 
-        1, Native Life123 solvers
-        - forward_euler
-        - heun
-        - analytic
-        These have chemistry-aware behavior, including rejection and automatic retry when variable-step operation is enabled.
+        1. Native Life123 solvers
+            - forward_euler
+            - heun
+            - analytic
+            These have chemistry-aware behavior, including rejection
+            and automatic retry when variable-step operation is enabled.
 
         2. External SciPy solvers
-        - RK45
-        - RK23
-        - DOP853
-        - Radau
-        - BDF
-        - LSODA
-        These offer sophisticated general-purpose numerical integration, but do not inherently guarantee chemical admissibility.
+            - RK45
+            - RK23
+            - DOP853
+            - Radau
+            - BDF
+            - LSODA
+            These offer sophisticated general-purpose numerical integration,
+            but do not inherently guarantee chemical admissibility.
     """
     
     def __init__(self, initial_state=None, initial_conc=None,
@@ -434,6 +436,16 @@ class ReactionSimulator:
         self.system.set_single_conc(conc=conc, species_id=species_id, 
                                     allow_growth=allow_growth, 
                                     snapshot_funct=snapshot_funct)
+
+
+
+    def get_system_time(self) -> float:
+        """
+        Return the current system time
+
+        :return:
+        """
+        return self.system_time
 
 
 
@@ -2443,7 +2455,7 @@ class ReactionSimulator:
         Return a single reaction, specified by its index, associated to this Reaction Simulator
 
         :param i:   Integer index of the desired reaction
-        :return:    Object of type "ReactionGeneric"
+        :return:    Object of type "SimulationReaction"
         """
         return self.reaction_registry.get_reaction(i)
 
@@ -2460,7 +2472,7 @@ class ReactionSimulator:
         # TODO: provide support for "inactivating" reactions
 
         self.reaction_registry.clear_reactions_data()
-        self.species_index_map.clear_index()    # TODO: maybe not do this
+        #self.species_index_map.clear_index()    # Doing that causes problems...
 
 
 
@@ -2797,7 +2809,6 @@ class ReactionSimulator:
 
 
 
-
     def get_historical_concentrations(self, row=None, t=None, df=None) -> np.array:
         """
         Typically used to retrieve a system snapshot from its history.
@@ -2846,7 +2857,7 @@ class ReactionSimulator:
         :return:    A Pandas dataframe with the following columns:
                         'SYSTEM TIME', 'rxn0_rate', 'rxn1_rate', ... , 'step' [and possibly also 'caption' but not currently used]
         """
-        # TODO: add the option to select a subset of the reactions
+        # TODO: add the option to select a subset of the reactions, as done by get_history()
         return self.rate_history.get_history().get_dataframe()
 
 
@@ -3186,6 +3197,7 @@ class ReactionSimulator:
     def enable_diagnostics(self):
         """
         Turn on the diagnostics mode.
+        Only applicable to Life123 native solvers.
 
         CAUTION: if not done early enough in the simulation, some desired diagnostic data may be missing.
                  You might consider using the argument  enable_diagnostics=True
@@ -3219,8 +3231,15 @@ class ReactionSimulator:
 
     def get_diagnostics(self):
         """
+        Retrieve the Diagnostics object.
 
-        :return:    Object of type life123.diagnostics.Diagnostics
+        ~~~
+        EXAMPLES:
+            - get_diagnostics().rxn_data.get_rxn_data(...)
+            - get_diagnostics().rxn_data.stoichiometry_checker(...)
+            - get_diagnostics().conc_data(...)
+
+        :return:    Object of type "Diagnostics"
         """
         # TODO: maybe accept an argument such as type="conc_data",
         #       to directly return self.diagnostics.conc_data

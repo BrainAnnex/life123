@@ -598,7 +598,7 @@ class BioSim2D:
         If history was already enabled, this function can be used to alter its capture parameters.
 
         :param bins:            Bin address (pair of integers), or list of bin addresses. Use None to indicate all
-        :param frequency:
+        :param frequency:       [OPTIONAL] How many simulation cycles to wait until taking another data snapshot
         :param chem_labels:     [OPTIONAL] List of chemicals to include in the history;
                                     if None (default), include them all.
         :param take_snapshot:   If True, a snapshot of the system's current configuration is added to the history
@@ -615,7 +615,14 @@ class BioSim2D:
         if take_snapshot:
             self.capture_snapshot()
 
-        print(f"History enabled for bins {bins} and chemicals {chem_labels} (None means 'all')")
+        if (bins is None) and (chem_labels is None):
+            print(f"History enabled for ALL bins and ALL species")
+        elif bins is None:
+            print(f"History enabled for ALL bins, for species {chem_labels}")
+        elif chem_labels is None:
+            print(f"History enabled for bins {bins}, for ALL species")
+        else:
+            print(f"History enabled for bins {bins} and species {chem_labels}")
 
 
 
