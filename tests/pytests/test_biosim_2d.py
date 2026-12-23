@@ -32,9 +32,8 @@ def test_constructor():
     assert bio.n_bins_x == 3
     assert bio.n_bins_y == 5
     assert bio.n_species == 1
-    assert bio.species_data == chem_data
-    assert bio.index_species.index_to_species == ['A']
-    assert bio.index_species.species_to_index == {'A': 0}
+    assert bio.species_index_map.index_to_species == ['A']
+    assert bio.species_index_map.species_to_index == {'A': 0}
     expected = np.zeros((1, 3, 5), dtype=float)
     assert np.allclose(bio.system_state, expected)
 
@@ -46,9 +45,8 @@ def test_constructor():
     assert bio.n_bins_x == 3
     assert bio.n_bins_y == 5
     assert bio.n_species == 4
-    assert bio.species_data == chem_data
-    assert bio.index_species.index_to_species == ['A', 'B', 'C', 'D']
-    assert bio.index_species.species_to_index == {'A': 0, 'B': 1, 'C': 2, 'D': 3}
+    assert bio.species_index_map.index_to_species == ['A', 'B', 'C', 'D']
+    assert bio.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2, 'D': 3}
     expected = np.zeros((4, 3, 5), dtype=float)
     assert np.allclose(bio.system_state, expected)
     assert type(bio.reaction_registry) == ReactionRegistry
@@ -56,25 +54,24 @@ def test_constructor():
 
 
     # New test
-    rxn = ReactionSimulator()
+    sim = ReactionSimulator()
     with pytest.raises(Exception):
-        BioSim2D(x_bins=4, y_bins=2, reaction_registry=rxn)    # No chemicals yet registered
+        BioSim2D(x_bins=4, y_bins=2, reaction_simulator=sim)    # No species yet registered
 
 
     # New test
-    rxn = ReactionSimulator(species_ids=["A", "B", "C"])
-    bio = BioSim2D(x_bins=4, y_bins=2, reaction_registry=rxn)
+    sim = ReactionSimulator(species_ids=["A", "B", "C"])
+    bio = BioSim2D(x_bins=4, y_bins=2, reaction_simulator=sim)
     #bio.describe_state()
     assert bio.n_bins_x == 4
     assert bio.n_bins_y == 2
     assert bio.n_species == 3
-    assert bio.index_species.index_to_species == ['A', 'B', 'C']
-    assert bio.index_species.species_to_index == {'A': 0, 'B': 1, 'C': 2}
+    assert bio.species_index_map.index_to_species == ['A', 'B', 'C']
+    assert bio.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2}
     expected = np.zeros((3, 4, 2), dtype=float)
     assert np.allclose(bio.system_state, expected)
     assert type(bio.reaction_registry) == ReactionRegistry
     assert type(bio.reaction_simulator) == ReactionSimulator
-    assert type(bio.species_data) == SpeciesRegistry
 
 
 
@@ -148,27 +145,27 @@ def test_set_species_conc():
     bio = BioSim2D(x_bins=2, y_bins=3, species_registry=chem_data)   # 2 rows and 3 columns
     conc_matrix = [[50, 80, 20], [10, 60, 0]]
 
-    bio.set_species_conc(conc_data=conc_matrix, species_index=0)
+    bio.set_species_conc(conc_data=conc_matrix, species_id="A")
     #bio.describe_state()
-    assert np.allclose(bio.lookup_species(species_name="A") , conc_matrix)
+    assert np.allclose(bio.lookup_species(species_id="A"), conc_matrix)
 
-    bio.set_species_conc(conc_data=conc_matrix, species_name="A")
+    bio.set_species_conc(conc_data=conc_matrix, species_id="A")
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
-    bio.set_species_conc(conc_data=((50, 80, 20), (10, 60, 0)), species_name="A")      # Tuple instead of list
+    bio.set_species_conc(conc_data=((50, 80, 20), (10, 60, 0)), species_id="A")      # Tuple instead of list
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
-    bio.set_species_conc(conc_data=np.array(conc_matrix), species_name="A")
+    bio.set_species_conc(conc_data=np.array(conc_matrix), species_id="A")
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
     with pytest.raises(Exception):
         bio.set_species_conc(conc_data=conc_matrix)    # Missing chemical species
-        bio.set_species_conc(conc_data="Do I look like a list??", species_name="A")
-        bio.set_species_conc(conc_data=[1., 2., 3.], species_name="A")                  # Not a matrix
-        bio.set_species_conc(conc_data=[[1., 2., 3.]], species_name="A")                # Wrong number of rows
-        bio.set_species_conc(conc_data=[[1., 2.], [3., 4.]], species_name="A")          # Wrong number of columns
-        bio.set_species_conc(conc_data=[[50, -80, 20], [10, 60, 0]], species_name="A")  # Negative concentrations
-        bio.set_species_conc(conc_data=np.array([[50, 80, 20], [10, 60, -0.01]]), species_name="A")  # Negative concentrations
+        bio.set_species_conc(conc_data="Do I look like a list??", species_id="A")
+        bio.set_species_conc(conc_data=[1., 2., 3.], species_id="A")                  # Not a matrix
+        bio.set_species_conc(conc_data=[[1., 2., 3.]], species_id="A")                # Wrong number of rows
+        bio.set_species_conc(conc_data=[[1., 2.], [3., 4.]], species_id="A")          # Wrong number of columns
+        bio.set_species_conc(conc_data=[[50, -80, 20], [10, 60, 0]], species_id="A")  # Negative concentrations
+        bio.set_species_conc(conc_data=np.array([[50, 80, 20], [10, 60, -0.01]]), species_id="A")  # Negative concentrations
 
 
 

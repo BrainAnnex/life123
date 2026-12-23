@@ -13,9 +13,9 @@
 # ---
 
 # %% [markdown]
-# # Diffusion of 1 chemical in 2D
+# # Diffusion of 1 species in 2D
 #
-# ## An initial concentration pulse of a single chemical (near the left edge of the system, and halfway vertically), diffusing towards equilibrium
+# ## An initial concentration pulse of a single species (near the left edge of the system, and halfway vertically), diffusing towards equilibrium
 #
 # The system starts out with a "concentration pulse" in just one bin - i.e. that bin is initially the only one with a non-zero concentration of the only chemical species.
 # Then the system is left undisturbed, and followed to diffusive equilibrium.

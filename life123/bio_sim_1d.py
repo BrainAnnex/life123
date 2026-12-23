@@ -37,7 +37,7 @@ class System1D:
 
         :param n_bins:              The number of compartments (bins) to model our 1D system
         :param species_registry:    Object of class "SpeciesRegistry"
-        :param species_index_map:   Object of class "SpeciesIndexMap"
+        :param species_index_map:   [OPTIONAL] Object of class "SpeciesIndexMap"
         """
         self.n_bins = n_bins        # Number of spatial compartments (bins) used in the simulation
 
@@ -67,7 +67,7 @@ class System1D:
             self.species_index_map = SpeciesIndexMap()
             all_registry_species = species_registry.get_all_species_ids()
             assert len(all_registry_species) > 0, \
-                "System1D constructor: No species were specified, thru argument `species_data`"
+                "System1D constructor: No species were specified, thru argument `species_registry`"
             self.species_index_map.add_species(all_registry_species)
             #print("In System1D constructor : self.index_species were set to: ", self.species_index_map.index_to_species)
 
@@ -1851,7 +1851,7 @@ class BioSim1D(System1D):
         diff_obj = self.diff_obj
 
 
-        # Loop over all the chemical species in the system
+        # Loop over all the species in the system
         for chem_index in range(self.n_species):
             species_id = self.species_index_map.species_at(chem_index)
             diff = self.species_registry.get_value(species_id=species_id, field="diffusion_rate")     # The diffusion rate of this chemical
@@ -1962,7 +1962,6 @@ class BioSim1D(System1D):
             conc_array = self.bin_snapshot_array(bin_address=bin_n)
             if self.debug:
                 print(f"  * conc_array in bin {bin_n}: ", conc_array)
-                #print("MAPPING 2: ", self.reaction_simulator.species_index_map.index_to_species)
 
             # Obtain the Delta-conc for each species, for the reactions in bin number bin_n (a NumPy array)
             # A fixed time step is being used for now
@@ -2031,7 +2030,6 @@ class BioSim1D(System1D):
         for i in range(n_steps):
             # TODO: split off the diffusion step and the reaction steps to different computing cores
             #print("--- Starting react/diffuse step ", i, " with time_step: ", time_step)
-            #print("MAPPING 1: ", self.reaction_simulator.species_index_map.index_to_species)
             self.reaction_step(time_step)        # TODO: catch Exceptions in this step; in case of failure, repeat with a smaller `time_step`
             self.diffuse_step(time_step, delta_x=delta_x)
             # Merge into the concentrations of the various bins/chemical species pairs,

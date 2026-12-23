@@ -15,7 +15,7 @@
 # %% [markdown]
 # # Diffusion of 2 species in 2D, in a completely symmetric system
 #
-# ### Initial identical concentration pulses of 2 chemicals (starting at symmetric, almost-opposite, ends of the system), diffusing towards equilibrium with identical rate coefficients.
+# ### Initial identical concentration pulses of 2 species (starting at symmetric, almost-opposite, ends of the system), diffusing towards equilibrium with identical rate coefficients.
 #
 # Symmetry and mass conservation is observed throughout.
 #

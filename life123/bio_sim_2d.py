@@ -3,6 +3,8 @@ import pandas as pd
 from typing import Union
 import plotly.express as px
 import plotly.graph_objects as pgo
+from life123.species_registry import SpeciesRegistry
+from life123.reaction_registry import ReactionRegistry
 from life123.reaction_simulator import ReactionSimulator
 from life123.species_index_map import SpeciesIndexMap
 from life123.history import HistoryBinConcentration
@@ -19,19 +21,71 @@ class BioSim2D:
     TODO: reorganize by splitting, as done for BioSim1D
     """
 
-    def __init__(self, x_bins :int, y_bins :int, species_registry=None, reaction_registry=None, index_species=None):
+    def __init__(self, x_bins :int, y_bins :int, species_registry=None, reaction_registry=None, reaction_simulator=None):
         """
-        :param x_bins:          The bin size in the x-coordinates.  Notice that this is the number of COLUMNS in the data matrix
-        :param y_bins:          The bin size in the y-coordinates.  Notice that this is the number of ROWS in the data matrix
+        Initialize all concentrations to zero.
+        
+        [AT LEAST 1 of the following 3 arguments MUST BE PASSED]
+        :param species_registry:
+                [OPTIONAL] Object of class "SpeciesRegistry";
+                if not specified, it will get extracted
+                from the value of the argument `reaction_simulator` or `reaction_registry`
+        :param reaction_registry:
+                [OPTIONAL] Object of class "ReactionRegistry";
+                if not specified, it'll get instantiated here,
+                or extracted from the value of the argument`reaction_simulator`.
+                If passed, cannot also supply argument `species_registry`
+        :param reaction_simulator:
+                [OPTIONAL] Object of class "ReactionSimulator";
+                if not specified, it'll get instantiated here.
+                If passed, cannot also supply argument `species_registry` nor `reaction_registry
+        """
+        
+        #assert (species_registry is not None) or (reaction_registry is not None) or (reaction_simulator is not None) , \
+        #    "BioSim2D() constructor: at least one of the arguments " \
+        #    "`species_data`, `reaction_registry` or `reaction_simulator` must be passed"
 
-        [At least one of the 2 following arguments must be provided]
-        :param species_registry:    [OPTIONAL] Object of class "SpeciesRegistry";
-                                    if not specified, it will get extracted
-                                    from the "ReactionSimulator" class (if passed to the next argument)
-        :param reaction_registry:[OPTIONAL] Object of class "ReactionSimulator";
-                                    if not specified, it'll get instantiated here
-        :param index_species:   [OPTIONAL] Object of type "IndexSpecies"
-        """
+        self.reaction_registry = None       # Object of class "ReactionRegistry", with info on all the reactions
+        self.reaction_simulator = None      # Object of class "ReactionSimulator"
+        self.species_index_map = None       # Object of class "SpeciesIndexMap"
+
+        self.species_registry = None    # Object of type "SpeciesRegistry", with info on the individual species and their reactions
+
+
+
+        if reaction_simulator is not None:
+            assert type(reaction_simulator) is ReactionSimulator, \
+                "BioSim2D() constructor: the argument `reaction_simulator`, if passed, " \
+                "must be an object of type 'ReactionSimulator'"
+            assert reaction_registry is None, \
+                "BioSim2D() constructor: if the argument `reaction_simulator` is passed, then `reaction_registry` cannot be included"
+            assert species_registry is None, \
+                "BioSim2D() constructor: if the argument `reaction_simulator` is passed, then `species_registry` cannot be included"
+
+            self.reaction_simulator = reaction_simulator
+            self.reaction_registry = reaction_simulator.get_reactions()
+            self.species_registry = reaction_simulator.get_species_registry()
+            self.species_index_map = reaction_simulator.species_index_map
+
+
+        if reaction_registry is not None:
+            assert type(reaction_registry) is ReactionRegistry, \
+                "BioSim2D() constructor: the argument `reaction_registry`, if passed, " \
+                "must be an object of type 'ReactionRegistry'"
+            assert species_registry is None, \
+                "BioSim2D() constructor: if the argument `reaction_registry` is passed, then `species_registry` cannot be included"
+
+            self.reaction_registry = reaction_registry
+            self.species_registry = reaction_registry.get_species_registry()
+
+
+        if species_registry is not None:
+            assert type(species_registry) is SpeciesRegistry, \
+                "BioSim2D() constructor: the argument `species_registry`, if passed, " \
+                "must be an object of type 'SpeciesRegistry'"
+            self.species_registry = species_registry
+        
+
         self.debug = False
 
         self.n_bins_x = 0       # Number of x-direction spatial compartments (bins) used in the simulation
@@ -39,11 +93,6 @@ class BioSim2D:
 
         self.n_species = 1      # The number of species    TODO: phase out?
 
-        self.species_data = None        # Object of type "SpeciesRegistry", with info on the individual chemicals and their reactions
-
-        self.reaction_registry = None   # Object of type "ReactionRegistry", with info on all the reactions
-
-        self.reaction_simulator = None  # Object of class "ReactionSimulator"
 
         self.system_state = None     # Concentration data in the System we're simulating, for all the chemicals:
                                     #   NumPy array of dimension (n_species) x (n_bins_x) x (n_bins_y)
@@ -55,7 +104,7 @@ class BioSim2D:
                                     #              See: https://github.com/BrainAnnex/life123/discussions/75
 
 
-        self.index_species = None   # Indexes to reconcile the species id's to their position in the system state array
+        self.species_index_map = None   # Indexes to reconcile the species id's to their position in the system state array
 
 
         # The following buffers are of size (n_species x n_bins_x x n_bins_y)
@@ -70,10 +119,19 @@ class BioSim2D:
 
         self.system_time = None              # Global time of the system, from initialization on
 
-        self._initialize_system(x_bins=x_bins, y_bins=y_bins, chem_data=species_registry,
-                                reaction_handler=reaction_registry, index_species=index_species)
-
         self.conc_history = HistoryBinConcentration(active=False)
+        
+        self._initialize_system(x_bins=x_bins, y_bins=y_bins, species_registry=self.species_registry,
+                                species_index_map=self.species_index_map)
+
+        
+        if self.reaction_simulator is None:
+            # TODO: for now just 1 object is instantiated;
+            #       in the future, it might be 1 per bin cluster
+            self.reaction_simulator = ReactionSimulator(species_registry=self.species_registry,
+                                                        reaction_registry=self.reaction_registry,
+                                                        species_index_map=self.species_index_map)   # Some of the args might be None
+            self.reaction_registry = self.reaction_simulator.reaction_registry
 
 
 
@@ -84,16 +142,15 @@ class BioSim2D:
     #                                                                       #
     #########################################################################
 
-    def _initialize_system(self, x_bins :int, y_bins: int, chem_data=None, reaction_handler=None, index_species=None) -> None:
+    def _initialize_system(self, x_bins :int, y_bins: int,
+                           species_registry=None, species_index_map=None) -> None:
         """
         Initialize all concentrations to zero.
 
         :param x_bins:      The bin size in the x-coordinates.  Notice that this is the number of COLUMNS in the data matrix
         :param y_bins:      The bin size in the y-coordinates.  Notice that this is the number of ROWS in the data matrix
-        :param chem_data:   (OPTIONAL) Object of class "SpeciesRegistry";
-                                if not specified, it will get extracted from the "Reactions" class
-        :param reaction_handler:   (OPTIONAL) Object of class "ReactionSimulator";
-                                if not specified, it'll get instantiated here
+        :param species_registry:   [OPTIONAL] Object of class "SpeciesRegistry"
+        :param species_index_map:  [OPTIONAL] Object of class "SpeciesIndexMap"
 
         :return:            None
         """
@@ -103,47 +160,29 @@ class BioSim2D:
         assert x_bins >= 1 and y_bins >= 1, \
             "BioSim2D() instantiation: The number of bins must be at least 1 in each dimension"
 
-        assert chem_data is not None or reaction_handler is not None, \
-            "BioSim2D() instantiation: at least one of the arguments `chem_data` or `reaction_handler` must be set"
-
-        if chem_data:
-            self.species_data = chem_data
-        else:
-            self.species_data = reaction_handler.species_registry
-
-        if reaction_handler:
-            self.reaction_simulator = reaction_handler
-        else:
-            self.reaction_simulator = ReactionSimulator(species_registry=self.species_data)
-
-        self.reaction_registry = self.reaction_simulator.get_reactions()
-
-        self.index_species = None   # Indexes to reconcile the species id's to their position in the system state array
 
         self.n_bins_x = x_bins
         self.n_bins_y = y_bins
 
 
         # Indexes to reconcile the species id's to their position in the system state array
-        if index_species is not None:
-            # Index was passed by the calling module (which will be initiating it)
-            self.index_species = index_species
+        if species_index_map is not None:
+            # If the species index was passed by the calling module
+            self.species_index_map = species_index_map
         else:
             # We'll proceed independently, as a top-level module
-            self.index_species = SpeciesIndexMap()
-            all_registry_species = self.species_data.get_all_species_ids()
+            self.species_index_map = SpeciesIndexMap()
+            all_registry_species = species_registry.get_all_species_ids()
             assert len(all_registry_species) > 0, \
-                "No species were specified, thru argument `species_data`"
-            self.index_species.add_species(all_registry_species)
+                "System2D constructor: No species were specified, thru argument `species_registry`"
+            self.species_index_map.add_species(all_registry_species)
 
 
-        self.reaction_simulator.species_index_map = self.index_species
-
-        #self.n_species = self.species_data.number_of_species()
-        self.n_species = self.index_species.number_of_mapped_species()
+        #self.n_species = self.species_registry.number_of_species()
+        self.n_species = self.species_index_map.number_of_mapped_species()
 
         assert self.n_species >= 1, \
-            "BioSim2D() instantiation: At least 1 chemical species must be declared prior to instantiating class"
+            "BioSim2D() instantiation: At least 1 species must be declared prior to instantiating class"
 
         # Initialize all bin concentrations to zero
         self.system_state = np.zeros((self.n_species, x_bins, y_bins), dtype=float)
@@ -189,7 +228,7 @@ class BioSim2D:
 
         :return:    An Object of type "SpeciesRegistry"
         """
-        return self.species_data
+        return self.species_registry
 
 
 
@@ -220,10 +259,10 @@ class BioSim2D:
 
         if chem_label is not None:
             assert chem_index is None, "system_snapshot_xy(): cannot pass both arguments `chem_label` and `chem_index`"
-            chem_index = self.index_species.index_of(chem_label)
+            chem_index = self.species_index_map.index_of(chem_label)
         else:
             assert chem_index is not None, "system_snapshot_xy(): must pass one of the arguments `chem_label` or `chem_index`"
-            self.species_data.assert_valid_species_index(chem_index)
+            self.species_registry.assert_valid_species_index(chem_index)
 
         matrix = self.system_state[chem_index].T    # A 2-D Numpy array with the chemical data in XY dimensions (notice the transpose)
 
@@ -268,9 +307,9 @@ class BioSim2D:
         :return:                A concentration value at the indicated bin, for the requested species
         """
         if species_label is not None:
-            species_index = self.index_species.index_of(species_label)
+            species_index = self.species_index_map.index_of(species_label)
 
-        self.species_data.assert_valid_species_index(species_index)
+        self.species_registry.assert_valid_species_index(species_index)
 
         xbin, ybin = bin_address
 
@@ -292,7 +331,7 @@ class BioSim2D:
 
         print(f"SYSTEM STATE at Time t = {self.system_time:.8g}:")
         for species_index in range(self.n_species):
-            chem_name = self.index_species.species_at(species_index)
+            chem_name = self.species_index_map.species_at(species_index)
             if chem_name is None:
                 print(f"Species {species_index}:")      # Use the index, if the name isn't available
             else:
@@ -302,7 +341,7 @@ class BioSim2D:
 
 
 
-    def lookup_species(self, species_index=None, species_name=None, copy=False) -> np.array:
+    def lookup_species(self, species_index=None, species_id=None, copy=False) -> np.array:
         """
         Return the NumPy array of concentration values across ALL THE BINS
         (from top to bottom, and then left to right),
@@ -310,16 +349,16 @@ class BioSim2D:
         NOTE: what is being returned NOT a copy, unless specifically requested
 
         :param species_index:   The index order of the chemical species of interest
-        :param species_name:    (OPTIONAL) If provided, it over-rides the value for species_index
+        :param species_id:    (OPTIONAL) If provided, it over-rides the value for species_index
         :param copy:            If True, an independent numpy array will be returned: a *copy* rather than a view
         :return:                A NumPy 2-D array of concentration values across the bins
                                     (from top to bottom, and then left to right);
                                     the size of the array is (n_bins_y x n_bins_x)
         """
-        if species_name is not None:
-            species_index = self.index_species.index_of(species_name)
+        if species_id is not None:
+            species_index = self.species_index_map.index_of(species_id)
         else:
-            self.species_data.assert_valid_species_index(species_index)
+            self.species_registry.assert_valid_species_index(species_index)
 
         species_conc = self.system_state[species_index]
 
@@ -371,7 +410,8 @@ class BioSim2D:
             bins = [bins]
 
         if chem_labels is None:
-            chem_labels = self.species_data.get_all_species_ids()
+            #chem_labels = self.species_registry.get_all_species_ids()
+            chem_labels = self.species_index_map.get_all_species_ids(sort=False)    # In same order as system state variables
         elif type(chem_labels) != list:
             chem_labels = [chem_labels]
 
@@ -450,7 +490,7 @@ class BioSim2D:
         assert conc >= 0., \
             f"set_bin_conc(): The concentration must be a positive number or zero (the provided value was {conc})"
 
-        species_index = self.index_species.index_of(chem_label)
+        species_index = self.species_index_map.index_of(chem_label)
         self.system_state[species_index, bin_x, bin_y] = conc
 
 
@@ -503,7 +543,7 @@ class BioSim2D:
 
 
 
-    def set_species_conc(self, conc_data: Union[list, tuple, np.ndarray], species_index=None, species_name=None) -> None:
+    def set_species_conc(self, conc_data: list|tuple|np.ndarray, species_index=None, species_id=None) -> None:
         """
         For the single specified chemical species, assign the requested list of concentration values to all the bins,
         in row order first (top to bottom) and then in column order.
@@ -516,17 +556,17 @@ class BioSim2D:
         :param conc_data:       A list, tuple or Numpy array with the desired concentration values
                                     to assign to all the bins.
                                     The dimensions must match the system's dimensions.
-        :param species_index:   Zero-based index to identify a specific chemical species
-        :param species_name:    (OPTIONAL) If provided, it over-rides the value for species_index
+        :param species_index:   [OPTIONAL] Zero-based index to identify a specific chemical species
+        :param species_id:    [OPTIONAL] If provided, it over-rides the value for species_index
         :return:                None
         """
-        if species_name is not None:
+        if species_id is not None:
             # If the chemical is being identified by name, look up its index
-            species_index = self.index_species.index_of(species_name)
+            species_index = self.species_index_map.index_of(species_id)
         elif species_index is None:
             raise Exception("BioSim2D.set_species_conc(): must provide a `species_name` or `species_index`")
         else:
-            self.species_data.assert_valid_species_index(species_index)
+            self.species_registry.assert_valid_species_index(species_index)
 
         assert (type(conc_data) == list) or (type(conc_data) == tuple) or (type(conc_data) == np.ndarray), \
                     f"BioSim2D.set_species_conc(): the argument `conc_list` must be a list, tuple or Numpy array; " \
@@ -768,7 +808,7 @@ class BioSim2D:
         """
         assert self.system_state is not None, \
                 "BioSim2D.diffuse_step_single_species(): Must first initialize the system"
-        assert not self.species_data.has_missing_values(field="diffusion_rate"), \
+        assert not self.species_registry.has_missing_values(field="diffusion_rate"), \
                 "BioSim2D.diffuse_step_single_species(): Must first set the diffusion rates"
         assert self.sealed == True, \
                 "BioSim2D.diffuse_step_single_species(): For now, there's no provision for exchange with the outside"
@@ -778,8 +818,8 @@ class BioSim2D:
         if self.n_bins_x and self.n_bins_y == 1:
             return increment_matrix                                 # There's nothing to do in the case of just 1 bin!
 
-        species_id = self.index_species.species_at(species_index)
-        diff = self.species_data.get_value(species_id=species_id, field="diffusion_rate")     # The diffusion rate of the specified single species
+        species_id = self.species_index_map.species_at(species_index)
+        diff = self.species_registry.get_value(species_id=species_id, field="diffusion_rate")     # The diffusion rate of the specified single species
 
         #assert not self.is_excessive(time_step, diff, delta_x), \  # TODO: implement
             #f"Excessive large time_step ({time_step}). Should be < {self.max_time_step(diff, delta_x)}"
@@ -1080,20 +1120,27 @@ class BioSim2D:
         Prepare and return a Plotly Figure object containing a grid of heatmaps (up to a max of 12)
         Each heatmap contains the 2D concentrations of one of the chemicals of interest.
 
-        :param chem_labels: [OPTIONAL] List of Labels to identify the chemicals of interest;
-                                if not specified, it means ALL chemicals.
-                                The max number of heatmaps that can be shown together is 12
-        :param title_prefix:[OPTIONAL] A string to prefix to the auto-generated title for the grid of heatmaps
-        :param height:      [OPTIONAL] Height of the overall grid of heatmaps
-        :param colors:      [OPTIONAL] List of CSS color names for each of the heatmaps.
-                                If provided, its length must match that of the data;
-                                if None, then use the registered colors (if specified),
-                                or the hardwired defaults as a last resort
-        :param cartesian:   If True (default) a Cartesian grid coordinate is used, with y-bin numbers increasing up
-        :return:            A Plotly "Figure" object
+        :param chem_labels:
+                [OPTIONAL] List of Labels to identify the chemicals of interest;
+                if not specified, it means ALL chemicals.
+                The max number of heatmaps that can be shown together is 12
+        :param title_prefix:
+                [OPTIONAL] A string to prefix to the auto-generated title for the grid of heatmaps
+        :param height:
+                [OPTIONAL] Height of the overall grid of heatmaps
+        :param colors:
+                [OPTIONAL] List of CSS color names for each of the heatmaps.
+                If provided, its length must match that of the data;
+                if None, then use the registered colors (if specified),
+                or the hardwired defaults as a last resort
+        :param cartesian:
+                If True (default) a Cartesian grid coordinate is used, with y-bin numbers increasing up
+        :return:
+                A Plotly "Figure" object
         """
         if chem_labels is None:
-            chem_labels = self.species_data.get_all_species_ids()
+            #chem_labels = self.species_registry.get_all_species_ids()
+            chem_labels = self.species_index_map.get_all_species_ids(sort=False)    # In same order as system state variables
 
         # Get the concentration data for all the requested chemicals
         data = [self.system_snapshot(chem_label=chem, cartesian=False)
@@ -1103,13 +1150,13 @@ class BioSim2D:
         if (n_chem := len(chem_labels)) == 1:
             title = f"System state at time t={self.system_time:.5g} for `{chem_labels[0]}`"     # Single chemical
         else:
-            title = f"System state at time t={self.system_time:.5g} for {n_chem} chemicals:"    # Multiple chemicals
+            title = f"System state at time t={self.system_time:.5g} for {n_chem} species:"    # Multiple chemicals
 
         if title_prefix:
             title = f"{title_prefix}.  {title}"
 
         if colors is None:  # Attempt to make use of the previously-registered colors, if available
-            colors = self.species_data.assign_colors(chem_labels)
+            colors = self.species_registry.assign_colors(chem_labels)
 
         return PlotlyHelper.heatmap_grid(array_list=data, labels=chem_labels, title=title,
                                          height=height, colors=colors, z_name="Conc.", max_n_cols=4,
@@ -1145,8 +1192,8 @@ class BioSim2D:
         self.assert_valid_bin(bin_address)
 
         if title is None:
-            if self.species_data.number_of_species() == 1:
-                chem_label = f"chemical `{self.index_species.species_at(0)}`"    # The label of the only chemical in the system
+            if self.species_registry.number_of_species() == 1:
+                chem_label = f"chemical `{self.species_index_map.species_at(0)}`"    # The label of the only chemical in the system
             else:
                 chem_label = "all chemicals"
 
@@ -1157,7 +1204,7 @@ class BioSim2D:
             raise Exception(df)
 
         if colors is None:  # Attempt to make sure of the previously-registered colors, if available
-            colors = self.species_data.assign_colors(self.conc_history.restrict_chemicals)
+            colors = self.species_registry.assign_colors(self.conc_history.restrict_chemicals)
 
         return PlotlyHelper.plot_pandas(df, x_var="SYSTEM TIME", y_label="Concentration",
                                         colors=colors, legend_header="Chemical", title=title,
