@@ -55,7 +55,7 @@ chem_data = SpeciesRegistry(ids=["A", "B", "C"], diffusion_rate=[50., 50., 1.], 
                             plot_color=["red", "blue", "purple"])                   # Color choice is a reminder that red + blue = purple
 
 # %%
-bio = BioSim2D(x_bins=7, y_bins=7, species_data=chem_data)
+bio = BioSim2D(x_bins=7, y_bins=7, species_registry=chem_data)
 
 # %%
 reactions = bio.get_reactions()

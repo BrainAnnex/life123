@@ -19,16 +19,16 @@ class BioSim2D:
     TODO: reorganize by splitting, as done for BioSim1D
     """
 
-    def __init__(self, x_bins :int, y_bins :int, species_data=None, reaction_handler=None, index_species=None):
+    def __init__(self, x_bins :int, y_bins :int, species_registry=None, reaction_registry=None, index_species=None):
         """
         :param x_bins:          The bin size in the x-coordinates.  Notice that this is the number of COLUMNS in the data matrix
         :param y_bins:          The bin size in the y-coordinates.  Notice that this is the number of ROWS in the data matrix
 
         [At least one of the 2 following arguments must be provided]
-        :param species_data:    [OPTIONAL] Object of class "SpeciesRegistry";
+        :param species_registry:    [OPTIONAL] Object of class "SpeciesRegistry";
                                     if not specified, it will get extracted
                                     from the "ReactionSimulator" class (if passed to the next argument)
-        :param reaction_handler:[OPTIONAL] Object of class "ReactionSimulator";
+        :param reaction_registry:[OPTIONAL] Object of class "ReactionSimulator";
                                     if not specified, it'll get instantiated here
         :param index_species:   [OPTIONAL] Object of type "IndexSpecies"
         """
@@ -37,22 +37,22 @@ class BioSim2D:
         self.n_bins_x = 0       # Number of x-direction spatial compartments (bins) used in the simulation
         self.n_bins_y = 0       # Number of y-direction spatial compartments (bins) used in the simulation
 
-        self.n_species = 1      # The number of (non-water) chemical species    TODO: phase out?
+        self.n_species = 1      # The number of species    TODO: phase out?
 
-        self.species_data = None   # Object of type "SpeciesRegistry", with info on the individual chemicals and their reactions
+        self.species_data = None        # Object of type "SpeciesRegistry", with info on the individual chemicals and their reactions
 
-        self.reactions = None   # Object of type "ReactionRegistry", with info on all the reactions
+        self.reaction_registry = None   # Object of type "ReactionRegistry", with info on all the reactions
 
-        self.reaction_dynamics = None   # Object of class "ReactionSimulator"
+        self.reaction_simulator = None  # Object of class "ReactionSimulator"
 
-        self.system_state = None      # Concentration data in the System we're simulating, for all the chemicals:
-                                #   NumPy array of dimension (n_species) x (n_bins_x) x (n_bins_y)
-                                #   Each plane (sub-array along the 0-th axis) represents a chemical species;
-                                #   e.g, self.system_state[0] is the matrix for the 0-th chemical.
-                                #   IMPORTANT: the x-dimension and y-dimension values are stored as, respectively,
-                                #              rows and columns in that matrix.  That means that the matrix is the TRANSPOSE
-                                #              of the xy grid layout.  Visualization methods will need to make the transformation!
-                                #              See: https://github.com/BrainAnnex/life123/discussions/75
+        self.system_state = None     # Concentration data in the System we're simulating, for all the chemicals:
+                                    #   NumPy array of dimension (n_species) x (n_bins_x) x (n_bins_y)
+                                    #   Each plane (sub-array along the 0-th axis) represents a chemical species;
+                                    #   e.g, self.system_state[0] is the matrix for the 0-th chemical.
+                                    #   IMPORTANT: the x-dimension and y-dimension values are stored as, respectively,
+                                    #              rows and columns in that matrix.  That means that the matrix is the TRANSPOSE
+                                    #              of the xy grid layout.  Visualization methods will need to make the transformation!
+                                    #              See: https://github.com/BrainAnnex/life123/discussions/75
 
 
         self.index_species = None   # Indexes to reconcile the species id's to their position in the system state array
@@ -70,8 +70,8 @@ class BioSim2D:
 
         self.system_time = None              # Global time of the system, from initialization on
 
-        self._initialize_system(x_bins=x_bins, y_bins=y_bins, chem_data=species_data,
-                                reaction_handler=reaction_handler, index_species=index_species)
+        self._initialize_system(x_bins=x_bins, y_bins=y_bins, chem_data=species_registry,
+                                reaction_handler=reaction_registry, index_species=index_species)
 
         self.conc_history = HistoryBinConcentration(active=False)
 
@@ -112,11 +112,11 @@ class BioSim2D:
             self.species_data = reaction_handler.species_registry
 
         if reaction_handler:
-            self.reaction_dynamics = reaction_handler
+            self.reaction_simulator = reaction_handler
         else:
-            self.reaction_dynamics = ReactionSimulator(species_registry=self.species_data)
+            self.reaction_simulator = ReactionSimulator(species_registry=self.species_data)
 
-        self.reactions = self.reaction_dynamics.get_reactions()
+        self.reaction_registry = self.reaction_simulator.get_reactions()
 
         self.index_species = None   # Indexes to reconcile the species id's to their position in the system state array
 
@@ -137,7 +137,7 @@ class BioSim2D:
             self.index_species.add_species(all_registry_species)
 
 
-        self.reaction_dynamics.species_index_map = self.index_species
+        self.reaction_simulator.species_index_map = self.index_species
 
         #self.n_species = self.species_data.number_of_species()
         self.n_species = self.index_species.number_of_mapped_species()
@@ -199,7 +199,7 @@ class BioSim2D:
 
         :return:    Object ot type "ReactionRegistry" (with data about all the reactions)
         """
-        return self.reactions
+        return self.reaction_registry
 
 
 
@@ -688,9 +688,9 @@ class BioSim2D:
         :return:                A dictionary with data about the status of the operation
                                     (for now, just the number of steps run; key: "steps")
         """
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
         for i in range(n_steps):
             if self.debug:
                 if (i < 2) or (i >= n_steps-2):
@@ -865,9 +865,9 @@ class BioSim2D:
         """
         # TODO: in case of any Exception, the state of the system is still valid, as of the time before this call
 
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
 
         for i in range(n_steps):
             self.reaction_step(time_step)         # TODO: catch Exceptions in this step; in case of failure, repeat with a smaller time_step
@@ -897,7 +897,7 @@ class BioSim2D:
                             concentration won't vary significantly during this span
         :return:            None (note: the class variable "delta_reactions" gets updated)
         """
-        assert self.reaction_dynamics is not None, \
+        assert self.reaction_simulator is not None, \
             "BioSim2D.reaction_step(): must first set the Reactions object"
 
         self.delta_reactions = np.zeros((self.n_species, self.n_bins_x, self.n_bins_y), dtype=float)
@@ -917,8 +917,8 @@ class BioSim2D:
 
                 # Obtain the Delta-conc for each species, for the the reactions in the current bin
                 increment_vector = \
-                    self.reaction_dynamics.reaction_step_common_fixed_step(delta_time=delta_time,
-                                                                                              conc_array=conc_array)
+                    self.reaction_simulator.reaction_step_common_fixed_step(delta_time=delta_time,
+                                                                            conc_array=conc_array)
 
                 # Replace the appropriate column of the self.delta_reactions matrix
                 # with the contents of the vector increment_vector
@@ -941,9 +941,9 @@ class BioSim2D:
                                     (for now, they must be equal)
         :return:                None
         """
-        time_step, n_steps = self.reaction_dynamics.specify_steps(duration=total_duration,
-                                                                  initial_step=time_step,
-                                                                  n_steps=n_steps)
+        time_step, n_steps = self.reaction_simulator.specify_steps(duration=total_duration,
+                                                                   initial_step=time_step,
+                                                                   n_steps=n_steps)
 
         for i in range(n_steps):
             # TODO: split off the diffusion step and the reaction steps to different computing cores

@@ -6,7 +6,9 @@ from scipy.stats import norm
 from typing import Union, List
 from life123.collections import CollectionTabular
 from life123.reaction_simulator import ReactionSimulator
+from life123.reaction_registry import ReactionRegistry
 from life123.species_index_map import SpeciesIndexMap
+from life123.species_registry import SpeciesRegistry
 from life123.history import HistoryBinConcentration
 import plotly.express as px
 import plotly.graph_objects as pgo
@@ -67,7 +69,7 @@ class System1D:
             assert len(all_registry_species) > 0, \
                 "System1D constructor: No species were specified, thru argument `species_data`"
             self.species_index_map.add_species(all_registry_species)
-            print("In System1D constructor : self.index_species were set to: ", self.species_index_map.index_to_species)
+            #print("In System1D constructor : self.index_species were set to: ", self.species_index_map.index_to_species)
 
 
         self.system_time = 0        # Global time of the system, from initialization on
@@ -296,8 +298,8 @@ class System1D:
         self.system_state = new_state["system"]
         self.n_species, self.n_bins = self.system_state.shape     # Extract from the new state
         assert self.n_species == self.species_registry.number_of_species(), \
-            f"restore_system(): inconsistency in the number of chemical species in the specified new state ({self.n_species}) " \
-            f"vs. what's stored in the `Chemicals` object ({self.species_registry.number_of_species()})"
+            f"restore_system(): inconsistency in the number of species in the specified new state ({self.n_species}) " \
+            f"vs. what's stored in the `SpeciesRegistry` object ({self.species_registry.number_of_species()})"
 
         self.system_time = new_state["system_time"]
 
@@ -315,7 +317,7 @@ class System1D:
         self.system_state = new_state
         self.n_species, self.n_bins = new_state.shape     # Extract from the new state
         assert self.n_species == self.species_registry.number_of_species(), \
-            "replace_system(): inconsistency in the number of chemical species vs. what's stored in the `Chemicals` object"
+            "replace_system(): inconsistency in the number of species vs. what's stored in the `SpeciesRegistry` object"
 
 
 
@@ -1021,7 +1023,7 @@ class System1D:
                         8           4.6     2.7
 
         :param bins:        Bin address (integer), or list of bin addresses. Use None to indicate all
-        :param chem_labels: Chemical label, or list of labels. Use None to indicate all
+        :param chem_labels: Species id, or list of id's. Use None to indicate all
         :return:            A dict indexed by bin address
         """
         if bins is None:
@@ -1242,7 +1244,7 @@ class System1D:
             fig = px.line(data_frame=self.system_snapshot(), y=chem_labels,
                           title= title,
                           color_discrete_sequence = colors,
-                          labels={"value":"concentration", "variable":"Chemical", "index":"Bin number"},
+                          labels={"value":"concentration", "variable":"Species", "index":"Bin number"},
                           line_shape=line_shape
                           )
 
@@ -1489,74 +1491,85 @@ class BioSim1D(System1D):
     with optional membranes
     """
 
-    def __init__(self, n_bins :int, species_registry=None, reaction_simulator=None):
+    def __init__(self, n_bins :int, species_registry=None, reaction_registry=None, reaction_simulator=None):
         """
         Initialize all concentrations to zero.
         Membranes, if present, need to be set later.
 
         :param n_bins:          The number of compartments (bins) to use in the simulation
 
+        [AT LEAST 1 of the following 3 arguments MUST BE PASSED]
         :param species_registry:
                 [OPTIONAL] Object of class "SpeciesRegistry";
                 if not specified, it will get extracted
-                from the the value of the argument `reaction_simulator`
+                from the value of the argument `reaction_simulator` or `reaction_registry`
+        :param reaction_registry:
+                [OPTIONAL] Object of class "ReactionRegistry";
+                if not specified, it'll get instantiated here,
+                or extracted from the value of the argument`reaction_simulator`.
+                If passed, cannot also supply argument `species_registry`
         :param reaction_simulator:
                 [OPTIONAL] Object of class "ReactionSimulator";
                 if not specified, it'll get instantiated here.
-                If passed, cannot pass arg `species_registry` (that object is contained in "SpeciesRegistry")
+                If passed, cannot also supply argument `species_registry` nor `reaction_registry
         """
-        #TODO?: maybe allow optionally passing `n_species` in lieu of `species_data`,
-        #       (or passing the names, like with UniformCompartment?),
-        #       and let it create and store the "SpeciesRegistry" object in that case
 
-        assert (species_registry is not None) or (reaction_simulator is not None) , \
-            "BioSim1D() constructor: at least one of the arguments `species_data` or `reaction_handler` must be set"
+        assert (species_registry is not None) or (reaction_registry is not None) or (reaction_simulator is not None) , \
+            "BioSim1D() constructor: at least one of the arguments " \
+            "`species_data`, `reaction_registry` or `reaction_simulator` must be passed"
 
-
+        self.reaction_registry = None       # Object of class "ReactionRegistry", with info on all the reactions
         self.reaction_simulator = None      # Object of class "ReactionSimulator"
         self.species_index_map = None       # Object of class "SpeciesIndexMap"
-        self.reaction_registry = None       # Object of type "ReactionRegistry", with info on all the reactions
 
 
         if reaction_simulator is not None:
             assert type(reaction_simulator) is ReactionSimulator, \
-                "BioSim1D() constructor: the argument `reaction_handler`, if passed, " \
+                "BioSim1D() constructor: the argument `reaction_simulator`, if passed, " \
                 "must be an object of type 'ReactionSimulator'"
+            assert reaction_registry is None, \
+                "BioSim1D() constructor: if the argument `reaction_simulator` is passed, then `reaction_registry` cannot be included"
+            assert species_registry is None, \
+                "BioSim1D() constructor: if the argument `reaction_simulator` is passed, then `species_registry` cannot be included"
+
             self.reaction_simulator = reaction_simulator
+            self.reaction_registry = reaction_simulator.get_reactions()
+            species_registry = reaction_simulator.get_species_registry()
             self.species_index_map = reaction_simulator.species_index_map
 
 
-        # If multiple optional arguments are provided, verify their consistency
-        if (species_registry is not None) and (reaction_simulator is not None):
-            assert reaction_simulator.get_species_registry() == species_registry, \
-                "BioSim1D() instantiation: the argument `reaction_handler` is based " \
-                "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `species_data`"
+        if reaction_registry is not None:
+            assert type(reaction_registry) is ReactionRegistry, \
+                "BioSim1D() constructor: the argument `reaction_registry`, if passed, " \
+                "must be an object of type 'ReactionRegistry'"
+            assert species_registry is None, \
+                "BioSim1D() constructor: if the argument `reaction_registry` is passed, then `species_registry` cannot be included"
+
+            self.reaction_registry = reaction_registry
+            species_registry = reaction_registry.get_species_registry()
 
 
-        if species_registry is None:
-            species_registry = reaction_simulator.species_registry
+        if species_registry is not None:
+            assert type(species_registry) is SpeciesRegistry, \
+                "BioSim1D() constructor: the argument `species_registry`, if passed, " \
+                "must be an object of type 'SpeciesRegistry'"
 
 
         super().__init__(n_bins,
                          species_registry=species_registry,
-                         species_index_map=self.species_index_map)     # Invoke the constructor of its parent class;
+                         species_index_map=self.species_index_map)     # Invoke the constructor of its parent class
 
 
         if self.reaction_simulator is None:
             # TODO: for now just 1 object is instantiated;
             #       in the future, it might be 1 per bin cluster
             self.reaction_simulator = ReactionSimulator(species_registry=species_registry,
-                                                        species_index_map=self.species_index_map)
+                                                        reaction_registry=self.reaction_registry,
+                                                        species_index_map=self.species_index_map)   # Some of the args might be None
+            self.reaction_registry = self.reaction_simulator.reaction_registry
 
-        self.reaction_registry = self.reaction_simulator.reaction_registry
-
-        #print("In BioSim1D constructor : setting self.species_index_map is: ", self.species_index_map.index_to_species)
 
         self.diff_obj = Diffusion1D(n_bins=self.n_bins, membranes=self.membranes_obj)
-
-        self.debug = False
-
-
 
         self.delta_diffusion = None # Buffer for the concentration changes from diffusion step (n_species x n_bins)
         self.delta_reactions = None # Buffer for the concentration changes from reactions step (n_species x n_bins)
@@ -1572,6 +1585,7 @@ class BioSim1D(System1D):
                                             #   in the diffusion process.
                                             #   See explanation in file overly_large_single_timesteps.py
 
+        self.debug = False
 
 
 
@@ -1597,7 +1611,7 @@ class BioSim1D(System1D):
 
 
 
-    def get_reaction_handler(self, bin_address=0):
+    def get_reaction_simulator(self, bin_address=0):
         """
         Return the object that manages the reactions.
         Note that for now just 1 object is present;
@@ -1632,8 +1646,8 @@ class BioSim1D(System1D):
                                 EXAMPLE:  {False: [3, 6]}
         """
         #TODO: put together a version for 2D
-        return self.get_reaction_handler().is_in_equilibrium(conc=self.bin_snapshot(bin_address),
-                                                             rxn_index=rxn_index, tolerance=tolerance, explain=explain)
+        return self.get_reaction_simulator().is_in_equilibrium(conc=self.bin_snapshot(bin_address),
+                                                               rxn_index=rxn_index, tolerance=tolerance, explain=explain)
 
 
 
@@ -2463,7 +2477,7 @@ class Diffusion1D:
         """
         Note: this is one of alternative methods to do this computation.
 
-        Diffuse the specified single chemical species, for the given small time step, across all bins,
+        Diffuse the specified chemical species, for the given small time step, across all bins,
         and set the argument `increment_vector`, containing 1-D array of the changes in concentration ("Delta concentration")
         for the given species across all bins.
 
@@ -2480,7 +2494,7 @@ class Diffusion1D:
                                 if too large, an Exception will be raised.
         :param diff:        Diffusion rate of the chemical of interest
         :param permeability:Permeability of the chemical of interest
-        :param conc_array:  1D Numpy array of concentrations in the bins, for the chemical of interest
+        :param conc_array:  1D Numpy array of concentrations in the bins, for the species of interest
         :param delta_x:     Spatial distance between consecutive bins
 
         :return:            The "increment vector", a 1-D Numpy array with the CHANGE in concentrations
@@ -2492,7 +2506,7 @@ class Diffusion1D:
             f"diffuse_step_single_species(): Excessive large time_step ({time_step}). " \
             f"Should be < {self.max_time_step(diff, delta_x)}"
 
-        # A 1-D Numpy array with the CHANGE in concentrations for the given chemical species across all bins
+        # A 1-D Numpy array with the CHANGE in concentrations for the given species across all bins
         increment_vector = np.zeros(self.n_bins, dtype=float)   # One element per bin;
                                                                 # all the various delta concentrations will go here
 
@@ -2592,7 +2606,7 @@ class Diffusion1D:
         :param time_step:   Delta time over which to carry out this single diffusion step;
                                 if too large, an Exception will be raised.
         :param diff:        Diffusion rate of the chemical of interest
-        :param conc_array:  1D Numpy array of concentrations in the bins, for the chemical of interest
+        :param conc_array:  1D Numpy array of concentrations in the bins, for the species of interest
         :param delta_x:     Spatial distance between consecutive bins
 
         :return:            The "increment vector", a 1-D Numpy array with the CHANGE in concentrations

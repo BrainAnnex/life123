@@ -14,7 +14,7 @@
 
 # %% [markdown]
 # ### One-bin A <-> 3B reaction, taken to equilibrium.  
-# #### A hypothetical scenario with 1st-order kinetics in both directions.  
+# #### A HYPOTHETICAL scenario with 1st-order kinetics in both directions.  
 # ### Examine State Space trajectory, using [A] and [B] as state variables
 #
 # Based on experiment `1D/reaction/reaction_2`
@@ -27,44 +27,42 @@
 # ### TAGS :  "reactions 1D"
 
 # %%
-LAST_REVISED = "May 5, 2025"
-LIFE123_VERSION = "1.0.0rc3"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 22, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
- 
-from experiments.get_notebook_info import get_notebook_basename
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
-from life123 import check_version, UniformCompartment,  BioSim1D, PlotlyHelper, GraphicLog
+from life123 import check_version, ReactionSimulator, BioSim1D, PlotlyHelper, Custom_Model
 
 import plotly.express as px
 
 # %%
-# Initialize the HTML logging
-log_file = get_notebook_basename() + ".log.htm"    # Use the notebook base filename for the log file
+check_version(LIFE123_VERSION)
 
-# Set up the use of some specified graphic (Vue) components
-GraphicLog.config(filename=log_file,
-                  components=["vue_cytoscape_2"],
-                  extra_js="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.21.2/cytoscape.umd.js")
+# %%
 
 # %%
 # Initialize the system.  NOTE: Diffusion not applicable (just 1 bin)
-uc = ReactionSimulator(names=["A", "B"])
+sim = ReactionSimulator()
 
 
-# Reaction A <-> 3B , with 1st-order kinetics in both directions
-uc.add_reaction(reactants="A", products=[(3,"B",1)], forward_rate=5., reverse_rate=2.)
+# HYPOTHETICAL reaction A <-> 3B , with 1st-order kinetics in both directions
+sim.add_reaction(reactants="A", products=[(3,"B")],
+                 reaction_model="custom",
+                 kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
 
-uc.describe_reactions()
+sim.describe_reactions()
 
 # %%
-bio = BioSim1D(n_bins=1, reaction_simulator=uc)
+bio = BioSim1D(n_bins=1, reaction_simulator=sim)
 
 bio.set_uniform_concentration(chem_label="A", conc=10.)
 bio.set_uniform_concentration(chem_label="B", conc=50.)
@@ -83,10 +81,6 @@ bio.get_bin_history(bin_address=0)
 # %%
 
 # %%
-# Send the plot to the HTML log file
-uc.plot_reaction_network("vue_cytoscape_2")
-
-# %%
 
 # %% [markdown]
 # ### To equilibrium
@@ -100,10 +94,6 @@ bio.describe_state()
 
 # %%
 bio.get_bin_history(bin_address=0)
-
-# %%
-# Verify that the reaction has reached equilibrium
-bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %% [markdown]
 # # Plots of changes of concentration with time
@@ -160,10 +150,13 @@ for ind in df.index:
 fig1.show()
 
 # %%
+
+# %%
 # Combine the two above plots, 
 # while using the layout of fig1 (which includes the title and annotations)
 
-PlotlyHelper.combine_plots(fig_list = [fig0, fig1], layout_index=1)
+PlotlyHelper.combine_plots(fig_list = [fig0, fig1], layout_index=1, 
+                           line_labels=["State space", "Trajectory"])
 
 # %% [markdown]
 # ### Note how the trajectory is progressively slowing down towards the dynamical system's "attractor" (equilibrium state of the reaction)

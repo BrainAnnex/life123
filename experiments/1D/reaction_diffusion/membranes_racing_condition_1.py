@@ -13,10 +13,10 @@
 # ---
 
 # %% [markdown]
-# ## A transient concentration inside an organelle can "escape" from it by passive transport across the membranes, only it if diffuses quickly - before a reaction transforms it into a chemical unable to cross membranes.
+# ### A transient concentration inside a 1-D organelle can "escape" from it by passive transport across the membranes, only it if diffuses quickly - before a reaction transforms it into a chemical unable to cross membranes.
 # ### The "window of opportunity to escape" closes fast!
 #
-# #### SCENARIO 1 : `A`, the chemical injected into the organelle, diffuses **slowly** - and gets converted into `C` (which cannot cross the membranes) by the reaction `A + B <-> C` , before it has a chance to leave the organelle.  Trapped!  
+# #### SCENARIO 1 : `A`, the species injected into the organelle, diffuses **slowly** - and gets converted into `C` (which cannot cross the membranes) by the reaction `A + B <-> C` , before it has a chance to leave the organelle.  Trapped!  
 #
 # #### SCENARIO 2 : `A` diffuses **fast** enough to "escape" out of the organelle before getting completely trapped there
 #
@@ -31,7 +31,7 @@
 # ### TAGS : "reactions 1D", "diffusion 1D", "membranes 1D"
 
 # %%
-LAST_REVISED = "Dec. 21, 2026"
+LAST_REVISED = "Dec. 22, 2026"
 LIFE123_VERSION = "1.0.0rc9"       # Library version this experiment is based on
 
 # %%
@@ -81,7 +81,7 @@ rxns.describe_reactions()
 # ### Initialize the 1D System, including Membranes
 
 # %%
-bio = BioSim1D(n_bins=30, species_data=chem_data, reactions=rxns)
+bio = BioSim1D(n_bins=30, reaction_registry=rxns)
 
 # %%
 bio.membranes().set_membranes(membranes=[ (2, 18) ])
@@ -93,8 +93,6 @@ bio.membranes().membrane_list
 # `C`, by constrast, keeps the default 0 permeability (i.e., can't cross membranes)
 bio.membranes().change_permeability("A", 50.)
 bio.membranes().change_permeability("B", 400.)
-
-# %%
 
 # %%
 
@@ -232,9 +230,9 @@ scenario_1
 # Let's repeat, starting like before, but with a much higher diffusion rate of `A`
 
 # %%
-# Initial conditioned just like before
+# Initial conditions just like before
 
-bio = BioSim1D(n_bins=30, species_data=chem_data, reactions=rxns)
+bio = BioSim1D(n_bins=30, reaction_registry=rxns)
 
 bio.membranes().set_membranes(membranes=[ (2, 18) ])
 

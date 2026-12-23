@@ -103,7 +103,7 @@ bio.get_bin_history(bin_address=0)
 # ### First step
 
 # %%
-bio.get_reaction_handler().enable_diagnostics()   # To save diagnostic information for the simulation run, below
+bio.get_reaction_simulator().enable_diagnostics()   # To save diagnostic information for the simulation run, below
 
 # %%
 # First step
@@ -129,7 +129,7 @@ bio.describe_state()
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.get_reaction_handler().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
+bio.get_reaction_simulator().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
 df = bio.get_bin_history(bin_address=0)
@@ -147,14 +147,14 @@ bio.plot_history_single_bin(bin_address=0,
 
 # %%
 # We'll check the first two arrays of concentrations, from the run's history
-arr0 = bio.get_reaction_handler().get_historical_concentrations(row=0, df=df)
-arr1 = bio.get_reaction_handler().get_historical_concentrations(row=1, df=df)
+arr0 = bio.get_reaction_simulator().get_historical_concentrations(row=0, df=df)
+arr1 = bio.get_reaction_simulator().get_historical_concentrations(row=1, df=df)
 arr0, arr1
 
 # %%
-bio.get_reaction_handler().get_diagnostics().rxn_data.stoichiometry_checker(rxn_index=0,
-                               conc_arr_before = arr0, 
-                               conc_arr_after = arr1)
+bio.get_reaction_simulator().get_diagnostics().rxn_data.stoichiometry_checker(rxn_index=0,
+                                                                              conc_arr_before = arr0,
+                                                                              conc_arr_after = arr1)
 
 # %%
 
@@ -220,7 +220,7 @@ bio.describe_state()
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.get_reaction_handler().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
+bio.get_reaction_simulator().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
 bio.plot_history_single_bin(bin_address=0, 
@@ -239,13 +239,13 @@ df2
 
 # %%
 # We'll check the first two arrays of concentrations, from the run's history
-arr0 = bio.get_reaction_handler().get_historical_concentrations(row=22, df=df2)  # Row 22 is the conc. reset
-arr1 = bio.get_reaction_handler().get_historical_concentrations(row=23, df=df2)
+arr0 = bio.get_reaction_simulator().get_historical_concentrations(row=22, df=df2)  # Row 22 is the conc. reset
+arr1 = bio.get_reaction_simulator().get_historical_concentrations(row=23, df=df2)
 arr0, arr1
 
 # %%
-bio.get_reaction_handler().get_diagnostics().rxn_data.stoichiometry_checker(rxn_index=0,
-                                                       conc_arr_before = arr0, 
-                                                       conc_arr_after = arr1)
+bio.get_reaction_simulator().get_diagnostics().rxn_data.stoichiometry_checker(rxn_index=0,
+                                                                              conc_arr_before = arr0,
+                                                                              conc_arr_after = arr1)
 
 # %%

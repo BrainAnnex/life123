@@ -58,7 +58,7 @@ uc.describe_reactions()
 uc.plot_reaction_network("vue_cytoscape_2")
 
 # %%
-bio = BioSim2D(x_bins=3, y_bins=4, reaction_handler=uc)
+bio = BioSim2D(x_bins=3, y_bins=4, reaction_registry=uc)
 
 bio.set_bin_conc_all_species(bin_x=0, bin_y=0, conc_list=[10.,50.])
 bio.set_bin_conc_all_species(bin_x=0, bin_y=1, conc_list=[20.,35.])
@@ -110,12 +110,12 @@ bio.describe_state()
 # Verify the equilibrium in each of the active bins
 
 # %%
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=0, conc={"A": 23.99998665, "B": 36.00001335})
+bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc={"A": 23.99998665, "B": 36.00001335})
 
 # %%
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=0, conc={"A": 21.99999809, "B": 33.00000191})
+bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc={"A": 21.99999809, "B": 33.00000191})
 
 # %%
-bio.reaction_dynamics.is_in_equilibrium(rxn_index=0, conc={"A": 41.99996471, "B": 63.00003529}, explain=False)
+bio.reaction_simulator.is_in_equilibrium(rxn_index=0, conc={"A": 41.99996471, "B": 63.00003529}, explain=False)
 
 # %%

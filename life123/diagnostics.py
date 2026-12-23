@@ -993,7 +993,7 @@ class Diagnostics:
 
         if (self.species_data is None) and (self.reactions is not None):
             # Extract the Species Registry from the Reaction Registry
-            self.species_data = self.reactions.get_species_data()    # Object of type "SpeciesRegistry"
+            self.species_data = self.reactions.get_species_registry()    # Object of type "SpeciesRegistry"
             # TODO: if both supplied, verify compatibility
 
         assert self.species_data is not None, \

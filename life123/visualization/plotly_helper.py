@@ -418,6 +418,7 @@ class PlotlyHelper:
                 - one or more "traces" (data elements); the arguments `legend_show_all_traces` and `legend_trace_selector`
                                                         will control their merger
 
+        ~~~
         EXAMPLE:
                     from life123 import PlotlyHelper
                     plot_1 = PlotlyHelper.plot_pandas(various args)
@@ -450,16 +451,16 @@ class PlotlyHelper:
                 (from `fig_list`) is used as is - and all the layout parameters below are ignored
 
         :param line_labels:
-                [OPTIONAL] List of labels to use in the legend for each of the various original "figures";
+                [OPTIONAL] List of labels to use in the legend, to list each of the various original "figures";
                 their number must match the length of `fig_list`
 
         :param legend_show_all_traces:
                 [OPTIONAL] Default, False.  If True, the legend will include all the "traces" (sub-parts)
                 of each figure.
-                - Use True when the individual "figures" (plots) consist of
+                - Use True when the individual "figures" (plots being combined) consist of
                   meaningful separate parts (such as multiple curves),
-                  all of which ought to appear in the legend;
-                - use False when each "figure" (plot) consists of one actual data curve
+                  all of which ought to appear in the legend
+                - Use False when each "figure" (plot) consists of one actual data curve
                   and various modifications to it
         :param legend_trace_selector:
                 [OPTIONAL] Only applicable if `legend_show_all_traces` is False.

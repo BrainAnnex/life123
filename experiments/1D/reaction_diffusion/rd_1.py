@@ -28,7 +28,7 @@
 # ### TAGS :  "reactions 1D", "diffusion 1D", "quick-start"
 
 # %%
-LAST_REVISED = "Dec. 21, 2026"
+LAST_REVISED = "Dec. 22, 2026"
 LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
@@ -51,7 +51,7 @@ check_version(LIFE123_VERSION)
 # %%
 # Initialize the system
 chem_data = SpeciesRegistry(ids=["A", "B", "C"], diffusion_rate=[50., 50., 1.],  # `A` and `B` diffuse fast; `C` diffuses slowly
-                            plot_color=["red", "blue", "purple"])                   # Color choice is a reminder that red + blue = purple
+                            plot_color=["red", "blue", "purple"])                # Color choice is a reminder that red + blue = purple
 
 # %%
 bio = BioSim1D(n_bins=7, species_registry=chem_data)

@@ -139,7 +139,7 @@ class ReactionRegistry:
 
 
 
-    def get_species_data(self) -> SpeciesRegistry:
+    def get_species_registry(self) -> SpeciesRegistry:
         """
         Return the "SpeciesRegistry" object being used
 

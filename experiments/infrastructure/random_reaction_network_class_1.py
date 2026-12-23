@@ -172,7 +172,7 @@ rxns
 rxns.describe_reactions(detail="minimal")
 
 # %%
-species_registry = rxns.get_species_data()     # rxns is an object of type "ReactionRegistry"
+species_registry = rxns.get_species_registry()     # rxns is an object of type "ReactionRegistry"
 species_registry
 
 # %%

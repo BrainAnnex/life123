@@ -94,10 +94,7 @@ rxns.describe_reactions()
 # ### Initialize the 1D System, including Membranes
 
 # %%
-sim = ReactionSimulator(reaction_registry=rxns)
-
-# %%
-bio = BioSim1D(n_bins=30, reaction_simulator=sim)
+bio = BioSim1D(n_bins=30, reaction_registry=rxns)
 
 # %%
 bio.species_index_map
@@ -278,12 +275,9 @@ bio.plot_history_single_bin(title_prefix=["Time evolution several bins to the ri
 # Let's repeat, starting like before, but with a much higher diffusion rate of `U`
 
 # %%
-sim_2 = ReactionSimulator(reaction_registry=rxns)
-
-# %%
 # Initial conditioned just like before, with same reaction, membrane layout and concentrations
 
-bio = BioSim1D(n_bins=30, reaction_simulator=sim_2)
+bio = BioSim1D(n_bins=30, reaction_registry=rxns)
 
 bio.membranes().set_membranes(membranes=[ (11, 21) ])
 

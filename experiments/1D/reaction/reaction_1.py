@@ -25,11 +25,12 @@
 # ### TAGS :  "reactions 1D", "quick-start"
 
 # %%
-LAST_REVISED = "June 6, 2025"
-LIFE123_VERSION = "1.0.0rc6"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 22, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
 #import sys, os
@@ -37,7 +38,7 @@ LIFE123_VERSION = "1.0.0rc6"        # Library version this experiment is based o
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
 # NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
   
-from life123 import SpeciesRegistry, BioSim1D, check_version
+from life123 import check_version, SpeciesRegistry, BioSim1D, check_version
 
 # %%
 check_version(LIFE123_VERSION)
@@ -50,7 +51,7 @@ check_version(LIFE123_VERSION)
 # %%
 # Initialize the system
 chem_data = SpeciesRegistry(ids=["A", "B"])              # Diffusion NOT taken into account
-bio = BioSim1D(n_bins=3, species_registry=chem_data)       # We'll specify the reactions later
+bio = BioSim1D(n_bins=3, species_registry=chem_data)     # We'll specify the reactions later
 
 bio.set_uniform_concentration(chem_label="A", conc=10.)   # Same across all bins
 bio.set_uniform_concentration(chem_label="B", conc=50.)   # Same across all bins
@@ -81,8 +82,9 @@ bio.get_bin_history(bin_address=2)
 # Specify the reaction
 reactions = bio.get_reactions()
 
-# Reaction A <-> B , with 1st-order kinetics in both directions
-reactions.add_reaction(reactants="A", products="B", forward_rate=3., reverse_rate=2.)
+# Reaction A <-> B , with mass-action kinetics
+reactions.add_reaction(reactants="A", products="B", 
+                       kinetic_parameters={"kF": 3., "kR": 2.})
 
 reactions.describe_reactions()
 
@@ -120,6 +122,9 @@ bio.get_bin_history(bin_address=0)
 # %%
 bio.get_bin_history(bin_address=2)
 
+# %% [markdown]
+# Reactions are progressing identically, with no interaction, in each bin
+
 # %%
 
 # %% [markdown]
@@ -135,7 +140,7 @@ bio.bin_snapshot(bin_address=0)
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.get_reaction_handler().is_in_equilibrium(conc=bio.bin_snapshot(bin_address=0))
+bio.get_reaction_simulator().is_in_equilibrium(conc=bio.bin_snapshot(bin_address=0))
 
 # %%
 

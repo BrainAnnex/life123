@@ -197,7 +197,7 @@ class ReactionSimulator:
 
         # Check for some argument incompatibilities
         if (species_registry is not None) and (reaction_registry is not None):
-            assert reaction_registry.get_species_data() == species_registry, \
+            assert reaction_registry.get_species_registry() == species_registry, \
                 "ReactionSimulator() instantiation: the argument `reaction_registry` is based " \
                 "on a 'SpeciesRegistry' object that doesn't match the one passed by the argument `species_registry`"
 
@@ -209,7 +209,7 @@ class ReactionSimulator:
         if self.species_registry is None:
             # Extract from reaction_registry, if available; otherwise, start from scratch
             if self.reaction_registry is not None:
-                self.species_registry = self.reaction_registry.get_species_data()
+                self.species_registry = self.reaction_registry.get_species_registry()
             else:
                 self.species_registry = SpeciesRegistry()
 

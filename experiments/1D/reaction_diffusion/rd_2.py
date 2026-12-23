@@ -13,7 +13,7 @@
 # ---
 
 # %% [markdown]
-# # "Crossing the border in disguise" : a chemical crosses a membrane impermeable to it,  
+# # "Crossing the border in disguise" : a species crosses a membrane impermeable to it,  
 # #### by first undergoing a reaction converting it into a different chemical, to which the membrane is permeable,  
 # #### and then re-constituting the first chemical outside of the membrane, thru the reverse reaction.
 # #### Reaction-diffusion `A <-> B` in 1D, in the presence of membranes with selective permeability to passive transport.
@@ -24,7 +24,7 @@
 # ### TAGS :  "reactions 1D", "diffusion 1D", "membranes 1D"
 
 # %%
-LAST_REVISED = "Dec. 21, 2026"
+LAST_REVISED = "Dec. 22, 2026"
 LIFE123_VERSION = "1.0.0rc9"        # Library version this experiment is based on
 
 # %%
