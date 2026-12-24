@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "life123"
-version = "1.0-rc.8"
+version = "1.0-rc.9"
 authors = [
   { name = "Julian West Life123.science" },
 ]
@@ -14,28 +14,27 @@ maintainers = [
 description = "Dynamical Modeling of Biological Systems - Quantitative Reactomics"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
 dependencies = [
-	"numpy~=1.26.4",
-	"scipy~=1.13.1",
-	"pandas~=1.5.3",
-	"plotly~=5.24.1"
+	"numpy~=1.26",
+	"scipy~=1.17.1",
+	"pandas~=1.5",
+	"plotly~=5.24"
 ]
 keywords = [
   "systems biology",
   "dynamical modeling",
+  "biochemistry",
   "reactions and diffusion",
   "quantitative reactomics"
 ]
 
 [project.urls]
 Homepage = "https://life123.science"
-"Home-page" = "https://life123.science"
 "Bug Tracker" = "https://github.com/BrainAnnex/life123/issues"
 Source = "https://github.com/BrainAnnex/life123"
 Documentation = "https://life123.science"
