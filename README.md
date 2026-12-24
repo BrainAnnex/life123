@@ -3,11 +3,11 @@ Open-Source Engine for Quantitative Reactomics.
 
 Dynamical Modeling of Biological Systems in 1, 2 and 3D (as well as single-compartment reactions)
 
-Includes diffusion, reactions, diffusion/reaction, membranes and compartments.
+Includes diffusion, reactions, diffusion/reaction, membranes and passive transport across compartments.
 
 [WEBSITE](https://life123.science/)
 
-## Fundamental Goals
+## Fundamental Aspirational Goals
 1. Detailed, quantitative biological simulations, including whole prokaryotic cells (bacteria), and later eukaryotic cells
 2. Deeper quantitative insight into human tissue/organ/system physiology, for the advancement of medicine
 3. A very integrative approach that is ultimate conducive to body-wide insights,
@@ -31,12 +31,12 @@ Includes diffusion, reactions, diffusion/reaction, membranes and compartments.
 Click on
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/BrainAnnex/life123/main)
 
-Say Cancel when asked to include "jupyterlab-dash" in the build.  
+*Say CANCEL* when asked to include "jupyterlab-dash" in the build.  
 Then explore the notebooks under the `experiments` folder.
 
 Note that several notebooks create **HTML log files**, by the same name as the notebook (eg,
 running the notebook called `diffusion_1.ipynb` will create a log file named `diffusion_1.htm`).
-These log files typically contain additional interactive graphics: currently, mostly interactive diagrams of the reaction networks.  
+These log files typically contain additional interactive graphics such as interactive diagrams of the reaction networks.  
 (Most plots will show up inside the notebooks.)
 
 "Binder", the host of the live demo, is akin to Google's Colab:
@@ -48,22 +48,26 @@ having to run anything.)
 Please remember that nothing gets saved long term on Binder; so, if you make changes you want to preserve,
 make sure to download the changed notebooks!  For instruction on creating your own private local copy, read on...
 
-(Note: if you want to simply VIEW the notebooks rather than run them, you may simply follow the  
-links in the [Experiments Page](https://life123.science/experiments) )
+(Note: if you want to simply VIEW the notebooks rather than run them, you may simply follow the links in the [Experiments Page](https://life123.science/experiments) )
 
 --- 
 
 ## Components
 
-*Experiments:*
-See the [Life123 List of Experiments](https://life123.science/experiments)
 
-*Libraries:*
-See the [Life123 Guide](https://life123.science/guide)
+[Life123 List of Experiments](https://life123.science/experiments)
+
+[Life123 Guide](https://life123.science/guide)
+
+[Technology](https://life123.science/technology)
+
+[Download/Install](https://life123.science/install)
+
+[Version History](https://life123.science/history)
 
 
 ## How to Use
-See this [short video](https://www.youtube.com/watch?v=FOhQgPZaEsA)
+See this [3-min video](https://www.youtube.com/watch?v=FOhQgPZaEsA)
 
 ## How to Run Locally
 `pip install life123`
