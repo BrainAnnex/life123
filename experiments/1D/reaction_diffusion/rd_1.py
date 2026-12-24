@@ -28,16 +28,18 @@
 # ### TAGS :  "reactions 1D", "diffusion 1D", "quick-start"
 
 # %%
-LAST_REVISED = "Aug. 10, 2025"
-LIFE123_VERSION = "1.0.0rc6"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 22, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
 from life123 import check_version, BioSim1D, SpeciesRegistry
 
@@ -48,17 +50,18 @@ check_version(LIFE123_VERSION)
 
 # %%
 # Initialize the system
-chem_data = SpeciesRegistry(id=["A", "B", "C"], diffusion_rate=[50., 50., 1.],   # `A` and `B` diffuse fast; `C` diffuses slowly
-                     plot_color=["red", "blue", "purple"])                   # Color choice is a reminder that red + blue = purple
+chem_data = SpeciesRegistry(ids=["A", "B", "C"], diffusion_rate=[50., 50., 1.],  # `A` and `B` diffuse fast; `C` diffuses slowly
+                            plot_color=["red", "blue", "purple"])                # Color choice is a reminder that red + blue = purple
 
 # %%
-bio = BioSim1D(n_bins=7, species_data=chem_data)
+bio = BioSim1D(n_bins=7, species_registry=chem_data)
 
 # %%
 reactions = bio.get_reactions()
 
 # Reaction A + B <-> C , with 1st-order kinetics for each species; note that it's mostly in the forward direction
-reactions.add_reaction(reactants=["A", "B"], products="C", forward_rate=20., reverse_rate=2.)
+reactions.add_reaction(reactants=["A", "B"], products="C", 
+                       kinetic_parameters={"kF": 20., "kR": 2.})
 reactions.describe_reactions()
 
 # %%
@@ -76,7 +79,7 @@ bio.describe_state()
 bio.show_system_snapshot()     # A more streamlined alternate view
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C", smoothed=False)   # Line curve view
 
 # %%
 bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")
@@ -114,7 +117,7 @@ bio.describe_state()
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C", smoothed=False)  # Line curve view
 
 # %%
 bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")
@@ -129,12 +132,14 @@ bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")
 for _ in range(7):
     bio.react_diffuse(time_step=delta_t, n_steps=1)
     bio.describe_state(concise=True)
+    print()
 
 # %%
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")
+# Line curve view (this time going with "smoothed" default)
 
 # %% [markdown]
 # `A` is continuing to diffuse from the left.  
@@ -160,7 +165,7 @@ for _ in range(4):
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Smoothed line curve view
 
 # %% [markdown]
 # `A` is continuing to diffuse from the left.  
@@ -187,7 +192,7 @@ for _ in range(4):
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Smoothed line curve view
 
 # %%
 bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")
@@ -208,7 +213,7 @@ for _ in range(4):
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Smoothed line curve view
 
 # %%
 bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")
@@ -229,7 +234,7 @@ for _ in range(4):
 bio.show_system_snapshot()
 
 # %%
-bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Line curve view
+bio.visualize_system(title_prefix="Reaction-Diffusion A + B <-> C")   # Smoothed line curve view
 
 # %%
 bio.system_heatmaps(title_prefix="Reaction-Diffusion A + B <-> C")

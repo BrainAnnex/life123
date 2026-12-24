@@ -1,6 +1,9 @@
 import pytest
 import numpy as np
-from life123 import BioSim2D, ReactionRegistry, UniformCompartment, SpeciesRegistry
+from life123.bio_sim_2d import BioSim2D
+from life123.reaction_registry import ReactionRegistry
+from life123.reaction_simulator import ReactionSimulator
+from life123.species_registry import SpeciesRegistry
 
 
 
@@ -23,64 +26,67 @@ def test_constructor():
         BioSim2D(x_bins=3, y_bins=5)      # At least one more arg is needed
 
 
-    chem_data = SpeciesRegistry(id="A")
-    bio = BioSim2D(x_bins=3, y_bins=5, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids="A")
+    bio = BioSim2D(x_bins=3, y_bins=5, species_registry=chem_data)
     #bio.describe_state()
     assert bio.n_bins_x == 3
     assert bio.n_bins_y == 5
     assert bio.n_species == 1
-    assert bio.species_data == chem_data
+    assert bio.species_index_map.index_to_species == ['A']
+    assert bio.species_index_map.species_to_index == {'A': 0}
     expected = np.zeros((1, 3, 5), dtype=float)
-    assert np.allclose(bio.system, expected)
+    assert np.allclose(bio.system_state, expected)
 
 
     # New test
-    chem_data = SpeciesRegistry(id=["A", "B", "C", "D"])
-    bio = BioSim2D(x_bins=3, y_bins=5, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids=["A", "B", "C", "D"])
+    bio = BioSim2D(x_bins=3, y_bins=5, species_registry=chem_data)
     #bio.describe_state()
     assert bio.n_bins_x == 3
     assert bio.n_bins_y == 5
     assert bio.n_species == 4
-    assert bio.species_data == chem_data
+    assert bio.species_index_map.index_to_species == ['A', 'B', 'C', 'D']
+    assert bio.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2, 'D': 3}
     expected = np.zeros((4, 3, 5), dtype=float)
-    assert np.allclose(bio.system, expected)
-    assert type(bio.reactions) == ReactionRegistry
-    assert type(bio.reaction_dynamics) == UniformCompartment
+    assert np.allclose(bio.system_state, expected)
+    assert type(bio.reaction_registry) == ReactionRegistry
+    assert type(bio.reaction_simulator) == ReactionSimulator
 
 
     # New test
-    rxn = UniformCompartment()
+    sim = ReactionSimulator()
     with pytest.raises(Exception):
-        BioSim2D(x_bins=4, y_bins=2, reaction_handler=rxn)    # No chemicals yet registered
+        BioSim2D(x_bins=4, y_bins=2, reaction_simulator=sim)    # No species yet registered
 
 
     # New test
-    rxn = UniformCompartment(names=["A", "B", "C"])
-    bio = BioSim2D(x_bins=4, y_bins=2, reaction_handler=rxn)
+    sim = ReactionSimulator(species_ids=["A", "B", "C"])
+    bio = BioSim2D(x_bins=4, y_bins=2, reaction_simulator=sim)
     #bio.describe_state()
     assert bio.n_bins_x == 4
     assert bio.n_bins_y == 2
     assert bio.n_species == 3
+    assert bio.species_index_map.index_to_species == ['A', 'B', 'C']
+    assert bio.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2}
     expected = np.zeros((3, 4, 2), dtype=float)
-    assert np.allclose(bio.system, expected)
-    assert type(bio.reactions) == ReactionRegistry
-    assert type(bio.reaction_dynamics) == UniformCompartment
-    assert type(bio.species_data) == SpeciesRegistry
+    assert np.allclose(bio.system_state, expected)
+    assert type(bio.reaction_registry) == ReactionRegistry
+    assert type(bio.reaction_simulator) == ReactionSimulator
 
 
 
 def test_system_size():
-    bio = BioSim2D(x_bins=3, y_bins=5, species_data=SpeciesRegistry(id="A"))
+    bio = BioSim2D(x_bins=3, y_bins=5, species_registry=SpeciesRegistry(ids="A"))
     assert bio.system_size() == (3,5)
 
-    bio = BioSim2D(x_bins=9, y_bins=9, species_data=SpeciesRegistry(id=["A", "B"]))
+    bio = BioSim2D(x_bins=9, y_bins=9, species_registry=SpeciesRegistry(ids=["A", "B"]))
     assert bio.system_size() == (9,9)
 
 
 
 def test_set_bin_conc():
-    chem_data = SpeciesRegistry(id=["A", "B"])
-    bio = BioSim2D(x_bins=3, y_bins=4, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids=["A", "B"])
+    bio = BioSim2D(x_bins=3, y_bins=4, species_registry=chem_data)
 
     bio.set_bin_conc(bin_address=(0,2), chem_label="A", conc=0.2)
     #bio.describe_state()
@@ -93,8 +99,8 @@ def test_set_bin_conc():
 
     expected_1 = np.zeros((3, 4), dtype=float)
 
-    assert np.allclose(bio.system[0], expected_0)
-    assert np.allclose(bio.system[1], expected_1)
+    assert np.allclose(bio.system_state[0], expected_0)
+    assert np.allclose(bio.system_state[1], expected_1)
 
 
     bio.set_bin_conc(bin_address=(2,3), chem_label="B", conc=1.23)
@@ -105,14 +111,14 @@ def test_set_bin_conc():
         [0. , 0.,  0. , 0.],
         [0. , 0.,  0. , 1.23]
     ])
-    assert np.allclose(bio.system[0], expected_0)
-    assert np.allclose(bio.system[1], expected_1)
+    assert np.allclose(bio.system_state[0], expected_0)
+    assert np.allclose(bio.system_state[1], expected_1)
 
 
 
 def test_set_bin_conc_all_species():
-    chem_data = SpeciesRegistry(id=["A", "B"])
-    bio = BioSim2D(x_bins=3, y_bins=4, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids=["A", "B"])
+    bio = BioSim2D(x_bins=3, y_bins=4, species_registry=chem_data)
 
     bio.set_bin_conc_all_species(bin_address=(0,2), conc_list=[0.02, 1.02])
     #bio.describe_state()
@@ -129,37 +135,37 @@ def test_set_bin_conc_all_species():
         [0. , 0.,  0.  , 0.]
     ])
 
-    assert np.allclose(bio.system[0], expected_0)
-    assert np.allclose(bio.system[1], expected_1)
+    assert np.allclose(bio.system_state[0], expected_0)
+    assert np.allclose(bio.system_state[1], expected_1)
 
 
 
 def test_set_species_conc():
-    chem_data = SpeciesRegistry(id=["A"])
-    bio = BioSim2D(x_bins=2, y_bins=3, species_data=chem_data)   # 2 rows and 3 columns
+    chem_data = SpeciesRegistry(ids=["A"])
+    bio = BioSim2D(x_bins=2, y_bins=3, species_registry=chem_data)   # 2 rows and 3 columns
     conc_matrix = [[50, 80, 20], [10, 60, 0]]
 
-    bio.set_species_conc(conc_data=conc_matrix, species_index=0)
+    bio.set_species_conc(conc_data=conc_matrix, species_id="A")
     #bio.describe_state()
-    assert np.allclose(bio.lookup_species(species_name="A") , conc_matrix)
+    assert np.allclose(bio.lookup_species(species_id="A"), conc_matrix)
 
-    bio.set_species_conc(conc_data=conc_matrix, species_name="A")
+    bio.set_species_conc(conc_data=conc_matrix, species_id="A")
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
-    bio.set_species_conc(conc_data=((50, 80, 20), (10, 60, 0)), species_name="A")      # Tuple instead of list
+    bio.set_species_conc(conc_data=((50, 80, 20), (10, 60, 0)), species_id="A")      # Tuple instead of list
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
-    bio.set_species_conc(conc_data=np.array(conc_matrix), species_name="A")
+    bio.set_species_conc(conc_data=np.array(conc_matrix), species_id="A")
     assert np.allclose(bio.lookup_species(species_index=0) , conc_matrix)
 
     with pytest.raises(Exception):
         bio.set_species_conc(conc_data=conc_matrix)    # Missing chemical species
-        bio.set_species_conc(conc_data="Do I look like a list??", species_name="A")
-        bio.set_species_conc(conc_data=[1., 2., 3.], species_name="A")                  # Not a matrix
-        bio.set_species_conc(conc_data=[[1., 2., 3.]], species_name="A")                # Wrong number of rows
-        bio.set_species_conc(conc_data=[[1., 2.], [3., 4.]], species_name="A")          # Wrong number of columns
-        bio.set_species_conc(conc_data=[[50, -80, 20], [10, 60, 0]], species_name="A")  # Negative concentrations
-        bio.set_species_conc(conc_data=np.array([[50, 80, 20], [10, 60, -0.01]]), species_name="A")  # Negative concentrations
+        bio.set_species_conc(conc_data="Do I look like a list??", species_id="A")
+        bio.set_species_conc(conc_data=[1., 2., 3.], species_id="A")                  # Not a matrix
+        bio.set_species_conc(conc_data=[[1., 2., 3.]], species_id="A")                # Wrong number of rows
+        bio.set_species_conc(conc_data=[[1., 2.], [3., 4.]], species_id="A")          # Wrong number of columns
+        bio.set_species_conc(conc_data=[[50, -80, 20], [10, 60, 0]], species_id="A")  # Negative concentrations
+        bio.set_species_conc(conc_data=np.array([[50, 80, 20], [10, 60, -0.01]]), species_id="A")  # Negative concentrations
 
 
 
@@ -182,12 +188,13 @@ def test_set_species_conc():
 #########################################################################
 
 def test_react():
-    chem_data = SpeciesRegistry(id=["A", "B"])
+    chem_data = SpeciesRegistry(ids=["A", "B"])
 
-    bio = BioSim2D(x_bins=3, y_bins=4, species_data=chem_data)
+    bio = BioSim2D(x_bins=3, y_bins=4, species_registry=chem_data)
 
-    # Reaction A <-> B , with 1st-order kinetics in both directions
-    bio.reactions.add_reaction(reactants=["A"], products=["B"], kF=3., kR=2.)
+    # Reaction A <-> B , with mass-action kinetics
+    bio.reaction_registry.add_reaction(reactants=["A"], products=["B"],
+                                       reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 2.})
 
     bio.set_bin_conc_all_species(bin_address=(0,0), conc_list=[10.,50.])
     bio.set_bin_conc_all_species(bin_address=(0,1), conc_list=[20.,35.])
@@ -197,31 +204,40 @@ def test_react():
     bio.react(time_step=0.1, n_steps=1)
     #bio.describe_state()
 
-    assert np.allclose(bio.system[0], [[ 17., 21., 0., 0.] , [ 0., 0., 0., 0.] , [ 0., 0., 0., 23.5]])
-    assert np.allclose(bio.system[1], [[43., 34., 0., 0.] , [ 0., 0., 0., 0.] , [ 0., 0., 0., 81.5]])
+    assert np.allclose(bio.system_state[0], [[17., 21., 0., 0.] , [0., 0., 0., 0.] , [0., 0., 0., 23.5]])
+    assert np.allclose(bio.system_state[1], [[43., 34., 0., 0.] , [0., 0., 0., 0.] , [0., 0., 0., 81.5]])
 
     # Continue to equilibrium
     bio.react(time_step=0.1, n_steps=20)
     #bio.describe_state()
 
-    assert np.allclose(bio.system[1, 0, 0] / bio.system[0, 0, 0], 1.5)  # From the ration forward/back reaction rates
-    assert np.allclose(bio.system[1, 0, 1] / bio.system[0, 0, 1], 1.5)
-    assert np.allclose(bio.system[1, 2, 3] / bio.system[0, 2, 3], 1.5)
+    assert np.allclose(bio.system_state[1, 0, 0] / bio.system_state[0, 0, 0], 1.5)  # From the ration forward/back reaction rates
+    assert np.allclose(bio.system_state[1, 0, 1] / bio.system_state[0, 0, 1], 1.5)
+    assert np.allclose(bio.system_state[1, 2, 3] / bio.system_state[0, 2, 3], 1.5)
 
 
 
 def test_reaction_step():
-    chem_data = SpeciesRegistry(id=["A", "B"])
+    species_registry = SpeciesRegistry(ids=["A", "B"])
 
-    bio = BioSim2D(x_bins=3, y_bins=4, species_data=chem_data)
+    bio = BioSim2D(x_bins=3, y_bins=4, species_registry=species_registry)
 
-    # Reaction A <-> B , with 1st-order kinetics in both directions
-    bio.reactions.add_reaction(reactants=["A"], products=["B"], kF=3., kR=2.)
+    assert type(bio.get_reactions()) is ReactionRegistry
+    assert bio.get_reactions().number_of_reactions() == 0
+
+    # Reaction A <-> B , with mass-action kinetics
+    bio.reaction_registry.add_reaction(reactants="A", products="B",
+                                       reaction_model="mass action",
+                                       kinetic_parameters={"kF": 3., "kR": 2.})
+    assert bio.get_reactions().number_of_reactions() == 1
+    #print("ReactionRegistry version: ", bio.reactions.version)
+    #print(bio.reaction_dynamics.reaction_simulator.reaction_registry)
+    print(bio.reaction_simulator.species_index_map)
 
     bio.set_bin_conc_all_species(bin_address=(0,0), conc_list=[10.,50.])
     bio.set_bin_conc_all_species(bin_address=(0,1), conc_list=[20.,35.])
     bio.set_bin_conc_all_species(bin_address=(2,3), conc_list=[5.,100.])
-    #bio.describe_state()
+
 
     bio.reaction_step(delta_time=0.1)
     #print("bio.delta_reactions:\n", bio.delta_reactions)

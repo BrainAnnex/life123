@@ -2,7 +2,10 @@
 
 import pytest
 import numpy as np
-from life123 import BioSim1D, ReactionRegistry, UniformCompartment, SpeciesRegistry
+from life123.bio_sim_1d import BioSim1D
+from life123.reaction_registry import ReactionRegistry
+from life123.reaction_simulator import ReactionSimulator
+from life123.species_registry import SpeciesRegistry
 
 
 
@@ -22,48 +25,48 @@ def test_constructor():
         BioSim1D(n_bins=3)      # At least one more arg is needed
 
 
-    chem_data = SpeciesRegistry(id="A")
+    chem_data = SpeciesRegistry(ids="A")
 
-    bio = BioSim1D(n_bins=5, species_data=chem_data)
+    bio = BioSim1D(n_bins=5, species_registry=chem_data)
     #bio.describe_state()
 
     assert bio.n_bins == 5
     assert bio.n_species == 1
-    assert bio.species_data == chem_data
+    assert bio.species_registry == chem_data
     expected = np.zeros((1, 5), dtype=float)
-    assert np.allclose(bio.system, expected)
+    assert np.allclose(bio.system_state, expected)
 
 
     # New test
-    chem_data = SpeciesRegistry(id=["A", "B", "C"])
-    bio = BioSim1D(n_bins=15, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids=["A", "B", "C"])
+    bio = BioSim1D(n_bins=15, species_registry=chem_data)
     #bio.describe_state()
     assert bio.n_bins == 15
     assert bio.n_species == 3
-    assert bio.species_data == chem_data
+    assert bio.species_registry == chem_data
     expected = np.zeros((3,15), dtype=float)
-    assert np.allclose(bio.system, expected)
-    assert type(bio.reactions) == ReactionRegistry
-    assert type(bio.reaction_dynamics) == UniformCompartment
+    assert np.allclose(bio.system_state, expected)
+    assert type(bio.reaction_registry) == ReactionRegistry
+    assert type(bio.reaction_simulator) == ReactionSimulator
 
 
     # New test
-    rxn = UniformCompartment()
+    rxn = ReactionSimulator()
     with pytest.raises(Exception):
-        BioSim1D(n_bins=5, reaction_handler=rxn)    # No chemicals yet registered
+        BioSim1D(n_bins=5, reaction_simulator=rxn)    # No chemicals yet registered
 
 
     # New test
-    rxn = UniformCompartment(names=["A", "B", "C"])
-    bio = BioSim1D(n_bins=5, reaction_handler=rxn)
+    rxn = ReactionSimulator(species_ids=["A", "B", "C"])
+    bio = BioSim1D(n_bins=5, reaction_simulator=rxn)
     #bio.describe_state()
     assert bio.n_bins == 5
     assert bio.n_species == 3
     expected = np.zeros((3, 5), dtype=float)
-    assert np.allclose(bio.system, expected)
-    assert type(bio.reactions) == ReactionRegistry
-    assert type(bio.reaction_dynamics) == UniformCompartment
-    assert type(bio.species_data) == SpeciesRegistry
+    assert np.allclose(bio.system_state, expected)
+    assert type(bio.reaction_registry) == ReactionRegistry
+    assert type(bio.reaction_simulator) == ReactionSimulator
+    assert type(bio.species_registry) == SpeciesRegistry
 
 
 

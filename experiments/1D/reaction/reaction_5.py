@@ -54,9 +54,9 @@ GraphicLog.config(filename=log_file,
 
 # %%
 # Initialize the system; NOTE: Diffusion not applicable (just 1 bin)
-chem_data = SpeciesRegistry(id=["A", "C", "D"], plot_color=['navy', 'violet', 'red'])
+chem_data = SpeciesRegistry(ids=["A", "C", "D"], plot_color=['navy', 'violet', 'red'])
 
-bio = BioSim1D(n_bins=1, species_data=chem_data)
+bio = BioSim1D(n_bins=1, species_registry=chem_data)
 
 bio.set_all_uniform_concentrations( [4., 7., 2.] )
 
@@ -131,7 +131,7 @@ bio.describe_state()
 
 # %%
 # Verify that the reaction has reached equilibrium
-bio.get_reaction_handler().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
+bio.get_reaction_simulator().is_in_equilibrium(rxn_index=0, conc=bio.bin_snapshot(bin_address = 0))
 
 # %%
 bio.get_bin_history(bin_address=0)

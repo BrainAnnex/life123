@@ -1,6 +1,5 @@
 import pytest
-import numpy as np
-from life123 import SpeciesRegistry, Membranes2D
+from life123.bio_sim_2d import Membranes2D
 
 
 

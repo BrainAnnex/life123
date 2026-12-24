@@ -19,8 +19,8 @@
 # It's a *racing condition* between the rate of diffusion of `A`, and the rate at which it's consumed by the plentiful `B` in the reaction `A + B <-> C`  
 # When the reaction is fast, relative to `A`'s diffusion, then only `C` (rather than `A`) will make it in substantial amounts to the far end of the system.  
 #
-# PART 1 explores the diffusion without the concomitant reaction.   
-# PART 2 rewinds to the original initial states and carries out the reaction-diffusion.  
+# PART 1 explores the diffusion *without* the concomitant reaction.   
+# PART 2 rewinds to the original initial states and carries out the *reaction-diffusion.*   
 #
 # **Recommended background:**  experiment `1D/diffusion/localized_transient`
 
@@ -28,16 +28,18 @@
 # ### TAGS : "reactions 1D", "diffusion 1D"
 
 # %%
-LAST_REVISED = "Aug. 28, 2025"
-LIFE123_VERSION = "1.0.0rc6"       # Library version this experiment is based on
+LAST_REVISED = "Dec. 22, 2026"
+LIFE123_VERSION = "1.0.0rc9"       # Library version this experiment is based on
 
 # %%
-#import set_path              # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
-#import sys
+#import sys, os
+#os.getcwd()
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
-# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
+# NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path 
 
 from life123 import BioSim1D, SpeciesRegistry, ReactionRegistry, PlotlyHelper, check_version
 
@@ -51,13 +53,14 @@ check_version(LIFE123_VERSION)
 
 # %%
 # Initialize the chemical data
-chem_data = SpeciesRegistry(id=["A", "B", "C"], diffusion_rate=[100., 80., 120.],
-                     plot_color=["red", "turquoise", "green"])
+chem_data = SpeciesRegistry(ids=["A", "B", "C"], diffusion_rate=[100., 80., 120.],
+                            plot_color=["red", "turquoise", "green"])
 
-rxns = ReactionRegistry(species_data=chem_data)
+rxns = ReactionRegistry(species_registry=chem_data)
 
 # Reaction A + B <-> C , with 1st-order kinetics for each species; note that it's mostly in the forward direction
-rxns.add_reaction(reactants=["A", "B"], products="C", kF=0.1, kR=0.02)
+rxns.add_reaction(reactants=["A", "B"], products="C", 
+                  kinetic_parameters={"kF": 0.1, "kR": 0.02})
 rxns.describe_reactions()
 
 # %%
@@ -68,7 +71,7 @@ rxns.describe_reactions()
 # # PART 1 - JUST DIFFUSION, no reactions
 
 # %%
-bio1 = BioSim1D(n_bins=50, species_data=chem_data, reactions=rxns)
+bio1 = BioSim1D(n_bins=50, reaction_registry=rxns)
 
 # %%
 # Set up the initial bell-shape concentration of `A`, with the very narrow peak close to one end of the system,
@@ -166,10 +169,8 @@ bio1.plot_history_single_bin(title_prefix="Diffusion only.  Faraway bin.",
 # # PART 2 - Diffusion AND Reaction
 
 # %%
-
-# %%
 # Set up just like before
-bio2 = BioSim1D(n_bins=50, species_data=chem_data, reactions=rxns)
+bio2 = BioSim1D(n_bins=50, reaction_registry=rxns)
 bio2.inject_bell_curve(chem_label="A", center=0.2, sd=0.06, amplitude=15.25, bias=0.)
 bio2.set_uniform_concentration(chem_label="B", conc=100.)
 
@@ -191,16 +192,17 @@ react_diff
 bio2.system_heatmaps(title_prefix=["HEATMAP VIEW.  The initial localized concentration of `A` starts getting consumed by the reaction `A + B <-> C`, ",
                                     "before it has a chance to diffuse away much.  Notice the production of `C`"])
 
-# %% [markdown]
-#
+# %%
 
 # %% [markdown]
 # ## Contrast-and-compare with the earlier diffusion-only
 
 # %%
-PlotlyHelper.combine_plots([diff_only, react_diff], 
-                           title="Diffusion-only (dotted) vs. React-diffuse (solid)<br>Reaction `A + B <-> C`<br>Early system snapshot", 
-                           layout_index=0, modify={0: "dot"})
+PlotlyHelper.combine_plots(fig_list=[diff_only, react_diff], 
+                           title="Diffusion-only (DOTTED) vs. React-diffuse (SOLID)<br>Reaction `A + B <-> C`<br>Early system snapshot", 
+                           legend_title="Species",
+                           legend_show_all_traces=True,
+                           modify={0: "dot"})
 
 # %%
 

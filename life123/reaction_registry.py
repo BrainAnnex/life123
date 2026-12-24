@@ -1,6 +1,11 @@
+import math
+import numpy as np
+
+from typing import Literal
 from life123.visualization.py_graph_visual import PyGraphVisual
 from life123.visualization.graphic_log import DisplayNetwork
-from life123.reactions import ReactionUnimolecular, ReactionSynthesis, ReactionDecomposition, ReactionEnzyme, ReactionGeneric
+from life123.reactions import ReactionDefinition, SimulationReaction
+from life123.species_index_map import SpeciesIndexMap
 from life123.species_registry import SpeciesRegistry
 
 
@@ -10,97 +15,107 @@ class ReactionRegistry:
     Manage a list of reactions, and the reaction-specific objects (defined in reactions.py file),
     such as ReactionUnimolecular, ReactionSynthesis, ReactionDecomposition, ReactionGeneric, ReactionEnzyme, etc.
 
-    Instances of this class are typically used by UniformCompartment objects.
+    Instances of this class are typically used by UniformCompartment objects,
+    or any other high-level module that needs access to the reactions.
+
     A ReactionRegistry object may be shared by multiple UniformCompartment objects IF the latter
     all make use of ALL the registered reactions  (i.e. no "pick and choose" some of the reactions.)
     """
 
-    def __init__(self, species_data=None):
+    def __init__(self, species_registry=None):
 
         """
-        :param species_data:    [OPTIONAL] Object of type "SpeciesRegistry"; if not passed, it will get instantiated automatically -
-                                    and then it can be obtained by means of the method get_chem_data()
+        :param species_registry:    [OPTIONAL] Object of type "SpeciesRegistry";
+                                        if not passed, it will get instantiated automatically -
+                                        and then it can be obtained by means of the method get_species_data()
         """
 
-        # TODO: consider adding to argument   "=labels=None"
-        """
-        assert (chem_data is not None) or (labels is not None), \
-            "ReactionRegistry() instantiation: exactly one of the arguments `chem_data` or `labels` must be provided"
+        self.version = 0        # A mutation counter used for "lazy synchronization" with higher-level modules using this class.
+                                #   Whenever this registry is modified
+                                #   (for example, a high-level module may call it when adding a reaction),
+                                #   its `version` number gets increased;
+                                #   clients of this module can inspect changes when they need to interact with this registry
 
-        assert (chem_data is None) or (labels is None), \
-            "ReactionRegistry() instantiation: cannot specify both the arguments `chem_data` and `labels`"
-
-        if labels is not None:
-            chem_data = SpeciesRegistry(labels=labels)
-        """
-
-        #assert chem_data is not None, \
-            #"ReactionRegistry() instantiation: the arguments `chem_data` must be provided, and cannot be None"
-
-        if species_data is None:
-            self.species_data = SpeciesRegistry()
+        if species_registry is None:
+            self.species_registry = SpeciesRegistry()
         else:
-            self.species_data = species_data
-
-        self.reaction_list = []     # List of objects of the various individual reaction classes,
-                                    # such as "ReactionGeneric" and "ReactionEnzyme"
+            self.species_registry = species_registry
 
 
-        self.active_chemicals = set()   # Set of the labels of the chemicals - not counting pure catalysts - involved
-                                        # in any of the registered reactions
+        self.reaction_defn_list = []    # List of "ReactionDefinition" objects
+        self.reaction_list = []         # List of "SimulationReaction" objects
+
+
+        self.active_chemicals = set()   # Set of the id's of species - NOT counting pure catalysts - involved
+                                        # in any of the registered reactions.
                                         # CAUTION: the concept of "active chemical" might change in future versions, where only SOME of
                                         #          the reactions are simulated.  TODO: it might better belong to UniformCompartment
 
-        #self.active_enzymes = set()    # Set of the labels of the enzymes (catalysts) involved
-                                        # in any of the registered reactions
-                                        # CAUTION: the concept of "active enzyme" might change in future versions, where only SOME of
-                                        #          the reactions are simulated.  TODO: it might better belong to UniformCompartment
 
 
 
 
-    def number_of_reactions(self, include_inactive=False) -> int:
+    #####################################################################################################
+
+    '''                                          ~   TO VIEW  ~                                       '''
+
+    def ________VIEW________(DIVIDER):
+        pass        # Used to get a better structure view in IDEs
+    #####################################################################################################
+
+
+    def __repr__(self) -> str:
         """
-        Return the number of registered chemical reactions
+        Provide a string description about this object;
+        automatically invoked when printing it.
 
-        :param include_inactive:    If True, disabled reactions are also included
-        :return:                    The number of registered chemical reactions
+        :return:    An informative string
         """
-        if include_inactive:
-            return len(self.reaction_list)
-
-        count = 0
-        for rxn in self.reaction_list:
-            if rxn.active:
-                count += 1
-
-        return count
+        return f'Object "ReactionRegistry", with {self.number_of_reactions()} reactions.\n' \
+               f'A list of them can be accessed with get_all_reactions(), or summarized with describe_reactions()'
 
 
 
-    def get_all_reactions(self):
+    def number_of_reactions(self) -> int:
         """
-        Return the list of all the reactions that have been registered
+        Return the number of chemical reactions, as provided to the simulator
+        (the number of DERIVED "SimulationReaction" objects)
 
-        :return:    A list of various types of reaction objects,
-                        such as ReactionUnimolecular, ReactionSynthesis, etc.
+        :return:    The number of reactions seen by the simulator
+        """
+        return len(self.reaction_list)
+
+
+    def number_of_reaction_definitions(self) -> int:
+        """
+        Return the number of registered chemical reactions, as originally defined by the user
+        (the number of "ReactionDefinition" objects)
+
+        :return:    The number of reactions defined by the user
+        """
+        return len(self.reaction_defn_list)
+
+
+    def get_all_reactions(self) -> list:
+        """
+        Return the list of all the "simulation reactions" that have been created.
+        Note: this number might be higher than the number of reactions specified by the user,
+              because some overall reactions are modeled by means of multiple "simulation reactions"
+
+        :return:    A list of "SimulationReaction" objects,
+                        in the order in which the reactions were registered
         """
         return self.reaction_list
 
 
 
-    def active_reaction_indices(self) -> [int]:
+    def get_all_reaction_indexes(self) -> [int]:
         """
-        Return a list of the reaction index numbers of all the active reactions
+        Return a list of the reaction index numbers of all the reactions
 
-        :return:    A list of integers, to identify the active reactions by their indices
+        :return:    A list of integers, to identify all the reactions by their indexes
         """
-        l = []
-        for i, rxn in enumerate(self.reaction_list):
-            if rxn.active:
-                l.append(i)
-
-        return l
+        return list(range(0, self.number_of_reactions()))
 
 
 
@@ -124,24 +139,23 @@ class ReactionRegistry:
 
 
 
-    def get_species_data(self) -> SpeciesRegistry:
+    def get_species_registry(self) -> SpeciesRegistry:
         """
         Return the "SpeciesRegistry" object being used
 
         :return:    Object of type "SpeciesRegistry"
         """
-        return self.species_data
+        return self.species_registry
 
 
 
-    def get_reaction(self, i :int):
+    def get_reaction(self, i :int) -> SimulationReaction:
         """
         Return the data structure of the i-th reaction,
         in the order in which reactions were added (numbering starts at 0)
 
         :param i:   An integer that indexes the reaction of interest (numbering starts at 0)
-        :return:    An object of one of the various individual reaction classes,
-                    such as "ReactionGeneric" and "ReactionEnz"
+        :return:    A "SimulationReaction object
         """
         self.assert_valid_rxn_index(i)
 
@@ -158,7 +172,7 @@ class ReactionRegistry:
         :return:    A list of pairs of the form (stoichiometry, chem labels)
         """
         rxn = self.get_reaction(i)
-        return rxn.extract_reactants()
+        return rxn.stoichiometry.get_reactant_list()
 
 
     def get_reactants_formula(self, i :int) -> str:
@@ -179,10 +193,10 @@ class ReactionRegistry:
         Each pair represents a "complex" of the reaction products
 
         :param i:   The index (0-based) to identify the reaction of interest
-        :return:    A list of pairs of the form (stoichiometry, species label)
+        :return:    A list of pairs of the form (stoichiometry, species id)
         """
         rxn = self.get_reaction(i)
-        return rxn.extract_products()
+        return rxn.stoichiometry.get_product_list()
 
 
     def get_products_formula(self, i :int) -> str:
@@ -193,7 +207,7 @@ class ReactionRegistry:
         :return:    A string with a user-friendly form of the right (products) side of the chemical reaction
         """
         rxn = self.get_reaction(i)
-        return rxn.extract_products_formula()
+        return rxn.extract_products_formula()       # TODO: fix
 
 
 
@@ -204,8 +218,9 @@ class ReactionRegistry:
         :param i:   The integer index (0-based) to identify the reaction of interest
         :return:    The value of the forward rate constant for the above reaction
         """
+        # TODO: OBSOLETE
         rxn = self.get_reaction(i)
-        return rxn.extract_forward_rate()
+        return rxn.extract_forward_rate_constant()
 
 
     def get_reverse_rate(self, i :int) -> float:
@@ -215,161 +230,110 @@ class ReactionRegistry:
         :param i:   The integer index (0-based) to identify the reaction of interest
         :return:    The value of the reverse (back) rate constant for the above reaction
         """
+        # TODO: OBSOLETE
         rxn = self.get_reaction(i)
-        return rxn.extract_reverse_rate()
+        return rxn.extract_reverse_rate_constant()
 
 
 
-    def get_chemicals_in_reaction(self, rxn_index :int) -> {int}:
+    def get_species_in_single_reaction(self, rxn_index :int) -> set[str]:
         """
-        Return a SET of indices (being a set, they're NOT in any particular order)
-        of all the chemicals participating in the i-th reaction
+        Return the SET of the id's
+        of all the species participating in the reaction with the specified index
 
         :param rxn_index:   An integer with the (zero-based) index to identify the reaction of interest
-        :return:            A SET of indices of the chemicals involved in the above reaction
+        :return:            A SET of indices of the id's of the species involved in the above reaction
                                 Note: being a set, it's NOT in any particular order
         """
-        rxn = self.get_reaction(rxn_index)
-
-        name_set = rxn.extract_chemicals_in_reaction()
-
-        index_set = {self.species_data.get_species_index(name) for name in name_set}
-
-        return index_set
+        return self.get_reaction(rxn_index).stoichiometry.get_all_species_ids()
 
 
-    def get_chemicals_indexes_in_reaction(self, rxn_index :int) -> [int]:
+    def get_species_in_any_reaction(self, sort=False) -> list[str]:
         """
-        Return a sorted list of the indexes
-        of all the chemicals participating in the i-th reaction
+        Return a list of the id's of all the species
+        involved in ANY of the registered reactions,
+        but NOT counting species that always appear
+        in a catalytic role in all the reactions they participate in
+        (if a species participates in a non-catalytic role in ANY reaction, it'll appear here)
 
-        :param rxn_index:   An integer with the (zero-based) index to identify the reaction of interest
-        :return:            A sorted list of indices of the chemicals involved in the above reaction
+        The list is not in any particular order, unless `sort` is True.
+
+        :param sort:    If True, the list is sorted by species id
+        :return:        A list of species id's
         """
-        index_set = self.get_chemicals_in_reaction(rxn_index)
-        index_list = list(index_set)
+        if not sort:
+            return list(self.active_chemicals)
 
-        return sorted(index_list)
+        return sorted(self.active_chemicals)
 
 
 
-    def get_reactions_participating_in(self, chem_label :str, side :str) -> list:
+    def get_reactions_participating_in(self, species_id :str, side :str) -> list[ReactionDefinition]:
         """
-        Return a list of all the reactions that the given chemical species
+        Return a list of all the reactions that the given species
         is involved in
 
-        :param chem_label:  To identify a particular chemical
+        :param species_id:  To identify a particular species
         :param side:        Either "reagent" or "product"
-        :return:            List of various types of "Reaction" objects
+        :return:            List of "ReactionDefinition" objects
         """
-        assert side == "reagent" or side == "product"
+        assert side == "reagent" or side == "product", \
+            "get_reactions_participating_in(): argument `side` must be either 'reagent' or 'product'"
+
         rxns_found_in = []
-        for rxn in self.reaction_list:
+        for rxn_defn in self.reaction_defn_list:
             if side == "reagent":
-                if chem_label in rxn.extract_reactant_labels():
-                    rxns_found_in.append(rxn)
+                if species_id in rxn_defn.extract_reactant_ids():
+                    rxns_found_in.append(rxn_defn)
             else:
-                 if chem_label in rxn.extract_product_labels():
-                    rxns_found_in.append(rxn)
+                 if species_id in rxn_defn.extract_product_ids():
+                    rxns_found_in.append(rxn_defn)
 
 
         return rxns_found_in
 
 
 
-    def _parse_reaction_term(self, term :str|tuple|list, name="term") -> (int, str):
+    def number_of_active_chemicals(self) -> int:
         """
-        Accept various ways to specify a reaction term, and return a standardized triplet form for it.
-
-        NOTE: if the stoichiometry coefficient isn't specified, it defaults to 1
-
-        In the passed tuples or lists:
-            - required 1st entry is the stoichiometry
-            - required 2nd entry is the chemical name
-
-        If just a string is being passed, it is taken to be the chemical name,
-        with stoichiometry coefficient of 1
-
-        EXAMPLES:
-            "F"          gets turned into:  (1, "F")   - defaults used for stoichiometry
-            (2, "F")                        (2, "F")
-            It's equally acceptable to use LISTS in lieu of tuples
-
-        :param term:    A string (a chemical name)
-                            OR  a pair (stoichiometry coeff, name)
-        :param name:    An optional nickname, handy to refer to this term in error messages if needed
-                            (for example, "reactant" or "product")
-        :return:        A standardized pair of the form (stoichiometry, species_label),
-                            where stoichiometry is an integer, while species_label is a string
+        Return the number of all the species
+        involved in ANY of the registered reactions,
+        but NOT counting chemicals that always appear
+        in a catalytic role in all the reactions they participate in
+        (if a chemical participates in a non-catalytic role in ANY reaction, it'll appear here)
         """
-        if type(term) == str:
-            return  (1, term)    # Accept simply the chemical name as a shortcut,
-                                    # for when the stoichiometry coefficient and reaction order are both 1
-
-        if type(term) != tuple and type(term) != list:
-            raise Exception(f"_parse_reaction_term(): {name} must be either a string (a chemical name), "
-                            f"or a pair (stoichiometry coeff, name). "
-                            f"Instead, it is `{term}` (of type {type(term)})")
-
-        # If we get thus far, term is either a tuple or a list
-        assert len(term) == 2,  \
-            f"_parse_reaction_term(): Unexpected length for {name} tuple/list: it should be 2. " \
-            f"Instead, it is {len(term)}"
-
-        stoichiometry = term[0]
-        assert type(stoichiometry) == int, \
-            f"_parse_reaction_term(): The stoichiometry coefficient must be an integer. Instead, it is {stoichiometry}"
-
-        chem_label = term[1]
-        assert type(chem_label) == str, \
-                            f"_parse_reaction_term(): The chemical name must be a string. " \
-                            f"Instead, it is `{chem_label}` (of type {type(chem_label)})"
-
-
-        return (stoichiometry, chem_label)
+        return len(self.active_chemicals)
 
 
 
-    def _standardize_reaction_side(self, terms :str|list, arg_name :str):
-        """
 
-        :param terms:
-        :param arg_name:
-        :return:
-        """
-        assert terms is not None, \
-            f"standardize_reaction_side(): the argument `{arg_name}` is a required one; it can't be None"
 
-        if type(terms) == str:
-            terms = [terms]
-        else:
-            assert type(terms) == list, \
-                f"standardize_reaction_side(): the argument `{arg_name}` must be a string or a list; the passed value was {type(terms)}"
+    #####################################################################################################
 
-        return [self._parse_reaction_term(r, "reactant") for r in terms]   # A list of pairs
+    '''                             ~   TO MODIFY THE REACTIONS  ~                                    '''
 
+    def ________MODIFY_REACTIONS________(DIVIDER):
+        pass        # Used to get a better structure view in IDEs
+    #####################################################################################################
 
 
     def add_elementary_reaction(self, reactants :str|list, products :str|list,
-                                reaction_type=None, temp=None,
-                                **kwargs) -> int:
+                                thermodynamic_parameters=None, temp=None,
+                                kinetic_parameters=None) -> int:
         """
         Create and register a new SINGLE elementary chemical reaction,
         optionally including its kinetic and/or thermodynamic data.
         All the involved chemicals can be either previously registered, or not.
 
-        :param reactants:       A string or pair of strings; for reactions such as 2 A -> P, pass ["A", "A"]
-        :param products:        A string or pair of strings; for reactions such as A -> 2 P, pass ["P", "P"]
-        :param reaction_type:   A string with one of the following values:
-                                    "ReactionUnimolecular", "ReactionSynthesis", "ReactionDecomposition"
+        :param reactants:           A string or pair of strings; for reactions such as 2 A -> P, pass ["A", "A"]
+        :param products:            A string or pair of strings; for reactions such as A -> 2 P, pass ["P", "P"]
 
-        :param temp:            [OPTIONAL] Temperature in Kelvins
-        :param kwargs:          [OPTIONAL] Other named arguments to pass to instantiate the various reaction
-                                objects, such as `ReactionSynthesis`.
-                                For list, see documentation of the classes in reactions.py
+        :param thermodynamic_parameters:    [OPTIONAL]
+        :param temp:                [OPTIONAL] Temperature in Kelvins
+        :param kinetic_parameters:  [OPTIONAL]
 
-        :return:                Integer index of the newly-added reaction
-                                    (in the list self.reaction_list, stored as object variable)
+        :return:                    Integer index of the newly-added reaction
+                                        (in the list self.reaction_list, stored as object variable)
         """
         # Turn `reactants` and `products` into lists, if not already lists
         if type(reactants) == str:
@@ -386,41 +350,24 @@ class ReactionRegistry:
             n_products = len(products)
             assert n_products <= 2
 
+        # Check the plausibility of this really being an elementary reaction
+        if (n_reactants, n_products) not in [(1,1), (2,1), (1,2)]:
+            raise Exception(f"add_elementary_reaction(): {n_reactants} reactants and {n_products} products don't generally correspond to an elementary reaction")
 
-        if reaction_type is None:
-            # Determine the reaction type from the number of reactants and products
-            if n_reactants == 1 and n_products == 1:
-                reaction_type = "ReactionUnimolecular"
-            elif n_reactants == 2 and n_products == 1:
-                reaction_type = "ReactionSynthesis"
-            elif n_reactants == 1 and n_products == 2:
-                reaction_type = "ReactionDecomposition"
-            else:
-                raise Exception(f"add_elementary_reaction(): {n_reactants} reactants and {n_products} products cannot correspond to any elementary reaction")
-
-
-        match reaction_type:
-            case "ReactionUnimolecular":
-                rxn = ReactionUnimolecular(reactant=reactants[0], product=products[0], temp=temp, **kwargs)
-            case "ReactionSynthesis":
-                rxn = ReactionSynthesis(reactants=reactants, product=products[0], temp=temp, **kwargs)
-            case "ReactionDecomposition":
-                rxn = ReactionDecomposition(reactant=reactants[0], products=products, temp=temp, **kwargs)
-            case _:
-                raise Exception(f"add_elementary_reaction(): unknown reaction type ({reaction_type})")
-
-
-        #print(f"add_elementary_reaction(): adding reaction of type `{reaction_type}`")
-
-        return self.register_reaction(rxn=rxn, temp=temp)
+        return self.add_reaction(reactants=reactants, products=products,
+                                 reaction_model="mass action",
+                                 thermodynamic_parameters=thermodynamic_parameters,
+                                 kinetic_parameters=kinetic_parameters,
+                                 temp=temp)
 
 
 
     def add_reaction(self, reactants :str|list, products :str|list,
-                     kF=None, kR=None,
-                     enzyme=None, k1_F=None, k1_R=None, k2_F=None,
-                     temp=None,
-                     **kwargs) -> int:
+                     reaction_model=None,
+                     autoregister_species=True,
+                     thermodynamic_parameters=None,
+                     kinetic_parameters=None,
+                     temp=None) -> int:
         """
         Create and register a new SINGLE chemical reaction,
         optionally including its kinetic and/or thermodynamic data.
@@ -430,193 +377,219 @@ class ReactionRegistry:
               they're assumed to be 1.
 
               The full structure of each term in the list of reactants and of products
-              is the pair:  (stoichiometry coefficient, chemical label)
+              is the pair:  (stoichiometry coefficient, species id)
 
               EXAMPLES of formats to use for each term in the lists of the reactants and of the products:
                 "F"         is taken to mean (1, "F") - default stoichiometry
                 (2, "F")    is taken to mean (2, "F") - stoichiometry coefficient specified
 
-              It's equally acceptable to use LISTS in lieu of tuples for the pairs
+        :param reactants:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
+        :param products:
+                A string or list of pairs (stoichiometry, species id),
+                or simplified terms in various formats; for details, see above
 
-        :param reactants:       A string or list of pairs (stoichiometry, species name),
-                                    or simplified terms in various formats; for details, see above
-        :param products:        A string or list of pairs (stoichiometry, species name),
-                                    or simplified terms in various formats; for details, see above
+        :param reaction_model:
+                [OPTIONAL] Primarily meant for the kinetics.
+                Allowed values are:
+                    - "mass action"
+                    - "michaelis menten"
+                    - "single substrate mechanism"
+                    - "ordered bi-bi" (EXPERIMENTAL): a coarse-grained, irreversible initial-rate
+                            model for two substrates and two products, with one enzyme catalyst; the
+                            first listed reactant is the first substrate to bind
+                    - "custom"
+                For more details, see the class `ReactionModelRegistry`.
+                If not provided, it defaults to "mass action" *if* the reaction
+                    seems to be elementary from its stoichiometry AND kinetic_parameters.
+                If the value "custom" is passed, the dict argument `kinetic_parameters`
+                    MUST include the key "rate_function", with a value that is a function that handles the custom kinetics;
+                    EXAMPLE:  {"rate_function": Custom_Model.kinetic_rate_first_order}
+        :param autoregister_species:
+                [OPTIONAL] If True, any species id encountered in the reaction parsing
+                will automatically get added to the `species_registry` object, if not already present;
+                if False, an Exception is raised if encountering un-registered species.
+                Default is True
+        :param thermodynamic_parameters:
+                [OPTIONAL]
+        :param kinetic_parameters:
+                [OPTIONAL]
+        :param temp:
+                [OPTIONAL] Temperature in Kelvins
 
-        :param temp:            [OPTIONAL] Temperature in Kelvins
-        :param kwargs:          [OPTIONAL] Other named arguments to pass to instantiate the various reaction
-                                objects, such as `ReactionSynthesis`.
-                                For list, see documentation of the classes in reactions.py
-
-        :return:                Integer index of the newly-added reaction
-                                    (in the list self.reaction_list, stored as object variable)
+        :return:
+                Integer index of the newly-added reaction
+                (in the list self.reaction_list, stored as object variable)
         """
-        #TODO: add an optional `reaction_type` argument;
-        #      the dispatching might best be done elsewhere
+        # TODO: also allow a single term as a tuple.  EXAMPLE:  products=(2, "P")
 
-        # Determine and assign the specific type of reaction, and instantiate an object of that class
-        if enzyme is not None:
-            reaction_type = "ReactionEnzyme"
-            assert type(reactants) == str
-            assert type(products) == str
-            rxn = ReactionEnzyme(enzyme=enzyme, substrate=reactants, product=products,
-                                 k1_F=k1_F, k1_R=k1_R, k2_F=k2_F, temp=temp, **kwargs)
-        else:
-            reactant_list = self._standardize_reaction_side(reactants, arg_name="reactants")
-            product_list = self._standardize_reaction_side(products, arg_name="products")
-
-            single_reactant = None
-            if len(reactant_list) == 1 and reactant_list[0][0] == 1:    # A single reactant, with stoichiometry 1
-                single_reactant = reactant_list[0][1]
-
-            single_product = None
-            if len(product_list) == 1 and product_list[0][0] == 1:      # A single product, with stoichiometry 1
-                single_product = product_list[0][1]
-
-            reaction_type = "ReactionGeneric"       # Default value, possibly changed below
-
-            if single_reactant:    # A single reactant, with stoichiometry 1
-                if single_product:      # A single product, with stoichiometry 1
-                    reaction_type = "ReactionUnimolecular"
-                    rxn = ReactionUnimolecular(reactant=single_reactant, product=single_product, kF=kF, kR=kR, temp=temp, **kwargs)
-                elif len(product_list) == 2 and product_list[0][0] == 1 and product_list[1][0] == 1:      # Two products, both with stoichiometry 1
-                    reaction_type = "ReactionDecomposition"
-                    rxn = ReactionDecomposition(reactant=single_reactant, products=[product_list[0][1], product_list[1][1]],
-                                                kF=kF, kR=kR, temp=temp, **kwargs)
-                elif len(product_list) == 1 and product_list[0][0] == 2:      # A product with stoichiometry 2  (EXAMPLE : A <-> 2 B)
-                    reaction_type = "ReactionDecomposition"
-                    rxn = ReactionDecomposition(reactant=single_reactant, products=[product_list[0][1], product_list[0][1]],
-                                                kF=kF, kR=kR, temp=temp, **kwargs)
-            elif single_product:
-                if len(reactant_list) == 2 and reactant_list[0][0] == 1 and reactant_list[1][0] == 1:      # Two reactants, both with stoichiometry 1
-                    reaction_type = "ReactionSynthesis"
-                    rxn = ReactionSynthesis(reactants=[reactant_list[0][1], reactant_list[1][1]],
-                                            product=single_product, kF=kF, kR=kR, temp=temp, **kwargs)
-                elif len(reactant_list) == 1 and reactant_list[0][0] == 2:  # A reactant with stoichiometry 2  (EXAMPLE : 2A <-> P)
-                    reaction_type = "ReactionSynthesis"
-                    rxn = ReactionSynthesis(reactants=[reactant_list[0][1], reactant_list[0][1]],
-                                            product=single_product, kF=kF, kR=kR, temp=temp, **kwargs)
-
-            if reaction_type == "ReactionGeneric":
-                 rxn = ReactionGeneric(reactants=reactant_list, products=product_list, kF=kF, kR=kR, temp=temp, **kwargs)
-
-
-        print(f"add_reaction(): detected reaction type `{reaction_type}`")
-
-        return self.register_reaction(rxn=rxn, temp=temp)
-
-
-
-    def register_reaction(self, rxn, temp=None) -> int:
-        """
-        Register a SINGLE chemical reaction from its reaction-specific object,
-        and set all its kinetic and/or thermodynamic data from the available information,
-        including the value of the temperature (stored in object variable.)
-
-        All the involved chemicals can be either previously registered, or not;
-        if not, they will get automatically registered.
-
-        :param rxn: Object of one of the specific Reaction classes, such as
-                        ReactionUnimolecular, ReactionSynthesis, ReactionDecomposition,
-                        ReactionEnz, ReactionGeneric
-        :param temp:Temperature in degree Kelvin
-
-        :return:    Integer index of the newly-added reaction
-                        (in the list self.reaction_list, stored as object variable)
-        """
-        self.reaction_list.append(rxn)
-
-        # Register any newly-encountered reactant not already registered
-        # for aesthetic reasons, we'll do 1) catalyst, 2) reactants, 3) products
-
-        #catalyst = rxn.extract_catalyst()
-
-        #if catalyst:
-            # Register the catalyst, if not already registered
-            #self.species_data.add_species(id=catalyst, skip_duplicates=True)
-
-        # Register any newly-encountered reactant not already registered
-        rxn_reactants = rxn.extract_reactant_labels()
-        for label in rxn_reactants:
-            self.species_data.add_species(id=label, skip_duplicates=True)
-
-        # Register any newly-encountered reaction product not already registered
-        rxn_products = rxn.extract_product_labels()
-        for label in rxn_products:
-            self.species_data.add_species(id=label, skip_duplicates=True)
-
-        # Register any newly-encountered reaction intermediates not already registered
-        rxn_intermediate = rxn.extract_intermediate()
-        if rxn_intermediate:
-            new_index = self.species_data.add_species(id=rxn_intermediate, skip_duplicates=True)
-            if new_index is not None:
-                print(f"register_reaction() INFO: a reaction intermediates (`{rxn_intermediate}`), not explicitly registered, was automatically added to the chemical registry")
-
-            if self.species_data.get_value(species_id=rxn_intermediate, field="diffusion_rate") is None:
-                # Attempt to estimate the diffusion rate constant of the reaction intermediate
-                D_enzyme = self.species_data.get_value(species_id=rxn_intermediate, field="diffusion_rate")
-                D_substrate = self.species_data.get_value(species_id=rxn.substrate, field="diffusion_rate")
-                # TODO: this might best belong elsewhere; also, review its validity
-                if (D_enzyme is not None) and (D_substrate is not None):
-                    D_ES_rough_estimate = min(D_enzyme, D_substrate) * 0.9
-                    print(f"register_reaction() INFO: diffusion rate for the reaction intermediates (`{rxn_intermediate}`), not yet specified, roughly estimated as {D_ES_rough_estimate}")
-                    self.species_data.set_value(species_id=rxn_intermediate, field="diffusion_rate", value=D_ES_rough_estimate)
-
-
-        involved_chemicals = set(rxn_reactants) | set(rxn_products)  # Union of sets
-        if  rxn_intermediate:
-             involved_chemicals = involved_chemicals | {rxn_intermediate}     # Union of sets
-
-        #if catalyst is not None:
-            #involved_chemicals = involved_chemicals - {catalyst}    # Difference between sets
-            #self.active_enzymes.add(rxn.catalyst)                   # Add the new entry to a set
-
-        # Update the set of "active chemicals"
-        self.active_chemicals = self.active_chemicals | involved_chemicals  # Union of sets
-
+        # Merge the temp value into the rest of the thermodynamics parameters
         if temp is not None:
-            rxn.set_thermodynamic_data(temp=temp)   # TODO: unclear if this is the best place to do this
+            if thermodynamic_parameters is None:
+                thermodynamic_parameters = {"temp": temp}
+            else:
+                if not "temp" in thermodynamic_parameters:
+                    thermodynamic_parameters["temp"] = temp
+                else:
+                    assert math.isclose(temp, thermodynamic_parameters["temp"]), \
+                        "add_reaction(): inconsistent `temp` and `thermodynamic_parameters` arguments"
 
-        return len(self.reaction_list) - 1
+        rxn = ReactionDefinition(reactants=reactants, products=products,
+                                 species_registry=self.species_registry,
+                                 autoregister_species=autoregister_species,
+                                 reaction_model=reaction_model,
+                                 thermodynamic_parameters=thermodynamic_parameters,
+                                 kinetic_parameters=kinetic_parameters)
+
+        #print(f"add_reaction(): detected reaction type `{reaction_type}`")
+
+        return self.register_reaction(rxn_defn=rxn)
+
+
+
+    def register_reaction(self, rxn_defn :ReactionDefinition) -> int:
+        """
+        Register one or more chemical reactions
+        that derive from the given "ReactionDefinition" object.
+
+        Update the following object variables:
+            - self.reaction_defn_list   (the "ReactionDefinition" objects)
+            - self.reaction_list        (the "SimulationReaction" objects)
+            - self.active_chemicals
+
+        :param rxn_defn:    Object of type "ReactionDefinition"
+
+        :return:            Integer index of the newly-added reaction
+                                (in the list self.reaction_list, stored as object variable)
+        """
+        reaction_id = len(self.reaction_list)
+
+        rxn_defn.id = reaction_id
+
+        self.reaction_defn_list.append(rxn_defn)
+
+        sim_rxn_tuple = rxn_defn.sim_reactions
+        assert len(sim_rxn_tuple) > 0, \
+            f"register_reaction(): no reaction was added " \
+            f"(typically caused by not passing a `reaction_model` argument " \
+            f"when you added the reaction {rxn_defn.describe(detail='minimal')})"
+
+        for sim_rxn in sim_rxn_tuple:
+            self.reaction_list.append(sim_rxn)
+            involved_chemicals = sim_rxn.stoichiometry.get_all_species_ids()    # Set of species ID's
+            # Update the set of "active chemicals"
+            self.active_chemicals |= involved_chemicals     # Union of sets
+            #print("~~~~~~ self.active_chemicals UPDATED TO: ", self.active_chemicals)
+
+        self.version += 1       # Update the "mutation counter" of this ReactionRegistry object,
+                                # to indicate to client modules that this object has been modified
+
+        return reaction_id
 
 
 
     def clear_reactions_data(self) -> None:
         """
         Get rid of all the reactions; start again with "an empty slate" (but still with reference
-        to the same data object about the chemicals and their properties)
+        to the same data object about the species and their properties)
 
         :return:    None
         """
+        # TODO: also implement delete_reaction()
         self.reaction_list = []
+        self.reaction_defn_list = []
         self.active_chemicals = set()
-        #self.active_enzymes = set()
+        self.version += 1       # Update the "mutation counter" of this ReactionRegistry object
 
 
 
-    def inactivate_reaction(self, i :int) -> None:
+    def get_stoichiometric_matrix(self, species_index_map: SpeciesIndexMap) -> np.ndarray:
         """
-        Mark the i-th reaction as "inactive/disabled" (essentially, "deleted", but holding its positional
-        index, to avoid a change in index in other reactions)
+        Build the stoichiometric matrix for all simulation reactions in this registry.
 
-        TODO: Not yet supported by the dynamical modules; DON'T USE YET in simulations!
+        The matrix has the form (rows: species) x (columns: reactions).
 
-        :param i:   Zero-based index of the reaction to disable
-        :return:    None
+        Each entry is the net stoichiometric coefficient of a species in a
+        reaction, i.e. the reactants have negative coefficients and products have positive ones.
+
+        Row ordering follows the species ordering in `species_index_map`.
+        Column ordering follows the list returned by `get_all_reactions()`,
+        which contains the compiled SimulationReaction objects.
+
+        Species present in the SpeciesIndexMap but not involved in any reaction
+        are represented by rows of zeros.
+
+        NOTE: the stoichiometric matrix describes net concentration changes,
+            not every species participating in the kinetic law.
+            Therefore, catalysts are not included in the matrix, since they have no net
+            stoichiometric change. Consequently, they need not be present in
+            `species_index_map` for the purpose of constructing this matrix.
+
+        Edge cases:
+            - If there are no reactions, an empty matrix with shape
+              (n_species, 0) is returned.
+            - If there are no reactions and no mapped species, the shape is (0, 0).
+            - Any reactant or product species referenced by a reaction but
+              absent from `species_index_map` causes a ValueError.
+
+        :param species_index_map:   A `SpeciesIndexMap` object specifying the
+                                        species to include and their row ordering.
+
+        :return:                    Integer NumPy array of shape
+                                        (n_species, n_reactions).
+                                        Each column contains the signed
+                                        stoichiometric change vector of one
+                                        reaction in its defined forward direction.
+
+        :raises ValueError:         If a species with a non-zero stoichiometric
+                                        coefficient in any reaction is absent
+                                        from `species_index_map`.
         """
-        rxn = self.get_reaction(i)
-        rxn.active = False
 
-        # Re-construct self.active_chemicals and self.active_enzymes
-        self.active_chemicals = set()
-        #self.active_enzymes = set()
+        # Get all compiled simulation-level reactions, in their registered order.
+        # Note: this number may exceed the number of user-defined reactions,
+        # because some reaction definitions expand into multiple simulation reactions.
+        all_rxns = self.get_all_reactions()       # A list of "SimulationReaction" objects
 
-        for rxn in self.reaction_list:
-            involved_chemicals = rxn.extract_chemicals_in_reaction()
-            involved_chemicals = involved_chemicals - {rxn.catalyst}        # Set difference
-            self.active_chemicals = self.active_chemicals.union(involved_chemicals)     # Union of sets
-            #if rxn.catalyst is not None:
-                #self.active_enzymes.add(rxn.catalyst)       # Add the new entry to a set
+        # Allocate the matrix using the number of mapped species as the number of rows,
+        # and the number of simulation reactions as the number of columns.
+        #
+        # Starting with zeros also naturally handles species that don't participate
+        # in any reaction, as well as registries containing no reactions.
+        n_species = species_index_map.number_of_mapped_species()
+        n_reactions = len(all_rxns)
+
+        matrix = np.zeros((n_species, n_reactions), dtype=int)
+
+        # Populate one column at a time, using the corresponding reaction's
+        # signed stoichiometric coefficients.
+        for reaction_idx, rxn in enumerate(all_rxns):
+
+            # Get the net stoichiometric coefficients for this reaction.
+            # Example: {"A": -1, "P": 2, "Q": 1}
+            #
+            # Catalysts are excluded because they have a net coefficient of zero.
+            reaction_vector = rxn.stoichiometry.get_reaction_vector()   # EXAMPLE: {"A": -1, "P": 2, "Q": 1}
+
+            for species_id, coefficient in reaction_vector.items():
+
+                # Translate the species ID into its row index
+                species_idx = species_index_map.index_of(species_id, enforce=False)
+
+                # Every species with a non-zero stoichiometric coefficient
+                # must have a corresponding row in the matrix
+                if species_idx is None:
+                    raise ValueError(
+                        f"get_stoichiometric_matrix(): Reaction index {reaction_idx} "
+                        f"references species {species_id!r}, which is absent from the SpeciesIndexMap"
+                    )
+
+                # Store this species' net stoichiometric coefficient
+                # in the column corresponding to the current reaction.
+                matrix[species_idx, reaction_idx] = coefficient
+
+        return matrix
 
 
 
@@ -631,144 +604,116 @@ class ReactionRegistry:
     #####################################################################################################
 
 
-    def describe_reactions(self, concise=False) -> None:
+    def describe_reactions(self, detail: Literal["minimal", "summary", "full"] = "summary",
+                           use_labels=False, conc_dict=None) -> None:
         """
         Print out a user-friendly plain-text form of ALL the reactions.
         If wanting to describe just 1 reaction, use single_reaction_describe()
 
-        EXAMPLE (not concise):
-            Number of reactions: 2
-            (0) CH4 + 2 O2 <-> CO2 + 2 H2O  (kF = 3.0 / kR = 2.0 / Delta_G = -1,005.13 / K = 1.5) | 1st order in all reactants & products
-            (1) A + B <-> C  (kF = 5.0 / kR = 1.0 / Delta_G =  / K = 5.0) | 1st order in all reactants & products
-            Chemicals involved in the above reactions: {'CH4', 'O2', 'H2O', 'A', 'B', 'C'}
+        :param detail:
+                [OPTIONAL] A string that is either "minimal", "summary", "full".
+                Default: "summary"
+        :param use_labels:
+                [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
+                in order to use this option, a SpeciesRegistry must have been declared.
+                Default is False
+        :param conc_dict:
+                [OPTIONAL] If not None, then the half-times are reported, provided that:
+                            1) a formula is available to compute it
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
 
-        :param concise:     If True, less detail is shown
-        :return:            None
+        :return:
+                None
         """
-        #TODO: implement a Pandas version
-        print(f"Number of reactions: {self.number_of_reactions()}")
+        #TODO: maybe implement a Pandas version
+        number_rxns = self.number_of_reaction_definitions()  # Note: counting "ReactionDefinition" objects, NOT "SimulationReaction" ones
+        if number_rxns == 0:
+            print("No reactions were registered.  Use add_reaction()")
+            return
 
-        # Print a concise description of EACH REACTION IN TURN
-        for description in self.multiple_reactions_describe(concise=concise):
-            print(description)
+        print(f"Number of reactions: {number_rxns} , involving the following species: ", end=' ')
 
-        chem_labels = self.labels_of_active_chemicals(sort_by_index=True)   # Set of chem labels, sorted by chemical index
+        species_ids = self.get_species_in_any_reaction(sort=True)   # Sorted list of species id
 
-        # If plot colors were registered, show them alongside the chem labels
-        chem_labels_with_colors = []
-        for label in chem_labels:
-            color = self.species_data.get_value(species_id=label, field="plot_color")
+        #print("******** self.active_chemicals : ", self.active_chemicals)
+        # If plot colors were registered, show them alongside the species id's
+        species_ids_with_colors = []    # EXAMPLE:  ["R" (red), "P" (green)]
+        for sp_id in species_ids:
+            color = self.species_registry.get_value(species_id=sp_id, field="plot_color")
             if color:
-                chem_labels_with_colors.append(f'"{label}" ({color})')
+                species_ids_with_colors.append(f'"{sp_id}" ({color})')
             else:
-                chem_labels_with_colors.append(f'"{label}"')
+                species_ids_with_colors.append(f'"{sp_id}"')
 
-        chem_labels = "{" + ", ".join(chem_labels_with_colors) + "}"
+        species_info = "{" + ", ".join(species_ids_with_colors) + "}"
+        print(species_info)
 
-
-        #if self.active_enzymes == set():    # If no enzymes were involved in any reaction
-        print(f"Chemicals involved in the above reactions: {chem_labels}")
-        '''
-        else:
-            print(f"Chemicals involved in the above reactions (not counting enzymes): {chem_labels}")
-
-            print(f"Enzymes involved in the above reactions: ")
-            for enz in self.names_of_enzymes():
-                pass
-        '''
+        #print(f"------>  Species involved in the above reactions: {species_ids}")
 
 
+        # Print a description of EACH REACTION IN TURN
+        for i in range(number_rxns):
+            #  Loop over each "ReactionDefinition" object
+            description = self.single_reaction_describe(rxn_index=i, detail=detail,
+                                                        use_labels=use_labels, conc_dict=conc_dict)
+            print(f"{i}: {description}")
 
-    def multiple_reactions_describe(self, rxn_list=None, concise=False) -> [str]:
+
+
+    def single_reaction_describe(self, rxn_index: int, detail: Literal["minimal", "summary", "full"] = "summary",
+                                 use_labels=False, conc_dict=None) -> str:
         """
-        The counterpart of single_reaction_describe() for many reactions.
-        Return a list of strings, each string being a (concise or not) user-friendly plain-text form of
-        each of the reactions
+        Return, as a string, a user-friendly plain-text form of the given reaction
 
-        :param rxn_list:    Either a list of integers, to identify the reactions of interest,
-                                or None, meaning ALL reactions
-        :param concise:     If True, less detail is shown
-        :return:            A list of strings; each string is the description of one of the reactions
+        EXAMPLE ("minimal"):      "CH4 + 2 O2 <-> CO2 + 2 H2O"
+
+        :param rxn_index:
+                Integer to identify the reaction ("ReactionDefinition" object) of interest
+        :param detail:
+                [OPTIONAL] A string that is either "minimal", "summary", "full"
+        :param use_labels:
+                [OPTIONAL] If True, the Species "label" attribute is used instead of its species id;
+                in order to use this option, a SpeciesRegistry must have been declared.
+                Default is False
+        :param conc_dict:
+                [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula is available to compute it
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
+
+        :return:
+                A string with a description of the specified reaction
         """
-        if rxn_list is None:
-            rxn_list = range(self.number_of_reactions())    # Show ALL reactions, by default
+        rxn_defn = self.reaction_defn_list[rxn_index]   # Object of type "ReactionDefinition"
 
-        out = []    # Output list being built
-
-        for i in rxn_list:
-            description = self.single_reaction_describe(rxn_index=i, concise=concise)
-            description = f"{i}: {description}"
-            out.append(description)
-
-        return out
+        return rxn_defn.describe(detail, use_labels=use_labels, conc_dict=conc_dict)
+                # Invoke a method of the individual "ReactionDefinition" object
 
 
 
-    def single_reaction_describe(self, rxn_index: int, concise=False) -> str:
+    def extract_thermodynamics_data(self) -> dict:
         """
-        Return as a string, a user-friendly plain-text form of the given reaction
-        EXAMPLE (concise):      "CH4 + 2 O2 <-> CO2 + 2 H2O"
-        EXAMPLE (not concise):  "CH4 + 2 O2 <-> CO2 + 2 H2O  (kF = 3.0 / kR = 2.0 / Delta_G = -1,005.13 / K = 1.5) | 1st order in all reactants & products"
+        Extract the thermodynamics data for all the reactions,
+        and assemble together all the values for delta_H, delta_S, delta_G, K_standard
+        as Numpy array, in the order in which the reactions were registered.
 
-        :param rxn_index:   Integer to identify the reaction of interest
-        :param concise:     If True, less detail is shown
-        :return:            A string with a description of the specified reaction
+        :return:    A dictionary with 3 keys ("H", "S", "G", and "K_standard")
         """
-        rxn = self.get_reaction(rxn_index)
+        H_list = []
+        S_list = []
+        G_list = []
+        K_list = []
+        for rxn in self.get_all_reactions():
+            thermo = rxn.get_thermodynamics()
+            H_list.append(thermo.delta_H)
+            S_list.append(thermo.delta_S)
+            G_list.append(thermo.delta_G)
+            K_list.append(thermo.K_standard)
 
-        return rxn.describe(concise)    # Invoke the individual reaction object
+        return {"H": np.array(H_list), "S": np.array(H_list), "G": np.array(G_list),
+                "K_standard": np.array(K_list)}
 
-
-
-    def labels_of_active_chemicals(self, sort_by_index=False) -> [str]:
-        """
-        Return a list of the labels of all the chemicals
-        involved in ANY of the registered reactions,
-        but NOT counting chemicals that always appear
-        in a catalytic role in all the reactions they participate in
-        (if a chemical participates in a non-catalytic role in ANY reaction, it'll appear here)
-
-        The list is not in any particular order, unless sort_by_index is True
-
-        :param sort_by_index:   If True, the list is sorted by the index (order of registration)
-                                    of the chemicals in it
-        :return:                A set of chemical labels
-        """
-        if not sort_by_index:
-            return list(self.active_chemicals)
-
-        return sorted(self.active_chemicals, key=self.species_data.get_species_index)
-
-
-
-    def number_of_active_chemicals(self) -> int:
-        """
-        Return the number of all the chemicals
-        involved in ANY of the registered reactions,
-        but NOT counting chemicals that always appear
-        in a catalytic role in all the reactions they participate in
-        (if a chemical participates in a non-catalytic role in ANY reaction, it'll appear here)
-        """
-        return len(self.active_chemicals)
-
-
-
-    def indexes_of_active_chemicals(self) -> [int]:
-        """
-        Return the ordered list (numerically sorted) of the INDEX numbers of all the chemicals
-        involved in ANY of the registered reactions,
-        but NOT counting chemicals that always appear in a catalytic role in all the reactions they
-        participate in
-        (if a chemical participates in a non-catalytic role in ANY reaction, it'll appear here.)
-
-        EXAMPLE: [2, 7, 8]  if only those 3 chemicals (with indexes of, respectively, 2, 7 and 8)
-                            are actively involved in ANY of the registered reactions
-
-        CAUTION: the concept of "active chemical" might change in future versions, where only SOME of
-                 the reactions are simulated
-        """
-        index_list = list(map(self.species_data.get_species_index, self.active_chemicals))
-        return sorted(index_list)
 
 
 
@@ -819,53 +764,60 @@ class ReactionRegistry:
         # Note: the graph nodes representing Chemicals will be given an id such as "C-123" and a label "Chemical";
         #       the graph nodes representing Reactions will be given an id such as "R-456" and a label "Reaction"
 
-        for i, rxn in enumerate(self.reaction_list):    # Consider each REACTION in turn
+        for i, rxn in enumerate(self.reaction_list):    # Consider each "SimulationReaction" object in turn
             # Add a node representing the reaction
             rxn_id = f"RXN-{i}"               # Example: "RXN-456"
-            node_data = {'name': 'RXN', 'formula': rxn.describe(concise=True)}
+            node_data = {'name': 'RXN', 'formula': rxn.standard_chemical_formula()}
 
             # Show the parameter of the reaction
-            rxn_properties = rxn.extract_rxn_properties()
+            rxn_properties = rxn.source_definition_object.extract_rxn_properties()
+            #print(rxn_properties)
+
             for k,v in rxn_properties.items():
-                node_data[k] = f"{v:,.6g}"
+                if type(v) is float:
+                    node_data[k] = f"{v:,.6g}"
+                else:
+                     node_data[k] = f"{v}"
 
             graph.add_node(node_id=rxn_id, labels='Reaction', properties=node_data)
 
 
             # Process all the PRODUCTS of this reaction
-            products = rxn.extract_products()
-            for term in products:
-                species_name = rxn.extract_chem_label(term)
-                chemical_id = f"C-{self.species_data.get_species_index(species_name)}"      # Example: "C-12"
+            products = rxn.stoichiometry.get_product_list()
+            for stoich, species_id in products:
+                #chemical_id = f"C-{self.species_data.get_species_index(species_name)}"      # Example: "C-12"
+                # Use the species' "sort_order" attribute as a short unique ID
+                chemical_id = f"C-{self.species_registry.get_species(species_id).sort_order}"      # Example: "C-12"
 
                 # Add each product to the graph as a node (if not already present)
-                properties={'name': species_name}
-                if diff := self.species_data.get_value(species_id=species_name, field="diffusion_rate"):
+                properties={'name': species_id}
+                if diff := self.species_registry.get_value(species_id=species_id, field="diffusion_rate"):
                     properties['diff_rate'] = diff
                 graph.add_node( node_id=chemical_id, labels="Chemical",
                                 properties=properties)
 
                 # Append edge from "reaction node" to "product node"
                 graph.add_edge(from_node=rxn_id, to_node=chemical_id, name="produces",
-                               properties={'stoich': rxn.extract_stoichiometry(term)})
+                               properties={'stoich': stoich})
 
 
             # Process all the REACTANTS of this reaction
-            reactants = rxn.extract_reactants()
-            for term in reactants:
-                species_name = rxn.extract_chem_label(term)
-                chemical_id = f"C-{self.species_data.get_species_index(species_name)}"      # Example: "C-34"
+            reactants = rxn.stoichiometry.get_reactant_list()
+            for stoich, species_id in reactants:
+                #chemical_id = f"C-{self.species_data.get_species_index(species_id)}"      # Example: "C-34"
+                # Use the species' "sort_order" attribute as a short unique ID
+                chemical_id = f"C-{self.species_registry.get_species(species_id).sort_order}"   # Example: "C-34"
 
                 # Add each reactant to the graph as a node (if not already present)
-                properties={'name': species_name}
-                if diff := self.species_data.get_value(species_id=species_name, field="diffusion_rate"):
+                properties={'name': species_id}
+                if diff := self.species_registry.get_value(species_id=species_id, field="diffusion_rate"):
                     properties['diff_rate'] = diff
                 graph.add_node(node_id=chemical_id, labels="Chemical",
                                properties=properties)
 
                 # Append edge from "reactant node" to "reaction node"
                 graph.add_edge(from_node=chemical_id, to_node=rxn_id, name="reacts",
-                               properties={'stoich': rxn.extract_stoichiometry(term)})
+                               properties={'stoich': stoich})
 
 
         graph.assign_color_mapping(label='Chemical', color='graph_green')
@@ -882,7 +834,7 @@ class ReactionRegistry:
 
     def plot_reaction_network(self, log_file :str, graphic_component="vue_cytoscape_5") -> None:
         """
-        Send a plot of the network of reactions to the HTML log file,
+        Append an interactive plot of the network of reactions to the HTML log file,
         also including a brief summary of all the reactions.
 
         :param log_file:            The name of the file into which to place the HTML code
@@ -904,10 +856,11 @@ class ReactionRegistry:
         # Send a brief summary of all the reactions to the HTML log file
         header = "<h3>List of reactions:</h3>\n"
 
-        header += "<pre>"    #"<p style='font-family: monospace; padding-left:20px'>"
-        rxn_descriptions = self.multiple_reactions_describe(concise=True)
-        for desc in rxn_descriptions:
-            header += f"    {desc}\n"
+        header += "<pre>"
+        number_rxn_defn = self.number_of_reaction_definitions()
+        for i in range(number_rxn_defn):    #  ALL reactions
+            desc = self.single_reaction_describe(rxn_index=i, detail="minimal")
+            header += f"{i}:     {desc}\n"
         header += "</pre>\n"
 
         graph_data = self.prepare_graph_network()

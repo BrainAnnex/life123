@@ -1,46 +1,87 @@
-from dataclasses import dataclass, field, asdict
-from itertools import islice
+# 4 classes: "Species", "SpeciesRegistry", "ChemicalAffinity" and "MacroMolecules"
+
+
+from __future__ import annotations      # To facilitate type annotations
+
+
+from dataclasses import dataclass, field, fields, asdict
+from typing import NamedTuple, Any
+from copy import deepcopy
 from life123.visualization.colors import Colors
-from typing import NamedTuple
 import string
 import numpy as np
 import pandas as pd
 
 
 
-@dataclass(slots=True)      # (slots=True) has the effect of prohibiting non-listed fields,
+@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
                             #       and of making the class more efficient
 class Species:
     """
+    Data structure (python "dataclass") to contain information about a "species".
+
+    Mutable bundle of knowledge about a species: the field `id` is its identity.
+
+    A "species" is, broadly speaking, a state variable used in the simulations.
+    It can represent:
+        molecules
+        complexes
+        conformations
+        etc.
+
+    In Life123, it's currently used only for molecules, and it's sometimes referred to as "a chemical"
+
+    Important: NOT to be confused with "biological species" (organisms)!
+
     EXAMPLE:
         Species(
             id="metK",
+            name="methionine adenosyltransferase",
+            label="metK",
             categories=["protein", "enzyme"],
+            locus_tag = "0432",
             molecular_weight=43000,
+            diffusion_rate=123,
             ec_number="2.5.1.6",
-            metadata={"compartment": "cytosol"}
+            metadata={"compartment": "cytosol"},
+            annotation="repeated experiment"
         )
+
+    Notes:
+        - The only required field is "id".
+        - If "name" or "label" aren't supplied, they get automatically made equal to the value in the `id` field
+        - The user should set whichever properties are needed for the simulation at hand (for example, `diffusion_rate`);
+          most of the properties (such as `ec_number`, `metadata`, etc) are generally OPTIONAL,
+          and primarily meant for optionally better documenting the species.
     """
-    id: str
-    name: str  = ""                                 # EXAMPLE: "methionine adenosyltransferase"
-    label: str  = ""                                # Primarily for use in visualization;
-                                                    #   typically, a short version of the name, or a stand-in for it
+    id: str                                         # REQUIRED string
+
+    name: str | None = None                         # The full name.
+                                                    #   EXAMPLE: "methionine adenosyltransferase".
+                                                    #   If not provided, automatically made equal to the value in the `id` field
+
+    label: str | None = None                        # Primarily for use in visualization;
+                                                    #   typically, a short version of the name, or a stand-in for it.
                                                     #   EXAMPLE: "metK"
+                                                    #   If not provided, automatically made equal to the value in the `id` field
+
+    formula: str = ""
+
     sort_order: float = 0                           # By default, zero-based order of registration
     diffusion_rate: float|None = None
+
+    annotation: str = ""                            # Freeform notes
+    plot_color: str = ""                            # For available names, see colors.py
+                                                    #       EXAMPLES: "darkorange" , "d07a19"
     charge: int = 0
-    formula: str = ""
+
     ec_number: str = ""                             # EXAMPLE: "2.5.1.6"
     cas_number: str = ""                            # EXAMPLE: "53-84-9"
                                                     #   See: https://commonchemistry.cas.org
     chebi: str = ""
     locus_tag: str = ""                             # EXAMPLE: "0432"
     molecular_weight: float|None = None
-    categories: list = field(default_factory=list)  # EXAMPLE: ["protein", "enzyme"]
-    metadata: dict = field(default_factory=dict)    # A dict of any extra fields. EXAMPLE: {"compartment": "cytosol"}
-    annotation: str = ""                            # Freeform notes
-    plot_color: str = ""                            # For available names, see colors.py
-                                                    #   EXAMPLES: "darkorange" , "d07a19"
+    categories: list[str] = field(default_factory=list)
     """
     EXAMPLES of categories:   
         small_molecule
@@ -59,27 +100,61 @@ class Species:
         purine
     """
 
-    def __setattr__(self, name :str, value):
-        """
-        Note: here we do validation, and set a few defaults,
-              both during instantiation as well as when modifying an existing Species
+    metadata: dict[str, Any] = field(default_factory=dict)  # A dict of any extra fields. EXAMPLE: {"compartment": "cytosol"}
 
-        :param name:
+    # TODO: add a new field, `simulator_notes`
+    #       EXAMPLES: "S":  simulator_notes="Represents free substrate concentration"
+    #                 "E": simulator_notes="Represents total active enzyme concentration"
+
+    # PRIVATE fields
+    _initialized: bool = field(init=False, default=False, repr=False)   # Indicative of whether the construction of this dataclass
+                                                                        # has been completed; not included by print() statements
+
+
+
+    def __post_init__(self) -> None:
+        """
+        Automatically invoked by the constructor, just before it terminates
+
+        :return: None
+        """
+        if (self.name is None) or (self.name.strip() == ""):
+            self.name = self.id
+
+        if (self.label is None) or (self.label.strip() == ""):
+            self.label = self.id
+
+        self._validate_all()
+        object.__setattr__(self, "_initialized", True)
+
+
+
+    def _validate_all(self) -> None:
+        """
+        Validate all the class properties in turn
+
+        :return:    None
+        """
+        for f in fields(self):
+            self._validate_field(f.name, getattr(self, f.name))
+
+
+
+    def __setattr__(self, name :str, value) -> None:
+        """
+        This is the function thru which all property assignments go (such as name="metK" or diffusion_rate=123),
+        BOTH during instantiation as well as when modifying an existing `Species` object.
+
+        Here we do validation, and set a few defaults.  Some properties get special treatment.
+
+        :param name:    EXAMPLES: "id" or "diffusion_rate"
         :param value:
-        :return:
+        :return:        None
         """
-        if (name == "label") or (name == "name"):
-            # Special treatment for the properties (fields) "label" and "name"
-            if (value is None):
-                value = self.id             # Use the `id` value if missing
-            else:
-                assert type(value)==str, \
-                    f"The field '{name}', if specified, must be a string; the value given ({value}) is of type {type(value)}"
-                if value.strip() == "":     # Detect if blank
-                    value = self.id         # Use the `id` value if missing
-
-        else:
-            self._validate(field=name, value=value)
+        if getattr(self, "_initialized", False):
+            # This is only executed in cases of post-construction mutations (for example, setting: s.label="L", where s is an existing Species object);
+            # and NOT executed at construction-time (for example: s = Species(id="s_1", label="L")
+            self._validate_field(name, value)
 
 
         # Carry out the actual setting of the property
@@ -87,32 +162,68 @@ class Species:
 
 
 
-    def _validate(self, field :str, value) -> None:
+    def _validate_field(self, field_name :str, field_value) -> None:
         """
-        Note: "label" and "name" are handled separately; not here
 
-        :param field:
-        :param value:
+        :param field_name:
+        :param field_value:
         :return:            None
         """
-        # TODO: no longer needed by SpeciesRegistry class; can now be moved into Species class
         # TODO: add more validation
 
-        match field:
+        match field_name:
+            case "id" | "name" | "label":
+                # Acceptable values: non-empty string
+                if type(field_value) != str:
+                    raise TypeError(f"`{field_name}` must be a string; the value given ({field_value}) is of type {type(field_value)}")
+                if field_value.strip() == "":
+                    raise ValueError(f"`{field_name}` cannot be an empty string")
+
+
             case "diffusion_rate":
                 # Acceptable values: None, or a non-negative number (possibly Numpy)
-                if (value is not None):
-                    assert isinstance(value, (float, int, np.integer, np.floating)), \
-                        f"The value for `{field}` ({value}) is not a valid number; the value given is of type {type(value)}"
+                if (field_value is not None):
+                    if not isinstance(field_value, (float, int, np.integer, np.floating)) or isinstance(field_value, bool):     # Note: booleans would slip in under int!
+                        raise TypeError(f"The value for `{field_name}` ({field_value}) is not a valid number; the value given is of type {type(field_value)}")
 
-                    assert value >= 0, \
-                        f"`{field}` cannot be negative; the value given: {value}"
+                    assert field_value >= 0, \
+                        f"`{field_name}` cannot be negative; the value given: {field_value}"
 
 
             case "categories":
                 # Acceptable values: lists
-                assert type(value) == list, \
-                    f"`{field}` must be a list; the value given ({value}) is of type {type(value)}"
+                if not type(field_value) == list:
+                    raise TypeError(f"`{field_name}` must be a list; the value given ({field_value}) is of type {type(field_value)}")
+
+
+
+    def to_dict(self) -> dict:
+        """
+        Return a dictionary form of the dataclass.
+        Private fields are omitted
+
+        :return:    A dictionary populated with the public fields of this data class
+        """
+        d = asdict(self)
+        del d["_initialized"]   # Ditch the private field
+        return d
+
+
+
+    def clone(self, new_id=None) -> Species:
+        """
+        Return a completely independent copy of this object,
+        including nested lists and dictionaries
+
+        :param new_id:  A string to assign as `id` to the clone
+        :return:        A Species dataclass that is a deep clone of the current object
+        """
+        c =  deepcopy(self)
+        if new_id is not None:
+            c.id = new_id
+
+        return c
+
 
 
 
@@ -122,15 +233,25 @@ class Species:
 
 class SpeciesRegistry:
     """
+    Repository and management of all the species of interest.
 
+    It acts as a namespace for the Species id's, and enforces their uniqueness within the collection.
+
+    An object of this class is meant as a general reference (a "mini database") about all the species of interest -
+    and may be used and re-used by various simulation modules.
+
+    There is no particular order in the species; simulation modules are responsible for mapping species id's to
+    their system variables
     """
-    def __init__(self, id=None, species=None, n_species=None,
-                 diffusion_rates=None, plot_colors=None, **kwargs):
+
+    def __init__(self, ids=None, species=None, n_species=None,
+                 **kwargs):
         """
 
         Note: all arguments are optional.  AT MOST, 1 of the following 3 may be passed
 
-        :param id:          [OPTIONAL] A string, or list or tuple of them.  The same value(s) will be used as id, name and label
+        :param ids:         [OPTIONAL] A string, or list or tuple of species id's.
+                                The same value(s) will be used as name and label, unless `name` or `label` is passed as a separate argument (TODO: check)
 
         :param species:     [OPTIONAL] An object of type "Species", or a list or tuple of them.
                                 Their `sort_order` attributes will be modified, to be a zero-base auto-increment: 0, 1, 2, ...
@@ -138,25 +259,19 @@ class SpeciesRegistry:
         :param n_species:   [OPTIONAL] The desired number of species.  Their id's, names and labels are automatically
                                 assigned as: "A", "B", ..., "Z", "Z2", "Z3", ...
 
-        :param diffusion_rates: [OPTIONAL] OBSOLETE
-        :param plot_colors:     [OPTIONAL] OBSOLETE
 
-        :param **kwargs:        [OPTIONAL] Other named arguments.
-                                    Their names must match the property names of the class "Species".
-                                    If present, one of the 3 core arguments (`id` or `species` or `n_species`) must also be present
-                                    EXAMPLE: diffusion_rate=[5, 2], plot_color=["blue", "red"]
+        :param **kwargs:    [OPTIONAL] Only allowed if the argument `id` or `n_species` is passed.
+                                Other named arguments.
+                                Their names must match the property names of the dataclass "Species".
+                                The values can be single values, or lists or tuples;
+                                    the number of entries in each value must match the number of species
+                                EXAMPLE (for a single species): diffusion_rate=5, plot_color="blue", molecular_weight=43000, name="some long name"
+                                EXAMPLE (for 2 species): diffusion_rate=[5, 2], plot_color=["blue", "red"], label=("L1", "L2")
         """
-        # Raise Exception if any of the obsolete arguments are being used
-        assert diffusion_rates is None, \
-            "SpeciesRegistry() instantiation: argument `diffusion_rates` is obsolete; use the singular `diffusion_rate` instead"
+        self.count = 0                          # Species registration index
 
-        assert plot_colors is None, \
-            "SpeciesRegistry() instantiation: argument `plot_colors` is obsolete; use the singular `plot_color` instead"
-
-
-        self.count = 0                      # Species registration index
-
-        self.by_id: dict[str, Species] = {} # Species classes indexed by `id`.  dict[str, Species]   EXAMPLE:
+        self.by_id: dict[str, Species] = {}     # "Species" objects indexed by their `id` values
+        # EXAMPLE:
         """
         {
             "A":    Species(id="A", name="my chem", label="A", "notes="example", ...
@@ -168,14 +283,9 @@ class SpeciesRegistry:
         }
         """
 
-        # TODO: maybe the 2 indexes below really belong to the simulator
-        #self.id_to_index: dict[str, int] = {}       # EXAMPLE: {"Species A": 0, "Species B": 1}
-        #self.index_to_species: list[Species] = []   # EXAMPLE: ["Species A", "Species B"]
-
-
         # Determine which arguments, if any, aren't None
         passed_arg_values = [arg
-                             for arg in (id, species, n_species) if arg is not None]
+                             for arg in (ids, species, n_species) if arg is not None]
 
         #if len(passed_arg_values) == 0:
         #    return      # All the arguments are None; nothing else to do
@@ -186,15 +296,15 @@ class SpeciesRegistry:
 
 
         # `id` argument
-        if id is not None:
-            if type(id) == str:
-                id = [id]
+        if ids is not None:
+            if type(ids) == str:
+                ids = [ids]
             else:
-                assert (type(id) == list) or (type(id) == tuple), \
+                assert (type(ids) == list) or (type(ids) == tuple), \
                     f"SpeciesRegistry() instantiation: the `id` argument, if provided, must be a string, list or tuple"
 
-            for id in id:
-                self.add_species(id=id)
+            for species_id in ids:
+                self.add_single_species(species_id=species_id)
 
 
         # `species` argument
@@ -219,20 +329,26 @@ class SpeciesRegistry:
             assert (type(n_species) == int) and (n_species > 0), \
                 f"SpeciesRegistry() instantiation: the `n_species` argument, if provided, must be a positive integer"
 
-            id = self._generate_generic_names(n_species)     # Generates the strings "A", "B", ..., "Z", "Z2", "Z3", ...
+            ids = self._generate_generic_names(n_species)     # Generates the strings "A", "B", ..., "Z", "Z2", "Z3", ...
 
-            for id in id:
-                self.add_species(id=id)
+            for species_id in ids:
+                self.add_single_species(species_id=species_id)
 
 
         # Process any other named arguments that might be present
         #print('kwargs: ', kwargs)           # EXAMPLE: {'diffusion_rate': [123], 'plot_color': ['red']}
 
+        if len(kwargs) == 0:
+            return      # No named arguments were passed; nothing else to do
+
         number_species = self.number_of_species()
         if number_species == 0:
             assert len(kwargs) == 0, \
                 f"SpeciesRegistry(): you cannot pass special arguments {kwargs} , unless you also pass one of " \
-                f"the 3 core arguments (`id` or `species` or `n_species`)"
+                f"the arguments (`id` or `n_species`)"
+
+        assert species is None, \
+            f"SpeciesRegistry(): you cannot pass special arguments {kwargs} if you are also supplying the argument `species`"
 
         for k, v in kwargs.items():
             #print(f"key: {k} -> value: {v}")    # EXAMPLE: key: plot_color -> value: ('blue', 'turquoise')
@@ -242,19 +358,33 @@ class SpeciesRegistry:
 
             assert len(v) == number_species, \
                 f"SpeciesRegistry() instantiation: the number of elements in the special argument `{k}` ({len(v)}) " \
-                f"doesn't match the requested number of species ({number_species})"
+                f"doesn't match the number of species ({number_species})"
 
-            self.set_all_values(field=k, values=v)
+            self.set_all_values(field_name=k, values=v)
 
 
 
-    def __repr__(self):
-        msg = """This is on object of type life123.species_registry.SpeciesRegistry
+    def __repr__(self) -> str:
+        """
+
+        :return:
+        """
+        msg = f"""This is on object of type `SpeciesRegistry`, containing {self.number_of_species()} `Species` objects.
                  To display is, use the function as_recordset() or as_dataframe()
                  EXAMPLE:   my_species_registry.as_dataframe()
               """
         return  msg
 
+
+
+    def as_species_list(self) -> list[Species]:
+        """
+        Return all the registry data in the form of a list of "Species" objects
+
+        :return:    A list of "Species" objects
+        """
+        #TODO: pytest
+        return list(self.by_id.values())
 
 
 
@@ -269,12 +399,28 @@ class SpeciesRegistry:
     #####################################################################################################
 
 
+    def species_exists(self, id :str) -> bool:
+        """
+
+        :param id:  String with a unique id value to identify a species
+        :return:    True if found; otherwise, False
+        """
+        assert type(id) == str, \
+                f"species_exists(): the argument `id` must be a string; it is of type {type(id)}"
+
+        s = self.by_id.get(id)
+
+        return False if s is None else True
+
+
+
     def get_species(self, id :str) -> Species:
         """
-        Retrieve, and return, the species with the given id
+        Retrieve, and return, the "Species" object with the given id
 
         :param id:  String with a unique value to identify a species
-        :return:    An object of type "Species"
+        :return:    An object of type "Species", if found;
+                        otherwise, raise an Exception
         """
         s = self.by_id.get(id)
 
@@ -289,77 +435,101 @@ class SpeciesRegistry:
 
 
 
-    def get_species_id(self, species_index :int) -> str:
-        """
-        Return the id of the species with the given registration index.
-
-        :param species_index:   An integer (starting with zero) corresponding to the
-                                    original order with which the species were first registered
-        :return:                The id of the chemical species with the given index;
-                                    if missing, an Exception is raised
-        """
-        # TODO: this will become replacement for the old get_label()
-        # TODO: it'd be better if the calling module kept a lookup table instead :  index -> species_id
-
-        if len(self.by_id) == 0:
-            raise Exception("get_species_id(): no lookup is possible, because there are no species currently registered")
-
-        assert type(species_index) == int, \
-            f"get_species_id(): argument `species_index` must be an integer; it was of type {type(species_index)}"
-
-        assert (species_index >= 0) and (species_index < len(self.by_id)), \
-            f"get_species_id(): argument `species_index` must be between 0 and {len(self.by_id) - 1} (inclusive).  " \
-            f"The value passed was {species_index}"
-
-        # Extract the species_index-th key efficiently
-        return next(islice(iter(self.by_id), species_index, species_index + 1))
-
-
-
-    def get_all_species_ids(self) -> list[str]:
+    def get_all_species_ids(self, sort=False) -> list[str]:
         """
         Return a list with the id's of all the species,
-        in their index order of registration.
+        NOT in any particular order (unless `sort` is True)
 
-        :return:    A list of strings with the species id's,
-                        in their registered index order
+        :param sort:    [OPTIONAL] If True, the returned species id's are sorted alphabetically;
+                            default: False
+        :return:        A list of strings with the species id's,
+                            NOT in any particular order (unless `sort` is True)
         """
-        # TODO: this is to replace the old get_all_labels()
+        if sort:
+            return sorted(list(self.by_id))
+
         return list(self.by_id)     # The dictionary keys as a list
 
 
 
-    def get_species_index(self, id :str) -> int:
+    def as_recordset(self) -> list[dict]:
         """
-        Return the index of the species with the given id.
-        Indexes are the integers assigned, in autoincrement order,
-        at the time each species is first registered.
-        If not found, an Exception is raised
+        Return all the registry data in the form of a list of dictionaries,
+        where each dictionary contains the data for a species
 
-        :param id:  String with a unique value to identify a species
-        :return:    The integer index of the species with the given id
-                        (the order in which it was added to the registry)
+        :return: EXAMPLE:
+                    [
+                        {'id': 'A', 'name': 'A', 'label': 'A', .... }
+                    ]
         """
-        # TODO: replacement for the old get_index()
-        # TODO: consider maintaining a lookup - or better yet doing without this feature!
-        index = next((i for i, k in enumerate(self.by_id) if k == id), None)
+        recordset = []
+        # Loop over values in the dictionary self.by_id
+        for v in self.by_id.values():
+            d = v.to_dict()
 
-        assert index is not None, \
-            f"get_species_index(): No species with id `{id}` was found"
+            recordset.append(d)
 
-        return index
+        return recordset
+
+
+
+    def as_dataframe(self, sort=False) -> pd.DataFrame:
+        """
+        Returns a Pandas dataframe with all the known information
+        about all the registered species,
+        including id's, labels, names, diffusion rates, plot colors, etc.
+
+        Missing values with appear as NaN in the dataframe
+
+        :param sort:    [OPTIONAL] If True, the dataframe is sorted by its standard column 'sort_order'.
+                            Default, False
+        :return:        A Pandas dataframe with info about all the registered species
+        """
+        df = pd.DataFrame(self.as_recordset())   # Get labels, names and optional extra fields
+        # Note: missing diffusion values are returned as None, and will be turned into NaN in the dataframe
+
+        if sort:
+            # Sort by 'sort_order' in place (ascending order)
+            df.sort_values(by='sort_order', inplace=True, ignore_index=True)
+
+        return df
+
+
+
+    def search_species_by_field(self, name :str, value) -> str | None:
+        """
+        Attempt to locate the first species with the given value in the specified field.
+
+        ~~~
+        EXAMPLE:
+            search_species_by_field(name="label", value="L 1")
+
+        :param name:
+                One of the standard field names in the Stoichiometry dataclass
+                EXAMPLES: "label", "name"
+        :param value:
+                A value to look up in the specified field
+        :return:
+                The id of the first species possessing the given label;
+                if not found, return None
+
+        """
+        for k, v in self.by_id.items():
+            if getattr(v, name, None) == value:
+                return k
+
+        return None
 
 
 
     def assert_valid_species_index(self, index :int) -> None:
         """
-        Raise an Exception if the specified index (meant to identify a  species) isn't valid
+        Raise an Exception if the specified index (meant to identify a species) isn't valid
 
         :param index:  An integer that indexes the species of interest (numbering starts at 0)
         :return:       None
         """
-        #TODO: this replaces assert_valid_chem_index()
-        #TODO: pytest
+        # TODO: PHASE OUT - this belongs in species_index_map.py
         n_species = self.number_of_species()
         assert type(index) == int, f"assert_valid_species_index(): The specified index ({index}) must be an integer: " \
                                    f"instead, it has type {type(index)}"
@@ -370,13 +540,16 @@ class SpeciesRegistry:
 
 
 
-    def get_value(self, species_id :str, field :str):
+    def get_value(self, species_id :str, field :str, default=None):
         """
+        Extract and return the specified value of the given species.
+
         If the species isn't found, or if it lacks the requested field (property) name,
-        an Exception is raised
+        an Exception is raised.  Otherwise, return the value (which might be None) of that field
 
         :param species_id:  String with a unique value to identify a species
-        :param field:  The name of the property of interest.  EXAMPLE: "formula"
+        :param field:       The name of the property of interest.  EXAMPLE: "formula"
+        :param default:     [OPTIONAL] A value to return instead of None
         :return:            The value of the above property, for the specified species.
                                 (Note that None may be returned if that happens to be the property value)
         """
@@ -385,6 +558,9 @@ class SpeciesRegistry:
             value = getattr(s, field)
         except:
             raise Exception(f"get_value(): species `{species_id}` has no attribute '{field}'")
+
+        if (value is None) and (default is not None):
+            return default
 
         return value
 
@@ -409,6 +585,7 @@ class SpeciesRegistry:
 
     def max_value(self, field :str):
         """
+        Return the largest value found across the requested field
 
         :param field:  The name of the property of interest.  EXAMPLE: "diffusion_rate"
         :return:       The max of all values.
@@ -425,7 +602,6 @@ class SpeciesRegistry:
                 raise Exception("get_max_value(): cannot determine a max, because some values are missing")
             else:
                 raise Exception(f"get_max_value(): {ex}")       # Just pass thru the Exception message
-
 
         return max_value
 
@@ -459,47 +635,6 @@ class SpeciesRegistry:
 
 
 
-    def as_recordset(self) -> list[dict]:
-        """
-        Return all the registry data in the form of a list of dictionaries,
-        where each dictionary contains the data for a species
-
-        :return: EXAMPLE:
-                    [
-                        {'id': 'A', 'name': 'A', 'label': 'A', .... }
-                    ]
-        """
-        recordset = []
-        # Loop over values in the dictionary self.by_id
-        for v in self.by_id.values():
-            d = asdict(v)
-            recordset.append(d)
-
-        return recordset
-
-
-
-    def as_dataframe(self, sort=False) -> pd.DataFrame:
-        """
-        Returns a Pandas dataframe with all the known information
-        about all the registered species,
-        including id's, labels, names, diffusion rates, plot colors, etc.
-
-        Missing values with appear as NaN in the dataframe
-
-        :param sort:    [OPTIONAL] If True, the dataframe is sorted by its standard column 'sort_order'.
-                            Default, False
-        :return:        A Pandas dataframe with info about all the registered species
-        """
-        df = pd.DataFrame(self.as_recordset())   # Get labels, names and optional extra fields
-        # Note: missing diffusion values are returned as None, and will be turned into NaN in the dataframe
-
-        if sort:
-            # Sort by 'sort_order' in place (ascending order)
-            df.sort_values(by='sort_order', inplace=True, ignore_index=True)
-
-        return df
-
 
 
 
@@ -513,9 +648,10 @@ class SpeciesRegistry:
     #####################################################################################################
 
 
-    def add_species(self, id :str, skip_duplicates=False, **kwargs) -> Species|None:
+    def add_single_species(self, species_id :str, skip_duplicates=False, **kwargs) -> Species | None:
         """
-        Register a new species, with an id and (optionally) any of the parameters listed for the class Species,
+        Register a single new species, with an `id`
+        and (optionally) any of the parameters listed for the class Species,
         such as name, label, annotation, diffusion_rate, ec_number, etc.
 
             - a color value used for this chemical species in visualizations
@@ -525,29 +661,34 @@ class SpeciesRegistry:
                               annotation = "my note about this substrate",
                               cas_number = "53-84-9", plot_color="paleturquoise")
 
-        :param id:              String with a unique value to identify this species being added.
-                                    If `name` or `label` aren't passed as arguments, they will be
-                                    made equal to the id
-        :param skip_duplicates: [OPTIONAL] Normally, duplicate labels or duplicate names raise Exception;
-                                    however, if True, any such duplicate is silently skipped
-        :param kwargs:          [OPTIONAL] Any other argument to pass;
-                                    for list and explanations, see under the class `Species`
-        :return:                An object of class `Species`, representing the newly-registered species;
-                                    however, if it already exists (and skip_duplicates=True), None is returned
+        :param species_id:
+                String with a unique value to identify this species being added.
+                If `name` or `label` aren't passed as arguments, they will be
+                made equal to the id
+        :param skip_duplicates:
+                [OPTIONAL] Normally, duplicate labels or duplicate names raise Exception;
+                however, if True, any such duplicate is silently skipped (ignored)
+        :param kwargs:
+                [OPTIONAL] Any other argument to pass;
+                EXAMPLE:   label="metK", categories=["protein", "enzyme"]
+                For the full list and explanations, see under the class `Species`
+        :return:
+                An object of class `Species`, representing the newly-registered species;
+                however, if it already exists (and skip_duplicates=True), None is returned
         """
-        assert type(id) == str, \
-            f"add_species(): the argument `id` must be a string; it is of type {type(id)}"
+        assert type(species_id) == str, \
+            f"add_species(): the argument `id` must be a string; it is of type {type(species_id)}"
 
-        if id in self.by_id:
-            # Duplicate is detected
+        if species_id in self.by_id:
+            # Duplicate `id` is detected
             if skip_duplicates:
                 return None
             else:
-                raise Exception(f"add_species(): the requested species id (`{id}`) ALREADY exists")
+                raise Exception(f"add_species(): the requested species id (`{species_id}`) ALREADY exists")
 
 
-        s = Species(id=id, sort_order=self.count, **kwargs)
-        self.by_id[id] = s
+        s = Species(id=species_id, sort_order=self.count, **kwargs)
+        self.by_id[species_id] = s
         self.count += 1
 
         return s
@@ -557,13 +698,13 @@ class SpeciesRegistry:
     def update(self, species_id :str, **kwargs) -> None:
         """
         Set the values of any number of fields (properties) for the given species.
-        See also set_value()
+        If only operating on 1 value, may alternatively use: set_value()
 
         EXAMPLE:    update(species_id="X", diffusion_rate=123, plot_color="red")
 
         :param species_id:  String with a unique value to identify a species
-        :param kwargs:      Other named arguments.
-                                Their names must match against the property names of the class "Species".
+        :param kwargs:      Other named arguments;
+                                their names must match against the property names of the class "Species".
         :return:            None
         """
         s = self.get_species(species_id)
@@ -579,35 +720,35 @@ class SpeciesRegistry:
 
 
 
-    def set_value(self, species_id :str, field=None, value=None) -> None:
+    def set_value(self, species_id :str, field_name=None, value=None) -> None:
         """
         Set the value of one specific field (property) for the given species.
         For setting multiple values at once, you may use update()
 
-        EXAMPLE:    set_value(species_id="X", field="diffusion_rate", value=123)
+        EXAMPLE:    set_value(species_id="X", field_name="diffusion_rate", value=123)
 
         :param species_id:  String with a unique value to identify a species
-        :param field:       The name of the property of interest;
+        :param field_name:   The name of the property of interest;
                                 it must match against one of the property names of the class "Species"
         :param value:       The value that we wish to set for the above property;
                                 note that None is an acceptable value
         :return:            None
         """
         s = self.get_species(species_id)
-        # TODO: validate for unique name and label, if applicable
+        # TODO: validate for unique name and label, if applicable, after the update operation
 
-        setattr(s, field, value)       # In-place modification.  Note: value could be None
+        setattr(s, field_name, value)       # In-place modification.  Note: value could be None
 
 
 
-    def set_all_values(self, field :str, values :list) -> None:
+    def set_all_values(self, field_name :str, values :list) -> None:
         """
         Set values across ALL species, in order of their registration index,
         for the specified field (property)
 
-        :param field:   The name of the property of interest.  EXAMPLE: "formula"
-        :param values:  A list of values compatible with the above field
-        :return:        None
+        :param field_name:  The name of the property of interest.  EXAMPLE: "formula"
+        :param values:      A list of values compatible with the above field
+        :return:            None
         """
         assert type(values) == list or type(values) == tuple, \
             "set_values(): the argument `values` must be a list or tuple"
@@ -618,22 +759,25 @@ class SpeciesRegistry:
 
         index = 0
         for key, val in self.by_id.items():
-            self.set_value(species_id=key, field=field, value=values[index])
+            self.set_value(species_id=key, field_name=field_name, value=values[index])
             index += 1
 
 
 
     def assign_colors(self, species_ids=None) -> list[str]:
         """
-        Return a list of the colors registered for the requested chemical species
-        or, if not specified, for all chemicals.
+        Return a list of the colors registered for the requested list of species
+        or, if not specified, for all species.
         If any species lacks a registered color, assign new ones from a palette of default colors,
         and register the new assignments for future use.
 
-        :param species_ids: List of species id's; use None to mean ALL the species
-        :return:            List of color names, with as many entries as the species of interest,
-                                and in their same order
-                                EXAMPLE:   ["blue", "yellow", "cyan"]
+        :param species_ids:
+                List of species id's;
+                use None to mean ALL the species (in their registration order in this SpeciesRegister)
+        :return:
+                List of color names, with as many entries as the passed species,
+                and in their same order
+                EXAMPLE:   ["blue", "yellow", "cyan"]
         """
         if species_ids is None:
             species_ids = self.get_all_species_ids()
@@ -661,7 +805,7 @@ class SpeciesRegistry:
                 new_color = fallback_colors[new_color_index]
                 new_color_index += 1
                 registered_colors.append(new_color)
-                self.set_value(species_id=label, field="plot_color", value=new_color)
+                self.set_value(species_id=label, field_name="plot_color", value=new_color)
 
 
         return registered_colors        # List of color names, with as many entries as the species of interest
@@ -682,7 +826,7 @@ class SpeciesRegistry:
 
 
 
-    #############  PRIVATE  #############
+    #################  PRIVATE  #################
 
     def _generate_generic_names(self, n :int) -> [str]:
         """
@@ -701,6 +845,7 @@ class SpeciesRegistry:
                                                                 #      28 to ["Z2", "Z3"], etc.
 
         return letters + alphanumeric
+
 
 
 
@@ -881,7 +1026,7 @@ class MacroMolecules():
     def set_binding_site_affinity(self, macromolecule :str, site_number :int, ligand :str, Kd :float) -> None:
         """
         Set the values of the binding affinity of the given macromolecule, at the indicated site on it,
-        for the specified chemical species.
+        for the specified ligand species.
 
         Any previously-set value (for that macromolecule/site_number/chemical) will get over-written.
 
@@ -892,18 +1037,23 @@ class MacroMolecules():
         NOTE: at present, no allowance is made for the fact that if the macromolecule is already bound
               to chemical "X" then its affinity of "Y" might be different than in the absence of "X"
 
-        :param macromolecule:   Id of a species that represents a large molecule
+        :param macromolecule:   Id of a species that represents a large molecule;
+                                    it must already be present in the species registry
         :param site_number:     Unique integer to identify a binding site on the macromolecule
-        :param ligand:          Id of a previously-declared species (small molecule)
+        :param ligand:          Id of a previously-declared species (small molecule);
+                                    it must already be present in the species registry
         :param Kd:              Dissociation constant, in units of concentration (typically microMolar).
                                     Note that the dissociation constant is inversely proportional to the binding affinity
         :return:                None
         """
+
+        # TODO: possibly auto-update the species registry, if the macromolecule or the ligand aren't in it already
         assert macromolecule in self.species_registry.get_all_species_ids(), \
             f"set_binding_site_affinity(): no species (large molecule) with an ID of `{macromolecule}` found; use add_species() first"
 
         assert ligand in self.species_registry.get_all_species_ids(), \
             f"set_binding_site_affinity(): no species (small molecule) with an ID of `{ligand}` found; use add_species() first"
+
 
         assert type(site_number) == int, \
             f"set_binding_site_affinity(): the argument `site_number` must be an integer"
@@ -922,6 +1072,41 @@ class MacroMolecules():
                                 f"(attempting to set an affinity value for chemical `{ligand}`)")
 
         binding_data[site_number] = ChemicalAffinity(chemical=ligand, Kd=Kd)
+
+
+
+    def get_ligands(self) -> set[str]:
+        """
+        Return a set of all ligands
+
+        #       self.binding_sites = {"M1": {1: ChemicalAffinity("A", 2.4), 2: ChemicalAffinity("C", 5.1)},
+        #        "M2": {1: ChemicalAffinity("C", 9.1), 2: ChemicalAffinity("B", 0.3),
+        #               3: ChemicalAffinity("A", 1.8), 4: ChemicalAffinity("C", 2.3)}
+        #        }
+        :return:
+        """
+        ligands = set()
+
+        mappings = list(self.binding_sites.values())
+        # EXAMPLE of mappings:
+        # [
+        #   {   1: ChemicalAffinity("A", 2.4), 2: ChemicalAffinity("C", 5.1)
+        #   },
+        #   {   1: ChemicalAffinity("C", 9.1), 2: ChemicalAffinity("B", 0.3),
+        #       3: ChemicalAffinity("A", 1.8), 4: ChemicalAffinity("C", 2.3)
+        #   }
+        # ]
+        for m in mappings:
+            # m is a dict.  EXAMPLE:  { 1: ChemicalAffinity("A", 2.4), 2: ChemicalAffinity("C", 5.1) }
+            affinities_list = list(m.values())  # EXAMPLE:  [ ChemicalAffinity("A", 2.4), ChemicalAffinity("C", 5.1) ]
+            #print(affinities_list)
+            ligands |= { affinity.chemical for affinity in affinities_list}   # Set union
+            for affinity in affinities_list:
+                species = affinity.chemical
+                #print(species)
+
+        return ligands
+
 
 
     def reset_macromolecule(self, macromolecule :str) -> None:

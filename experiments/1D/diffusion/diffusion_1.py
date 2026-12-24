@@ -24,11 +24,12 @@
 # ### TAGS :  "diffusion 1D", "quick-start"
 
 # %%
-LAST_REVISED = "July 13, 2026"
-LIFE123_VERSION = "1.0.0rc8"      # Library version this experiment is based on
+LAST_REVISED = "Dec. 21, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
 #import sys, os
@@ -48,9 +49,9 @@ check_version(LIFE123_VERSION)
 # with a single non-zero bin concentration of the single chemical `A`, near the left edge of the system
 
 # %%
-chem_data = SpeciesRegistry(id="A", diffusion_rate=0.1)     # If you want to assign a default color, pass arg:  plot_color=["SOME_COLOR_NAME"]
+chem_data = SpeciesRegistry(ids="A", diffusion_rate=0.1)     # If you want to assign a default color, pass arg:  plot_color=["SOME_COLOR_NAME"]
 
-bio = BioSim1D(n_bins=10, species_data=chem_data)
+bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
 # %%
 bio.inject_conc_to_bin(bin_address=2, chem_label="A", delta_conc=10.)
@@ -64,7 +65,7 @@ bio.system_snapshot()
 bio.visualize_system(title_prefix="Diffusion", smoothed=False)   # Line curve view
 
 # %%
-bio.system
+bio.system_state
 
 # %%
 bio.system_heatmaps(title_prefix="Diffusion")

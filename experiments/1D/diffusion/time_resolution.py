@@ -50,7 +50,7 @@ def set_initial_condition():
 
 # %%
 chem_data = SpeciesRegistry(n_species=1, diffusion_rate=0.1)
-bio = BioSim1D(n_bins=10, species_data=chem_data)
+bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
 set_initial_condition()
 

@@ -61,7 +61,7 @@ check_version(LIFE123_VERSION)
 chem_data = SpeciesRegistry(n_species=1, diffusion_rate=10.)
 
 # %%
-bio = BioSim1D(n_bins=2, species_data=chem_data)
+bio = BioSim1D(n_bins=2, species_registry=chem_data)
 bio.inject_conc_to_bin(bin_address=0, delta_conc=100., chem_index=0)
 bio.describe_state()
 
@@ -84,7 +84,7 @@ bio.describe_state()
 # ## Start over with a 3-bin system
 
 # %%
-bio = BioSim1D(n_bins=3, species_data=chem_data)
+bio = BioSim1D(n_bins=3, species_registry=chem_data)
 bio.inject_conc_to_bin(bin_address=1, delta_conc=100., chem_index=0)
 bio.describe_state()
 
@@ -107,7 +107,7 @@ bio.describe_state()
 # ## Start over again with a new 3-bin system
 
 # %%
-bio = BioSim1D(n_bins=3, species_data=chem_data)
+bio = BioSim1D(n_bins=3, species_registry=chem_data)
 bio.inject_conc_to_bin(bin_address=1, delta_conc=100., chem_index=0)
 bio.describe_state()
 
@@ -127,7 +127,7 @@ bio.describe_state()
 # ## Start over again with a new 3-bin system : same as the last round, but this time use a delta_x = 10 (rather than the default 1)
 
 # %%
-bio = BioSim1D(n_bins=3, species_data=chem_data)
+bio = BioSim1D(n_bins=3, species_registry=chem_data)
 bio.inject_conc_to_bin(bin_address=1, delta_conc=100., chem_index=0)
 bio.describe_state()
 

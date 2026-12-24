@@ -10,37 +10,48 @@
     :license:       MIT.  See LICENSE file for more details.
 """
 
-__version__ = "1.0.0rc8"
+__version__ = "1.0.0rc9"
 
 
+from life123.analytic_reaction_solver import AnalyticReactionSolver
 from life123.bio_sim_1d import (System1D, Membranes1D, Diffusion1D, BioSim1D)
 from life123.bio_sim_2d import (BioSim2D, Membranes2D)
 from life123.bio_sim_3d import BioSim3D
-from life123.species_registry import (Species, SpeciesRegistry, MacroMolecules)
-from life123.html_log import HtmlLog
 from life123.collections import (
     CollectionTabular,
     CollectionArray,
-    Collection
+    CollectionGeneric
 )
+from life123.diagnostics import Diagnostics
 from life123.history import (
     HistoryBinConcentration,
     HistoryUniformConcentration,
     HistoryReactionRate
 )
+from life123.html_log import HtmlLog
+from life123.kinetics.mass_action_model import MassAction_Model
+from life123.kinetics.mass_action_analysis import MassAction_Analysis
+from life123.kinetics.mass_action_parameter_estimator import MassAction_Parameter_Estimator
+from life123.kinetics.michaelis_menten_model import MichaelisMenten_Model
+from life123.kinetics.ordered_bi_bi_model import OrderedBiBi_Model
+from life123.kinetics.custom_model import Custom_Model
 from life123.numerical import Numerical
 from life123.random_reactions import RandomReactionNetwork
-from life123.reactions import (
-    ReactionDecomposition,
-    ReactionGeneric,
-    ReactionEnzyme,
-    ReactionUnimolecular,
-    ReactionSynthesis
-)
 from life123.reaction_registry import ReactionRegistry
+from life123.reaction_simulator import ReactionSimulator, ReactionStep, VariableTimeSteps
+from life123.reactions import (
+    ReactionThermodynamics,
+    SimulationReaction,
+    ReactionModelRegistry,
+    ReactionDefinition
+)
+from life123.species_index_map import SpeciesIndexMap
+from life123.species_registry import (Species, SpeciesRegistry, MacroMolecules)
+from life123.stoichiometry import Stoichiometry
 from life123.thermodynamics import ThermoDynamics
 from life123.uniform_compartment import UniformCompartment
-from life123.reaction_kinetics import (ReactionKinetics, VariableTimeSteps)
+from life123.units import Unit
+
 from life123.visualization.graphic_log import GraphicLog, DisplayNetwork
 from life123.visualization.plotly_helper import PlotlyHelper
 from life123.visualization.py_graph_visual import PyGraphVisual
@@ -53,37 +64,42 @@ __all__ = [
     'PlotlyHelper',
     'PyGraphVisual',
 
-
+    'AnalyticReactionSolver',
     'BioSim1D',
     'BioSim2D',
     'BioSim3D',
     'HtmlLog',
     'CollectionTabular',
     'CollectionArray',
-    'Collection',
+    'CollectionGeneric',
     'Colors',
+    'Diagnostics',
     'Diffusion1D',
     'HistoryBinConcentration',
     'HistoryUniformConcentration',
     'HistoryReactionRate',
     'MacroMolecules',
+
+    'MassAction_Model', 'MichaelisMenten_Model', 'Custom_Model',
+    'MassAction_Analysis', 'MassAction_Parameter_Estimator', 'OrderedBiBi_Model',
     'Membranes1D',
     'Membranes2D',
     'Numerical',
     'RandomReactionNetwork',
-    'ReactionDecomposition',
-    'ReactionEnzyme',
-    'ReactionGeneric',
-    'ReactionUnimolecular',
-    'ReactionSynthesis',
+    'ReactionDefinition',
     'ReactionRegistry',
-    'ReactionKinetics',
+    'ReactionSimulator',
+    'ReactionThermodynamics',
+    'SimulationReaction',
     'Species',
+    'SpeciesIndexMap',
     'SpeciesRegistry',
+    'Stoichiometry',
     'System1D',
     'ThermoDynamics',
     'VariableTimeSteps',
-    'UniformCompartment'
+    'UniformCompartment',
+    'Unit'
 ]
 
 

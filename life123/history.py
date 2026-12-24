@@ -1,7 +1,7 @@
 import os
 import csv
 import pandas as pd
-from life123.collections import CollectionTabular, Collection
+from life123.collections import CollectionTabular, CollectionGeneric
 
 
 
@@ -15,18 +15,21 @@ class History:
         - and should NOT be directly instantiated;
         it provides common properties and methods.
 
-        :param active:      Flag indicating whether the history is enabled
+        :param active:      Flag indicating whether the history is enabled.  Default=False
         :param chem_labels: List of chemicals for which history is to be kept; use None to mean all
         :param frequency:   How many simulation cycles to wait until taking another data snapshot
         """
+        # TODO: add validation
         self.history = None                 # Object set by the children classes.
                                             # The type, depending on the child class, will be one of:
-                                            # CollectionTabular, CollectionArray, Collection
+                                            #       - "CollectionTabular"
+                                            #       - "CollectionArray"
+                                            #       - "Collection"
 
         self.active = active                # Flag indicating whether the history is enabled
         self.capture_frequency = frequency
 
-        self.restrict_chemicals = chem_labels   # None means "no restriction" (i.e. ALL chemicals)
+        self.restrict_chemicals = chem_labels   # None means "no restriction" (i.e. ALL species)
 
         self.step_of_last_snapshot = -1     # An out-of-range value
 
@@ -51,7 +54,7 @@ class History:
         """
 
         :return:    Object of one of the following types:
-                        CollectionTabular, CollectionArray, Collection
+                        "CollectionTabular", "CollectionArray", "Collection"
         """
         return self.history
 
@@ -62,9 +65,13 @@ class History:
         Activate the keeping of historical data (the specifics
         will depend on the child class)
 
-        :param frequency:   How many simulation cycles to wait until taking another data snapshot
+        :param frequency:
+                How many simulation cycles to wait until taking another data snapshot
         :param chem_labels:
-        :return:            None
+                List of species id's for which history is to be maintained;
+                use None to mean "ALL"
+        :return:
+                None
         """
         self.active = True
         self.capture_frequency = frequency
@@ -85,19 +92,20 @@ class History:
 
 
 
-    def to_capture(self, step_count=None, extra=False) -> bool:
+    def to_capture(self, step_count:int|None =None, extra=False) -> bool:
         """
-        Return True if various criteria indicate that a snapshot should be taken at the give step_count;
+        Return True if various criteria indicate that a snapshot should be taken at the give `step_count`;
         False otherwise
 
         Note that when step_count is 0 there's no capture, unless the frequency is 1
 
         :param step_count:  None means always capture
-        :param extra:       [OPTIONAL] If True, it means that this is a special extra capture;
+        :param extra:       [OPTIONAL] If True, it means that this is a "special extra capture";
                                 the capture frequency will NOT considered in the
-                                decision about saving it, but an extra check will be performed
+                                decision about saving it, but an additional check will be performed
                                 to make sure it's not a duplicate of the earlier capture
-        :return:
+        :return:            True if, based on various criteria, a snapshot should be taken at the give `step_count`;
+                                False otherwise
         """
         if step_count is None:
             return True
@@ -106,7 +114,7 @@ class History:
             return False
 
         if extra and (step_count == self.step_of_last_snapshot):
-            return False     # In the case of special extra snapshots, make sure we didn't already take it
+            return False     # In the case of a "special extra" snapshot, make sure we didn't already take it
 
         if (self.capture_frequency == 1) or extra:
             return True
@@ -137,12 +145,14 @@ class History:
 
 
 
-    def save_snapshot_common(self, system_time, data_snapshot, step_count=None, caption="") -> str:
+    def save_snapshot_common(self, system_time: float, data_snapshot, step_count=None, caption="") -> str:
         """
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:   Data format will vary in different child classes
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot; if not provided,
                                     the object property self.initial_caption is used, if that was set
         :return:                The caption that was actually used
@@ -199,7 +209,7 @@ class HistoryBinConcentration(History):
 
         self.restrict_bins = bins                               # Bin address, or list of them,
                                                                 #   or None (meaning ALL bins, with no restriction)
-        self.history = Collection(parameter_name="SYSTEM TIME") # To store user-selected snapshots of quantities of interest
+        self.history = CollectionGeneric(parameter_name="SYSTEM TIME") # To store user-selected snapshots of quantities of interest
         # Note: an alternative (untried) to using general Collections for the history
         #       might be to use CollectionTabular tabular instead,
         #       with columns such as:  SYSTEM TIME | bin_5_A | bin_5_B | bin_8_A | bin_8_B | caption
@@ -235,9 +245,11 @@ class HistoryBinConcentration(History):
                 { (0,0): {"A": 1.3, "B": 3.9},
                   (3,5): {"A": 4.6, "B": 2.7}
                 }
-        :param system_time:     The time of this data snapshot
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """
@@ -348,7 +360,7 @@ class HistoryBinConcentration(History):
 
 class HistoryReactionRate(History):
     """
-    For the management of historical reaction-rate data for Uniform Compartments
+    For the management of historical reaction-rate data for various reaction (for Uniform Compartments)
     """
 
     def __init__(self, rxns=None, *args, **kwargs):
@@ -362,6 +374,13 @@ class HistoryReactionRate(History):
         super().__init__(*args, **kwargs)          # Invoke the constructor of its parent class, passing all the available args
         self.restrict_rxns = rxns
         self.history = CollectionTabular(parameter_name="SYSTEM TIME")  # To store user-selected snapshots of quantities of interest
+
+
+
+    def __str__(self) -> str:
+        s = "`HistoryReactionRate` object, used for the management of historical reaction-rate data for various reaction.  \n" \
+            "To access, use its get_history() method"
+        return s
 
 
 
@@ -381,15 +400,18 @@ class HistoryReactionRate(History):
 
 
 
-    def save_snapshot(self, system_time, data_snapshot, step_count=None, caption="") -> None:
+    def save_snapshot(self, system_time: float, data_snapshot: dict, step_count: int|None=None, caption: str="") -> None:
         """
-
+        Store the given data snapshot, as well as the specified system time, step count and caption,
+        
            EXAMPLE of data_snapshot:
                 {"rxn1_rate": 6.3, "rxn2_rate": 14.3}
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """
@@ -403,7 +425,8 @@ class HistoryReactionRate(History):
 
 class HistoryUniformConcentration(History):
     """
-    For the management of historical concentration data for Uniform Compartments
+    For the management of historical concentration data (for Uniform Compartments),
+    i.e. species concentration trajectories
     """
 
     def __init__(self, *args, **kwargs):
@@ -412,8 +435,18 @@ class HistoryUniformConcentration(History):
         :param args:
         :param kwargs:
         """
+        # TODO: maybe generalize this object to represent concentration trajectories in any type of bin
+
         super().__init__(*args, **kwargs)          # Invoke the constructor of its parent class, passing all the available args
         self.history = CollectionTabular(parameter_name="SYSTEM TIME")  # To store user-selected snapshots of quantities of interest
+
+
+
+
+    def __str__(self) -> str:
+        s = "`HistoryUniformConcentration` object, used for the management of historical concentration data.  \n" \
+            "To access, use its get_history() method"
+        return s
 
 
 
@@ -434,9 +467,11 @@ class HistoryUniformConcentration(History):
     def save_snapshot(self, system_time, data_snapshot, step_count=None, caption="") -> None:
         """
 
-        :param system_time:
+        :param system_time:     The simulation time of this data snapshot
         :param data_snapshot:   EXAMPLE: {"A": 1.3, "B": 4.9}
-        :param step_count:
+        :param step_count:      [OPTIONAL] Integer representing a step count in a simulation,
+                                     or other stepwise changes.
+                                     Stored as a string; if None, stored turned into an empty string
         :param caption:         [OPTIONAL] String to save alongside this snapshot
         :return:                None
         """

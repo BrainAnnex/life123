@@ -1,71 +1,119 @@
 # Life123
-Open-Source Engine for Quantitative Reactomics.
+#### An Open-Source Platform for Quantitative Modeling of Biological Systems
 
-Dynamical Modeling of Biological Systems in 1, 2 and 3D (as well as single-compartment reactions)
+#### [Life123.science](https://life123.science/)
 
-Includes diffusion, reactions, diffusion/reaction, membranes and compartments.
+Life123 is a Python-based platform for the **dynamical simulation** of biological systems, with an initial focus on quantitative modeling of biochemical reaction networks.
 
-[WEBSITE](https://life123.science/)
+It brings together:
+* reaction kinetics
+* diffusion
+* spatial compartments and membrane transport
+* deterministic and stochastic processes
+* simulations ranging from well-mixed single compartments 
+to spatially resolved systems in **1D, 2D and 3D** (hence the name!)
 
-## Fundamental Goals
-1. Detailed, quantitative biological simulations, including whole prokaryotic cells (bacteria), and later eukaryotic cells
-2. Deeper quantitative insight into human tissue/organ/system physiology, for the advancement of medicine
-3. A very integrative approach that is ultimate conducive to body-wide insights,
-   with an eye to Longevity Science
-4. Explore the minimalist essence of life-like dynamical systems
-5. Investigate potential paths for the emergence of life on Earth and on Exoplanets
-6. A community effort bringing together biologists, system biologists, programmers, machine-learning specialists, biochemists, power-computing engineers, doctors, data scientists, graphic designers, members of the public willing to share computing resources, etc.
+Life123 focuses on the *system-level* consequences of biochemical interactions: 
+given a biological model and its kinetic and transport parameters, **how does the system evolve over time and space?**
 
-## Overview and Details
+Its long-term ambition is to provide **a foundation for increasingly realistic whole-cell modeling**, as
+well as a user-friendly platform to explore biochemical circuits, quantitative interactomics, and systems-biology motifs.
 
-[WEBSITE](https://life123.science/)
+The project left the Beta phase in late 2024, and as of Dec. 2026 it's in its **final Release Candidate** stage (RC9).
 
-[QUICK-START](https://life123.science/one_click_live_demo)
+![Life123-architecture.png](docs%2FLife123-architecture.png)
 
-[Follow our blog/discussions](https://github.com/BrainAnnex/life123/discussions)
+# Long-term vision
+
+Life123 is being developed with an ambitious longer-term objective: **increasingly detailed quantitative simulations of biological cells**, 
+initially focusing on minimal prokaryotic systems.
+
+The broader vision is to provide a **flexible computational framework for exploring complex biological behavior**, integrating biochemical reactions, spatial organization, transport and other interacting processes.
+
+The platform is designed to evolve as computational capabilities and biological knowledge advance,
+and to be **extremely modular**, to "plug in" coarser or finer models.
+
+**CONFERENCES:** Work-in-progress on Life123, and long-term aspirations, have been presented at several conference.   
+[Writeup based on talks given at past conferences](https://julianspolymathexplorations.blogspot.com/2025/09/quantitative-reactomics-open-source-platform.html)
+
+
+![Life123-modularity.png](docs%2FLife123-modularity.png)
+
 
 ---
 
-## Try it Out Live on a hosted JupyterLab!
-**TRY IT OUT LIVE** (no registration nor install!)  
+# Explore the "In-Silico Experiments"
+Life123 comes with a growing collection of Jupyter notebooks, 
+called experiments, demonstrating the construction, execution, visualization and analysis of biochemical and biological simulations.
+
+They cover a range of topics, from basic biochemical reactions and enzyme kinetics to diffusion, spatial reaction networks, 
+thermodynamically-consistent random reaction networks, macromolecules and membrane-related phenomena.
+
+The experiments are designed to be explored, modified and extended. They also provide a practical **introduction/tutorials** to the software and its capabilities.
+
+### [Explore the Experiments](https://life123.science/experiments)
+
+
+![macromolecules_1.png](docs%2Fmacromolecules_1.png)
+
+
+
+---
+
+# Try Life123 - no install required!
+**TRY OUT THE LIVE DEMO** (no installation nor registration!)  
+```diff
+# Hosted JupyterLab environment
+# Binder sessions are temporary. Download any notebooks or other work you wish to preserve.
+```
 Click on
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/BrainAnnex/life123/main)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/BrainAnnex/life123/main)  
 
-Say Cancel when asked to include "jupyterlab-dash" in the build.  
-Then explore the notebooks under the `experiments` folder.
+1. Launch the environment using the "launch binder" button.
+2. Say *CANCEL* when asked to include "jupyterlab-dash" in the build.
+2. Open the `experiments` folder.
+3. Choose a notebook, inspect its contents, run it, modify it and experiment as you please.
 
-Note that several notebooks create **HTML log files**, by the same name as the notebook (eg,
-running the notebook called `diffusion_1.ipynb` will create a log file named `diffusion_1.htm`).
-These log files typically contain additional interactive graphics: currently, mostly interactive diagrams of the reaction networks.  
-(Most plots will show up inside the notebooks.)
+Note that several notebooks create **HTML files**, by the same base name as the notebook.
+
 
 "Binder", the host of the live demo, is akin to Google's Colab:
 short-term runs on a hosted JupyterLab environment.  
-It generally takes less than one minute to launch... and then you'll have your own private copy of all the notebooks,
-to run and/or change and re-run.  (The notebooks are pre-existing; you may view them without
-having to run anything.)
+It takes ~1 min. to launch... and then you'll have your own private copy of all the notebooks,
+ready to view, or *change and re-run, if you wish.* 
 
-Please remember that nothing gets saved long term on Binder; so, if you make changes you want to preserve,
-make sure to download the changed notebooks!  For instruction on creating your own private local copy, read on...
+Make sure to download any change you want to preserve: nothing gets saved on Binder!
 
-(Note: if you want to simply VIEW the notebooks rather than run them, you may simply follow the  
-links in the [Experiments Page](https://life123.science/experiments) )
+(Note: if you want to simply VIEW the notebooks rather than run them, 
+you may simply follow the links in the [Experiments Page](https://life123.science/experiments) )
 
---- 
-
-## Components
-
-*Experiments:*
-See the [Life123 List of Experiments](https://life123.science/experiments)
-
-*Libraries:*
-See the [Life123 Guide](https://life123.science/guide)
+---
 
 
 ## How to Use
-See this [short video](https://www.youtube.com/watch?v=FOhQgPZaEsA)
+See this [3-min video](https://www.youtube.com/watch?v=FOhQgPZaEsA)
 
 ## How to Run Locally
 `pip install life123`
 
 For details, see the [Life123 Download/Install page](https://life123.science/install)
+
+---
+
+# Explore Life123
+
+- Getting started: [Overview](https://life123.science/), [QUICK-START](https://life123.science/one_click_live_demo), [Download/Install](https://life123.science/install)
+- Learn through experiments: [Annotated Jupyter notebooks and simulation examples](https://life123.science/experiments)
+- Technical background: [User Guide](https://life123.science/guide)
+- Project: [Technology](https://life123.science/technology), [History](https://life123.science/history), [About](https://life123.science/about), [Participate](https://life123.science/participate)
+- [Follow our blog/discussions](https://github.com/BrainAnnex/life123/discussions)
+---
+
+
+## Interested in contributing?
+Life123 is an evolving open-source project, and contributions are welcome.
+
+Whether your interests lie in biological modeling, biochemical kinetics, numerical methods, 
+Python development or visualization, there are opportunities to help extend the platform.
+
+See the [GitHub Discussions](https://github.com/BrainAnnex/life123/discussions) or open an issue to get involved.

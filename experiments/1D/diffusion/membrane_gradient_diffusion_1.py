@@ -49,10 +49,10 @@ check_version(LIFE123_VERSION)
 
 # %%
 # Initialize the system
-chem_data = SpeciesRegistry(id="A",
-                     diffusion_rate=600.)
+chem_data = SpeciesRegistry(ids="A",
+                            diffusion_rate=600.)
 
-bio = BioSim1D(n_bins=100, species_data=chem_data)
+bio = BioSim1D(n_bins=100, species_registry=chem_data)
 
 # %%
 # Adding a gradient slanting to the left
@@ -101,10 +101,10 @@ bio.visualize_system()
 
 # %%
 # Initialize the system
-chem_data = SpeciesRegistry(id="A",
-                     diffusion_rate=600.)
+chem_data = SpeciesRegistry(ids="A",
+                            diffusion_rate=600.)
 
-bio = BioSim1D(n_bins=100, species_data=chem_data)
+bio = BioSim1D(n_bins=100, species_registry=chem_data)
 
 bio.membranes().set_membranes(membranes=[ (20, 40) ])
 bio.membranes().change_permeability("A", 600.)  # *********  We'll use the same value as the diffusion rate in water
@@ -161,10 +161,10 @@ bio.visualize_system()
 
 # %%
 # Initialize the system
-chem_data = SpeciesRegistry(id="A",
-                     diffusion_rate=600.)
+chem_data = SpeciesRegistry(ids="A",
+                            diffusion_rate=600.)
 
-bio = BioSim1D(n_bins=100, species_data=chem_data)
+bio = BioSim1D(n_bins=100, species_registry=chem_data)
 
 bio.membranes().set_membranes(membranes=[ (20, 40) ])
 bio.membranes().change_permeability("A", 30.)  # ******** This time, MUCH smaller than before (1/20-th)

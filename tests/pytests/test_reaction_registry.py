@@ -1,14 +1,16 @@
-import pytest
 import numpy as np
-from life123 import SpeciesRegistry, ReactionRegistry, ReactionKinetics, \
-                ReactionUnimolecular, ReactionSynthesis, ReactionDecomposition, ReactionGeneric
+import pytest
+from life123.species_registry import SpeciesRegistry
+from life123.reaction_registry import ReactionRegistry
+from life123.reactions import Stoichiometry, ReactionDefinition, SimulationReaction
+from life123.species_index_map import SpeciesIndexMap
 from tests.utilities.comparisons import *
 
 
 
 def test_constructor_ReactionRegistry():
-    chem_data = SpeciesRegistry()
-    rxns = ReactionRegistry(species_data=chem_data)
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
 
     assert rxns.reaction_list == []
 
@@ -17,30 +19,30 @@ def test_constructor_ReactionRegistry():
 
 
 def test_number_of_reactions():
-    chem_data = SpeciesRegistry(id=["A", "B", "C"])
-    rxns = ReactionRegistry(species_data=chem_data)
+    species_registry = SpeciesRegistry(ids=["A", "B", "C"])
+    rxns = ReactionRegistry(species_registry=species_registry)
 
     assert rxns.number_of_reactions() == 0
 
-    rxns.add_reaction(reactants="A", products="B")
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
     assert rxns.number_of_reactions() == 1
 
-    rxns.add_reaction(reactants=["A", (2, "B")], products="C")
+    rxns.add_reaction(reactants=["A", (2, "B")], products="C", reaction_model="mass action")
     assert rxns.number_of_reactions() == 2
 
 
 
 def test_active_reaction_indices():
-    chem_data = SpeciesRegistry(id=["A", "B", "C"])
+    chem_data = SpeciesRegistry(ids=["A", "B", "C"])
     rxns = ReactionRegistry(chem_data)
 
-    assert rxns.active_reaction_indices() == []
+    assert rxns.get_all_reaction_indexes() == []
 
-    rxns.add_reaction(reactants="A", products="B")
-    assert rxns.active_reaction_indices() == [0]
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
+    assert rxns.get_all_reaction_indexes() == [0]
 
-    rxns.add_reaction(reactants=["A", (2, "B")], products="C")
-    assert rxns.active_reaction_indices() == [0, 1]
+    rxns.add_reaction(reactants=["A", (2, "B")], products="C", reaction_model="mass action")
+    assert rxns.get_all_reaction_indexes() == [0, 1]
 
 
 
@@ -70,284 +72,253 @@ def test_get_reverse_rate():
 
 
 
-def test_get_chemicals_in_reaction():
-    chem_data = SpeciesRegistry(id=["A", "B"])
-    rxns = ReactionRegistry(chem_data)
+def test_get_species_in_single_reaction():
+    species_registry = SpeciesRegistry(ids=["A", "B"])
+    rxns = ReactionRegistry(species_registry)
 
     with pytest.raises(Exception):
-        rxns.get_chemicals_in_reaction(0)   # There are no reactions defined yet
+        rxns.get_species_in_single_reaction(0)   # There are no reactions defined yet
 
-    rxns.add_reaction(reactants="A", products="B")  # Reaction 0 : A <-> B
-    assert rxns.get_chemicals_in_reaction(0) == {0, 1}
-
-    with pytest.raises(Exception):
-        rxns.get_chemicals_in_reaction(1)   # There is no reaction 1
-
-    chem_data.add_species("C")
-
-    rxns.add_reaction(reactants=["B"], products=[(2, "C")])  # Reaction 1 : B <-> 2C
-    assert rxns.get_chemicals_in_reaction(0) == {0, 1}
-    assert rxns.get_chemicals_in_reaction(1) == {1, 2}
-
-    rxns.add_reaction(reactants=["A"], products=["C"])      # Reaction 2 : A <-> C
-    assert rxns.get_chemicals_in_reaction(0) == {0, 1}
-    assert rxns.get_chemicals_in_reaction(1) == {1, 2}
-    assert rxns.get_chemicals_in_reaction(2) == {0, 2}
-
-    chem_data.add_species("D")
-    rxns.add_reaction(reactants=["A", "B"], products="D")    # Reaction 3 : A + B <-> D
-    assert rxns.get_chemicals_in_reaction(0) == {0, 1}
-    assert rxns.get_chemicals_in_reaction(1) == {1, 2}
-    assert rxns.get_chemicals_in_reaction(2) == {0, 2}
-    assert rxns.get_chemicals_in_reaction(3) == {0, 1, 3}
-
-
-
-def test_get_chemicals_indexes_in_reaction():
-    chem_data = SpeciesRegistry(id=["A", "B"])
-    rxns = ReactionRegistry(chem_data)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")  # Reaction 0 : A <-> B
+    assert rxns.get_species_in_single_reaction(0) == {"A", "B"}
 
     with pytest.raises(Exception):
-        rxns.get_chemicals_indexes_in_reaction(0)   # There are no reactions defined yet
+        rxns.get_species_in_single_reaction(1)   # There is no reaction 1
 
-    rxns.add_reaction(reactants="A", products="B")  # Reaction 0 : A <-> B
-    assert rxns.get_chemicals_indexes_in_reaction(0) == [0, 1]
+    species_registry.add_single_species("C")
 
-    with pytest.raises(Exception):
-        rxns.get_chemicals_indexes_in_reaction(1)   # There is no reaction 1
+    rxns.add_reaction(reactants=["B"], products=[(2, "C")], reaction_model="mass action")  # Reaction 1 : B <-> 2C
+    assert rxns.get_species_in_single_reaction(0) == {"A", "B"}
+    assert rxns.get_species_in_single_reaction(1) == {"B", "C"}
 
-    chem_data.add_species("C")
+    rxns.add_reaction(reactants=["A"], products=["C"], reaction_model="mass action")      # Reaction 2 : A <-> C
+    assert rxns.get_species_in_single_reaction(0) == {"A", "B"}
+    assert rxns.get_species_in_single_reaction(1) == {"B", "C"}
+    assert rxns.get_species_in_single_reaction(2) == {"A", "C"}
 
-    rxns.add_reaction(reactants=["B"], products=[(2, "C")])  # Reaction 1 : B <-> 2C
-    assert rxns.get_chemicals_indexes_in_reaction(0) == [0, 1]
-    assert rxns.get_chemicals_indexes_in_reaction(1) == [1, 2]
-
-    rxns.add_reaction(reactants=["A"], products=["C"])      # Reaction 2 : A <-> C
-    assert rxns.get_chemicals_indexes_in_reaction(0) == [0, 1]
-    assert rxns.get_chemicals_indexes_in_reaction(1) == [1, 2]
-    assert rxns.get_chemicals_indexes_in_reaction(2) == [0, 2]
-
-    chem_data.add_species("D")
-    rxns.add_reaction(reactants=["A", "B"], products="D")    # Reaction 3 : A + B <-> D
-    assert rxns.get_chemicals_indexes_in_reaction(0) == [0, 1]
-    assert rxns.get_chemicals_indexes_in_reaction(1) == [1, 2]
-    assert rxns.get_chemicals_indexes_in_reaction(2) == [0, 2]
-    assert rxns.get_chemicals_indexes_in_reaction(3) == [0, 1, 3]
+    species_registry.add_single_species("D")
+    rxns.add_reaction(reactants=["A", "B"], products="D", reaction_model="mass action")    # Reaction 3 : A + B <-> D
+    assert rxns.get_species_in_single_reaction(0) == {"A", "B"}
+    assert rxns.get_species_in_single_reaction(1) == {"B", "C"}
+    assert rxns.get_species_in_single_reaction(2) == {"A", "C"}
+    assert rxns.get_species_in_single_reaction(3) == {"A", "B", "D"}
 
 
 
 def test_get_reactions_participating_in():
     rxns = ReactionRegistry()
 
-    result = rxns.get_reactions_participating_in(chem_label="A", side="reagent")
+    result = rxns.get_reactions_participating_in(species_id="A", side="reagent")
     assert result == []
 
-    rxns.add_reaction(reactants="A", products="B")
+    # A -> B  (reaction 0)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
 
-    result = rxns.get_reactions_participating_in(chem_label="A", side="reagent")
+    result = rxns.get_reactions_participating_in(species_id="A", side="reagent")
     assert len(result) == 1
-    assert type(result[0]).__name__ == "ReactionUnimolecular"
+    rnx_defn = result[0]
+    assert type(rnx_defn) == ReactionDefinition
+    assert (rnx_defn.id) == 0
 
-    result = rxns.get_reactions_participating_in(chem_label="A", side="product")
+    result = rxns.get_reactions_participating_in(species_id="A", side="product")
     assert result == []
 
-    result = rxns.get_reactions_participating_in(chem_label="B", side="product")
-    assert len(result) == 1
-    assert type(result[0]).__name__ == "ReactionUnimolecular"
+    result = rxns.get_reactions_participating_in(species_id="B", side="product")
+    rnx_defn = result[0]
+    assert type(rnx_defn) == ReactionDefinition
+    assert (rnx_defn.id) == 0
 
 
-    rxns.add_reaction(reactants=["A", "C"], products="P")
+    # A + C -> P  (reaction 1)
+    rxns.add_reaction(reactants=["A", "C"], products="P", reaction_model="mass action")
 
-    result = rxns.get_reactions_participating_in(chem_label="A", side="reagent")
+    result = rxns.get_reactions_participating_in(species_id="A", side="reagent")
     assert len(result) == 2
-    assert type(result[0]).__name__ == "ReactionUnimolecular"
-    assert type(result[1]).__name__ == "ReactionSynthesis"
+    assert type(result[0]) == ReactionDefinition
+    assert result[0].id == 0
+    assert type(result[1]) == ReactionDefinition
+    assert result[1].id == 1
 
-    result = rxns.get_reactions_participating_in(chem_label="C", side="reagent")
+    result = rxns.get_reactions_participating_in(species_id="C", side="reagent")
     assert len(result) == 1
-    assert type(result[0]).__name__ == "ReactionSynthesis"
+    assert type(result[0]) == ReactionDefinition
+    assert result[0].id == 1
 
-    result = rxns.get_reactions_participating_in(chem_label="C", side="product")
+    result = rxns.get_reactions_participating_in(species_id="C", side="product")
     assert result == []
 
-    result = rxns.get_reactions_participating_in(chem_label="P", side="product")
+    result = rxns.get_reactions_participating_in(species_id="P", side="product")
     assert len(result) == 1
-    assert type(result[0]).__name__ == "ReactionSynthesis"
+    assert type(result[0]) == ReactionDefinition
+    assert result[0].id == 1
 
 
 
 def test_add_reaction():
-    chem_data = SpeciesRegistry(id=["A", "B", "C", "D", "E", "F"])
-    rxns = ReactionRegistry(chem_data)
+    species_registry = SpeciesRegistry(ids=["A", "B", "C", "D", "E", "F"])
+    rxns = ReactionRegistry(species_registry)
+
+    assert rxns.number_of_reactions() == 0
+    assert len(rxns.reaction_defn_list) == 0
 
     # Reactants and the products can't be the same
     with pytest.raises(Exception):
-        rxns.add_reaction(reactants=["A"], products=["A"])
+        rxns.add_reaction(reactants=["A"], products=["A"], reaction_model="mass action")
     with pytest.raises(Exception):
-        rxns.add_reaction(reactants=[1, "A"], products=[("A")])
+        rxns.add_reaction(reactants=[1, "A"], products=[("A")], reaction_model="mass action")
     with pytest.raises(Exception):
-        rxns.add_reaction(reactants=["A"], products=[(1, "A")])
+        rxns.add_reaction(reactants=["A"], products=[(1, "A")], reaction_model="mass action")
     with pytest.raises(Exception):
-        rxns.add_reaction(reactants=["A", "B"], products=["A", "B"])
+        rxns.add_reaction(reactants=["A", "B"], products=["A", "B"], reaction_model="mass action")
     with pytest.raises(Exception):
-        rxns.add_reaction(reactants=["A", "B"], products=["B", "A"])
+        rxns.add_reaction(reactants=["A", "B"], products=["B", "A"], reaction_model="mass action")
 
 
-    # Add the first (0-th) reaction : A <-> B  ('ReactionUnimolecular')
-    rxns.add_reaction(reactants=["A"], products=["B"], kF=3., kR=2.)
+    assert rxns.number_of_reactions() == 0
+    assert len(rxns.reaction_defn_list) == 0
 
+    # Add the first (0-th) reaction : A <-> B
+    result = rxns.add_reaction(reactants="A", products="B",
+                              reaction_model="mass action",
+                              kinetic_parameters={"kF": 3., "kR": 2.})
+    assert result == 0
     assert rxns.number_of_reactions() == 1
-    r = rxns.get_reaction(0)
-    assert type(r) == ReactionUnimolecular
-    assert np.allclose(r.kF , 3.)
-    assert np.allclose(r.kR , 2.)
-    assert np.allclose(r.K , 3./2.)
-    assert r.reactant == "A"
-    assert r.product ==  "B"
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert r.delta_G is None
+    assert len(rxns.reaction_defn_list) == 1
 
-    assert rxns.get_reactants(0) == [(1, "A")]
-    assert rxns.get_reactants_formula(0) == "A"
+    r = rxns.get_reaction(0)        # Get the 0-th (and only so far) reaction
+    assert type(r) == SimulationReaction
+    assert r.stoichiometry == Stoichiometry({"A": -1, "B": 1}, species_registry=species_registry)
 
-    assert rxns.get_products(0) == [(1, "B")]
-    assert rxns.get_products_formula(0) == "B"
-
-    assert np.allclose(rxns.get_forward_rate(0), 3.)
-    assert np.allclose(rxns.get_reverse_rate(0),  2.)
+    r_defn = rxns.reaction_defn_list[0]
+    assert type(r_defn) == ReactionDefinition
+    assert r_defn.id == 0
+    assert r_defn.stoichiometry == Stoichiometry({"A": -1, "B": 1}, species_registry=species_registry)
 
     assert rxns.active_chemicals == {"A", "B"}
-    #assert rxns.active_enzymes == set()
+
+    expected_kinetics = {'kF': 3, 'kR': 2, 'K_c': 1.5, 'reversible': True}
+    # Note:  K derived as:  3/2
+    assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
+    assert r.model.derived_pars == {'K_c', 'reversible'}
+
+    expected_thermo = {'K_standard':  1.5}
+    # Note:  K_standard derived from kinetics data
+    assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
+    assert r_defn.thermodynamics.derived_pars == {"K_standard"}
 
 
-    # Another reaction (reaction 1):  2 B <-> 5 C     ('ReactionGeneric')
-    rxns.add_reaction(reactants=[(2, "B")], products=[(5, "C")], kF=9., kR=7.)
-
+    # Another reaction (reaction 1):  2 B <-> 5 C
+    result = rxns.add_reaction(reactants=[(2, "B")], products=[(5, "C")],
+                              reaction_model="custom",
+                              kinetic_parameters={"kF": 9., "kR": 7.})
+    assert result == 1
     assert rxns.number_of_reactions() == 2
-
-    r = rxns.get_reaction(0)
-    assert type(r) == ReactionUnimolecular
-    assert np.allclose(r.kF , 3.)
-    assert np.allclose(r.kR , 2.)
-    assert np.allclose(r.K , 3./2.)
-    assert r.reactant == "A"
-    assert r.product ==  "B"
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert r.delta_G is None
-
-    r = rxns.get_reaction(1)
-    assert type(r) == ReactionGeneric
-    assert np.allclose(r.kF , 9.)
-    assert np.allclose(r.kR , 7.)
-    assert np.allclose(r.K , 9./7.)
-    assert r.reactants == [(2, "B")]
-    assert r.products == [(5, "C")]
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert r.delta_G is None
+    assert len(rxns.reaction_defn_list) == 2
 
     assert rxns.active_chemicals == {"A", "B", "C"}
-    #assert rxns.active_enzymes == set()
+
+    assert rxns.get_reaction(0) == r
+    assert rxns.reaction_defn_list[0] == r_defn
+
+    r_1 = rxns.get_reaction(1)
+    r_defn_1 = rxns.reaction_defn_list[1]
+
+    assert r_1.stoichiometry == Stoichiometry({"B": -2, "C": 5}, species_registry=species_registry)
+    assert r_defn_1.stoichiometry == Stoichiometry({"B": -2, "C": 5}, species_registry=species_registry)
+
+    expected_kinetics = {'kF': 9, 'kR': 7, 'K_c': 1.285714285714, 'reversible': True, 'rate_function': None}
+    # Note:  K derived as:  9/7
+    assert compare_dicts(r_1.get_kinetic_parameters(), expected_kinetics)
+    assert r.model.derived_pars == {'K_c', 'reversible'}
+
+    expected_thermo = {'K_standard':  1.285714285714}
+    # Note:  K_standard derived from kinetics data
+    assert compare_dicts(r_defn_1.thermodynamics.to_dict(), expected_thermo)
+    assert r_defn_1.thermodynamics.derived_pars == {"K_standard"}
 
 
     # Add another reaction (reaction index 2) : 2 D <-> C  ('ReactionSynthesis')
     # This time, specify the temperature
-    rxns.add_reaction(reactants=[(2, "D")], products=[(1, "C")],
-                      kF=11., kR=13., temp=200)
+    result = rxns.add_reaction(reactants=[(2, "D")], products=[(1, "C")],
+                               reaction_model="mass action",
+                               kinetic_parameters={"kF": 11., "kR": 13.},
+                               thermodynamic_parameters={"temp": 200})
+    assert result == 2
     assert rxns.number_of_reactions() == 3
 
-    r = rxns.get_reaction(2)
-    assert type(r) == ReactionSynthesis
-    assert np.allclose(r.kF , 11.)
-    assert np.allclose(r.kR , 13.)
-    assert np.allclose(r.K , 11./13.)
-    assert r.reactant_1 == "D"
-    assert r.reactant_2 == "D"
-    assert r.product == "C"
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert np.allclose(r.delta_G, 0.2777928942715384)   # - RT log(K)
-
     assert rxns.active_chemicals == {"A", "B", "C", "D"}
-    #assert rxns.active_enzymes == set()
+
+    r_2 = rxns.get_reaction(2)
+    r_defn_2 = rxns.reaction_defn_list[2]
+
+    assert r_2.stoichiometry == Stoichiometry({"D": -2, "C": 1}, species_registry=species_registry)
+    assert r_defn_2.stoichiometry == Stoichiometry({"D": -2, "C": 1}, species_registry=species_registry)
+
+    expected_kinetics = {'kF': 11, 'kR': 13, 'K_c': 0.84615384615, 'reversible': True}
+    # Note:  K derived as:  11/13
+    assert compare_dicts(r_2.get_kinetic_parameters(), expected_kinetics)
+    assert r_2.model.derived_pars == {'K_c', 'reversible'}
+
+    expected_thermo = {'K_standard':  0.84615384615, 'delta_G': 0.2777929884283404, 'temp': 200}
+    # Note:  K_standard derived from kinetics data ;  delta_G derived from K_standard and temp : - RT log(K)
+    assert compare_dicts(r_defn_2.thermodynamics.to_dict(), expected_thermo)
+    assert r_defn_2.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
 
-    # Add a multi-term reaction (reaction index 3):  A + 2B <-> 3C + D  ('ReactionGeneric')
-    rxns.add_reaction(reactants=["A", (2, "B")], products=[(3, "C"), "D"],
-                      kF=5., kR=1., temp=200)
+    # Add a multi-term reaction (reaction index 3):  A + 2B <-> 3C + D
+    result = rxns.add_reaction(reactants=["A", (2, "B")], products=[(3, "C"), "D"],
+                               reaction_model="custom",
+                               kinetic_parameters={"kF": 5., "kR": 1.},
+                               thermodynamic_parameters={"temp": 200})
+
+    assert result == 3
     assert rxns.number_of_reactions() == 4
 
-    r = rxns.get_reaction(3)
-    assert type(r) == ReactionGeneric
-    assert np.allclose(r.kF , 5.)
-    assert np.allclose(r.kR , 1.)
-    assert np.allclose(r.K , 5./1.)
-    assert r.reactants == [(1, "A"), (2, "B")]
-    assert r.products == [(3, "C"), (1, "D")]
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert np.allclose(r.delta_G, -2.676321364705849)   # - RT log(K)
-
-    assert rxns.active_chemicals == {"A", "B", "C", "D"}
-    #assert rxns.active_enzymes == set()
-
-
-    # Check the descriptions we has so far
-    rxn_info = rxns.multiple_reactions_describe()
-    assert rxn_info[0] == '0: A <-> B  Elementary Unimolecular reaction  (kF = 3 | kR = 2 | K = 1.5)'
-    assert rxn_info[1] == '1: 2 B <-> 5 C  (kF = 9 | kR = 7 | K = 1.2857) | Kinetic rate function : `compute_rate_mass_action_kinetics()`'
-    assert rxn_info[2] == '2: 2 D  <-> C  Elementary Synthesis reaction  (kF = 11 | kR = 13 | delta_G = 0.27779 kJ/mol | K = 0.84615 | Temp = -73.15 C)'
-    assert rxn_info[3] == '3: A + 2 B <-> 3 C + D  (kF = 5 | kR = 1 | delta_G = -2.6763 kJ/mol | K = 5 | Temp = -73.15 C) | Kinetic rate function : `compute_rate_mass_action_kinetics()`'
-
-
-    # Add another reaction (reaction index 4), this time with thermodynamic data;
-    # the reverse reaction rate will get computed from the thermodynamic data
-    rxns.add_reaction(reactants=["A"], products=[(2, "B")], kF=10.,
-                      delta_H=0.005, delta_S=0.4, temp=200)      # A <-> 2 B     ('ReactionDecomposition')
-    assert rxns.number_of_reactions() == 5
-
-    r = rxns.get_reaction(4)
-    assert type(r) == ReactionDecomposition
-    assert r.reactant == "A"
-    assert r.product_1 == "B"
-    assert r.product_2 == "B"
-    assert np.allclose(r.delta_H, 0.005)
-    assert np.allclose(r.delta_S, 0.4)
-    assert np.allclose(r.delta_G, -0.075)           # In kJ/mol :  0.005 - 200 * 0.4/1000
-    assert np.allclose(r.K , 1.0461347154679432)    # exp(75/(8.3144598 * 200))
-    assert np.allclose(r.kF , 10.)
-    assert np.allclose(r.kR , 9.558998331803693)    # 10. / 1.0461347154679432
-
     assert rxns.active_chemicals == {"A", "B", "C", "D"}
 
+    r_3 = rxns.get_reaction(3)
+    assert r_3.stoichiometry == Stoichiometry({"A": -1, "B": -2, "C": 3, "D": 1}, species_registry=species_registry)
 
-    # Add another reaction (reaction index 5)
-    i = rxns.add_reaction(reactants=[(2, "B"), "F"], products=[(3, "A")])   # 2 B + F = 3 A     ('ReactionGeneric')
-    assert rxns.number_of_reactions() == 6
-    assert rxns.active_chemicals == {"A", "B", "C", "D", "F"}
 
-    r = rxns.get_reaction(i)
-    assert type(r) == ReactionGeneric
+    # Check the reactions we have added
+    assert rxns.single_reaction_describe(0, detail="minimal") == 'A <-> B'
+    assert rxns.single_reaction_describe(1, detail="minimal") == '2 B <-> 5 C'
+    assert rxns.single_reaction_describe(2, detail="minimal") == '2 D <-> C'
+    assert rxns.single_reaction_describe(3, detail="minimal") == 'A + 2 B <-> 3 C + D'
 
 
 
 def test_add_elementary_reaction():
-    chem_data = SpeciesRegistry(id=["A", "B", "C"])
+    chem_data = SpeciesRegistry(ids=["A", "B", "C"])
     rxns = ReactionRegistry(chem_data)
 
+    assert rxns.number_of_reactions() == 0
+
     i = rxns.add_elementary_reaction(reactants="A", products="B")
-    assert type(rxns.get_reaction(i)) == ReactionUnimolecular
+    assert i == 0
+    assert rxns.number_of_reactions() == 1
+    assert type(rxns.reaction_defn_list[i] is ReactionDefinition)
+    assert rxns.reaction_defn_list[i].id == 0
+    assert rxns.reaction_defn_list[i].reaction_category == "Unimolecular rearrangement/isomerization"
+    assert type(rxns.reaction_list[i] is SimulationReaction)
 
     i = rxns.add_elementary_reaction(reactants=["A", "B"], products="C")
-    assert type(rxns.get_reaction(i)) == ReactionSynthesis
+    assert i == 1
+    assert rxns.number_of_reactions() == 2
+    assert type(rxns.reaction_defn_list[i] is ReactionDefinition)
+    assert rxns.reaction_defn_list[i].id == 1
+    assert rxns.reaction_defn_list[i].reaction_category == "Bimolecular synthesis"
+    assert type(rxns.reaction_list[i] is SimulationReaction)
 
     i = rxns.add_elementary_reaction(reactants=["A", "A"], products=["B"])
-    assert type(rxns.get_reaction(i)) == ReactionSynthesis
+    assert i == 2
+    assert rxns.reaction_defn_list[i].id == 2
+    assert rxns.reaction_defn_list[i].reaction_category == "Bimolecular synthesis"
 
     i = rxns.add_elementary_reaction(reactants="A", products=["B", "C"])
-    assert type(rxns.get_reaction(i)) == ReactionDecomposition
+    assert i == 3
+    assert rxns.reaction_defn_list[i].id == 3
+    assert rxns.reaction_defn_list[i].reaction_category == "Unimolecular decomposition"
 
     with pytest.raises(Exception):
         rxns.add_elementary_reaction(reactants=["A", "A"], products=["B", "C"])
@@ -355,46 +326,71 @@ def test_add_elementary_reaction():
 
 
 def test_register_reaction():
-    chem_data = SpeciesRegistry()
-    rxns = ReactionRegistry(chem_data)
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
 
-    r_uni_AB = ReactionUnimolecular(reactant="A", product="B",
-                                    kF=11., kR=13., temp=200)
+    # A -> B
+    r_uni_AB = ReactionDefinition(reactants="A", products="B",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 11., "kR":13.},
+                                  thermodynamic_parameters={"temp": 200})
     rxns.register_reaction(r_uni_AB)
 
     assert rxns.number_of_reactions() == 1
 
     r = rxns.get_reaction(0)        # Get the 0-th (and only so far) reaction
-    assert r == r_uni_AB
-    assert r.reactant == "A"
-    assert r.product == "B"
-    assert np.allclose(r.kF, 11.)
-    assert np.allclose(r.kR, 13.)
-    assert np.allclose(r.K , 11./13.)
-    assert r.delta_H is None
-    assert r.delta_S is None
-    assert np.allclose(r.delta_G, 0.2777928942715384)   # - RT log(K)   , in kJ/mol
+    assert type(r) == SimulationReaction
+    assert r.stoichiometry == Stoichiometry({"A": -1, "B": 1}, species_registry=species_registry)
+
+    r_defn = rxns.reaction_defn_list[0]
+    assert type(r_defn) == ReactionDefinition
+    assert r_defn == r_uni_AB
+    assert r_defn.id == 0
+
     assert rxns.active_chemicals == {"A", "B"}
 
+    expected_thermo = {'K_standard': 0.8461538461538461, 'delta_G': 0.2777929884283404, 'temp': 200}
+    # Note:  K_standard derived from kinetics data  ;  delta_G derived as:  - RT log(K)   , in kJ/mol
+    assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
+    assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
 
-    r_uni_CD = ReactionUnimolecular(reactant="C", product="D",
-                                    kF=10., delta_H=0.005, delta_S=0.4, temp=200)
+    expected_kinetics = {'kF': 11.0, 'kR': 13.0, 'K_c': 0.8461538461538461, 'reversible': True}
+    # Note:  K_c derived as:  11. / 13.
+    assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
+    assert r.model.derived_pars == {'K_c', 'reversible'}
+
+
+    # C -> D
+    r_uni_CD = ReactionDefinition(reactants="C", products="D",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action",
+                                  kinetic_parameters={"kF": 10.},
+                                  thermodynamic_parameters={"delta_H": 0.005, "delta_S": 0.4, "temp": 200})
     rxns.register_reaction(r_uni_CD)
 
     assert rxns.number_of_reactions() == 2
 
-    r = rxns.get_reaction(1)
-    assert r == r_uni_CD
+    r = rxns.get_reaction(1)        # Get the 0-th (and only so far) reaction
+    assert type(r) == SimulationReaction
+    assert r.stoichiometry == Stoichiometry({"C": -1, "D": 1}, species_registry=species_registry)
 
-    assert r.reactant == "C"
-    assert r.product == "D"
-    assert np.allclose(r.kF, 10.)                   # The given value
-    assert np.allclose(r.delta_H, 0.005)
-    assert np.allclose(r.delta_S, 0.4)
-    assert np.allclose(r.delta_G, -0.075)           # In kJ/mol :  0.005 - 200 * 0.4/1000
-    assert np.allclose(r.K , 1.0461347154679432)    # exp(75/(8.3144598 * 200))
-    assert np.allclose(r.kR, 9.558998331803693)     # 10. / 1.0461347154679432
+    r_defn = rxns.reaction_defn_list[1]
+    assert type(r_defn) == ReactionDefinition
+    assert r_defn == r_uni_CD
+    assert r_defn.id == 1
+
     assert rxns.active_chemicals == {"A", "B", "C", "D"}
+
+    expected_thermo = {"K_standard": 1.0461346994754837, "delta_G": -0.075, "temp": 200, "delta_H": 0.005, "delta_S": 0.4}
+    # Note -  K_standard derived as: exp(75/(8.3144598 * 200))  ;  delta_G derived as: 0.005 - 200 * 0.4/1000 , in kJ/mol
+    assert compare_dicts(r_defn.thermodynamics.to_dict(), expected_thermo)
+    assert r_defn.thermodynamics.derived_pars == {"K_standard", "delta_G"}
+
+    expected_kinetics = {'kF': 10, 'kR': 9.558998477933914, 'K_c': 1.0461346994754837, 'reversible': True}
+    # Note -  K_c derived from thermodynamics;   kR derived from: 10. / 1.0461347154679432
+    assert compare_dicts(r.get_kinetic_parameters(), expected_kinetics)
+    assert r.model.derived_pars == {'K_c', 'kR', 'reversible'}
 
 
 
@@ -403,93 +399,192 @@ def test_clear_reactions_data():
 
 
 
-def test_determine_reaction_rate_ReactionGeneric():
-    # Reaction A <-> B
-    rxn = ReactionGeneric(reactants="A", products="B",
-                          kF=20., kR=2., reversible=True)
-    rxn.set_rate_function(ReactionKinetics.compute_rate_mass_action_kinetics)  # "standard rate law"
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
-    assert np.allclose(result, 20. * 5. - 2. * 8.)  # 84.0
+def test_get_stoichiometric_matrix_single_reaction_1():
+    index_map = SpeciesIndexMap(species_ids=["A", "B"])
 
-    rxn.kR = 0
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
 
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
-    assert np.allclose(result, 20. * 5.)            # 100.0
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
+    assert rxns.number_of_reactions() == 1
 
-
-    # Switch to using the following test function for the reaction rate
-    def my_rate_law_1(reactant_terms :[(int, str)], product_terms :[(int, str)],
-                      kF :float, kR :float,
-                      conc_dict :dict) -> float:
-        return 1234.
+    mat = rxns.get_stoichiometric_matrix(index_map)
+    assert mat.shape == (2, 1)
+    expected = [ [-1], [1] ]
+    assert np.array_equal(mat, expected)
 
 
-    rxn.set_rate_function(my_rate_law_1)
+def test_get_stoichiometric_matrix_single_reaction_2():
 
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
-    assert np.allclose(result, 1234.)
+    # Deliberately reverse the alphabetical ordering
+    # This verifies that the matrix respects the index map rather than imposing its own ordering
+    index_map = SpeciesIndexMap(species_ids=["B", "A"])
 
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
 
+    rxns.add_reaction(
+        reactants="A",
+        products="B",
+        reaction_model="mass action"
+    )
 
-    # Reaction 5A <-> 2B , hypothetically with 1st-order kinetics in both directions.
-    rxn = ReactionGeneric(reactants=[(5, "A")], products=[(2, "B")],
-                          kF=20., kR=2.)
+    assert rxns.number_of_reactions() == 1
 
-    rxn.set_rate_function(ReactionKinetics.compute_rate_first_order)
+    mat = rxns.get_stoichiometric_matrix(index_map)
 
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
+    assert mat.shape == (2, 1)
+    assert mat.dtype == int
 
-    assert np.allclose(result, 20. * 5. - 2. * 8.)      # 84.0
+    # Row order: B, A
+    expected = np.array([
+        [ 1],
+        [-1]
+    ])
 
-
-
-    # Reaction  2A <-> B , with 2nd-ORDER kinetics in the forward direction
-    rxn = ReactionGeneric(reactants=[(2, "A")], products="B",
-                          kF=5., kR=2., reversible=True)
-    rxn.set_rate_function(ReactionKinetics.compute_rate_mass_action_kinetics)  # "standard rate law"
-    result = rxn.determine_reaction_rate(conc_dict={"A": 4.5, "B": 6.})
-    assert np.allclose(result, 5. * 4.5 **2 - 2. * 6.)  # 89.25
-
-    rxn.kR = 0
-    result = rxn.determine_reaction_rate(conc_dict={"A": 4.5, "B": 6.})
-    assert np.allclose(result, 5. * 4.5 **2)            # 101.25
-
-    rxn.kR = 2.
-    rxn.kF = 3.
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8.})
-    assert np.allclose(result, 59.)
+    assert np.array_equal(mat, expected)
 
 
-    # Reaction  B <-> 2C , with 2nd-ORDER kinetics in the reverse direction
-    rxn = ReactionGeneric(reactants="B", products=[(2, "C")], kF=4., kR=2.)
-    rxn.set_rate_function(ReactionKinetics.compute_rate_mass_action_kinetics)  # "standard rate law"
-    result = rxn.determine_reaction_rate(conc_dict={"B": 5., "C": 4})
-    assert np.allclose(result, 4. * 5. - 2. * 4. **2)           # -12.0
+def test_get_stoichiometric_matrix_multiple_reactions():
+    # Multiple reactions, coefficients, and uninvolved species
+    # This tests all three dimensions of the matrix construction:
+    #           - Correct signed coefficients.
+    #           - Correct reaction-column ordering.
+    #           - Zero rows for species that aren't involved.
+    index_map = SpeciesIndexMap(
+        species_ids=["C", "A", "D", "B"]
+    )
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    # Reaction 0: 2 A + B -> 3 C
+    rxns.add_reaction(
+        reactants=[(2, "A"), "B"],
+        products=[(3, "C")],
+        reaction_model="mass action"
+    )
+
+    # Reaction 1: C -> A + B
+    rxns.add_reaction(
+        reactants="C",
+        products=["A", "B"],
+        reaction_model="mass action"
+    )
+
+    assert rxns.number_of_reactions() == 2
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (4, 2)
+
+    # Row order: C, A, D, B
+    # Column order: reaction 0, reaction 1
+    expected = np.array([
+        [ 3, -1],       # C
+        [-2,  1],       # A
+        [ 0,  0],       # D (uninvolved)
+        [-1,  1]        # B
+    ])
+
+    assert np.array_equal(mat, expected)
 
 
-    # Reaction 2B <-> 3C , hypothetically with 1st-order kinetics in both directions
-    rxn = ReactionGeneric(reactants=[(2, "B")], products=[(3, "C")],
-                          kF=10., kR=25.)
-    rxn.set_rate_function(ReactionKinetics.compute_rate_first_order)
-    result = rxn.determine_reaction_rate(conc_dict={"B": 8., "C": 15.})
-    assert np.allclose(result,  10. * 8. - 25. * 15.)   # -295.0
+def test_get_stoichiometric_matrix_no_reactions_with_species():
+    # Empty registry, with existing mapped species
+    index_map = SpeciesIndexMap(species_ids=["A", "B", "C"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (3, 0)
+    assert mat.dtype == int
 
 
-    # Reaction 2A + 5B <-> 4C + 3D , hypothetically with 1st-order kinetics for each species
-    rxn = ReactionGeneric(reactants=[(2, "A") , (5, "B")],
-                          products=[(4, "C") , (3, "D")],
-                          kF=5., kR=2.)
-    rxn.set_rate_function(ReactionKinetics.compute_rate_first_order)
-    result = rxn.determine_reaction_rate(conc_dict={"A": 3.5, "B": 9., "C": 11., "D": 7.})
-    assert np.allclose(result,  5. * 3.5 * 9. - 2. * 11. * 7.)  # 3.5
+def test_get_stoichiometric_matrix_completely_empty():
+    # Empty registry and empty SpeciesIndexMap
+    index_map = SpeciesIndexMap()
 
-    result = rxn.determine_reaction_rate(conc_dict={"A": 5., "B": 8., "C": 15., "D": 7.})
-    assert np.allclose(result,  -10.)
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    assert mat.shape == (0, 0)
+    assert mat.dtype == int
+
+
+def test_get_stoichiometric_matrix_missing_species():
+    # Reaction references a species absent from the map
+
+    # B is deliberately omitted
+    index_map = SpeciesIndexMap(species_ids=["A"])
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(
+        reactants="A",
+        products="B",
+        reaction_model="mass action"
+    )
+
+    with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
+        rxns.get_stoichiometric_matrix(index_map)
+
+
+def test_get_stoichiometric_matrix_excludes_catalysts():
+    # A + E -> B + E
+    # Michaelis-Menten kinetics, with enzyme E acting as a catalyst
+
+    # NOTE: the stoichiometric matrix describes net concentration changes,
+    # not every species participating in the kinetic law.
+
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry)
+
+    rxns.add_reaction(
+        reactants=["A", "E"],
+        products=["B", "E"],
+        reaction_model="michaelis menten",
+        kinetic_parameters={"kM": 2.0, "kcat": 3.0}
+    )
+
+    # First, omit E from the SpeciesIndexMap.
+    # It isn't needed to construct the net stoichiometric matrix.
+    index_map = SpeciesIndexMap(species_ids=["A", "B"])
+
+    mat = rxns.get_stoichiometric_matrix(index_map)
+
+    expected = np.array([
+        [-1],
+        [ 1]
+    ])
+
+    assert np.array_equal(mat, expected)
+
+
+    # Now include E in the map.
+    # Its corresponding row should contain only zeros.
+    index_map_with_E = SpeciesIndexMap(species_ids=["A", "E", "B"])
+
+    mat_with_E = rxns.get_stoichiometric_matrix(index_map_with_E)
+
+    expected_with_E = np.array([
+        [-1],
+        [ 0],
+        [ 1]
+    ])
+
+    assert np.array_equal(mat_with_E, expected_with_E)
 
 
 
 
-#################  TO DESCRIBE THE DATA  #################
+
+#######################  TO DESCRIBE THE DATA  #######################
 
 def test_multiple_reactions_describe():
     pass   # TODO
@@ -500,72 +595,27 @@ def test_single_reaction_describe():
 
 
 def test_labels_of_active_chemicals():
-    chem_data = SpeciesRegistry(id=['A', 'B', 'C', 'X', 'Y'])
+    chem_data = SpeciesRegistry(ids=['A', 'B', 'C', 'X', 'Y'])
     rxns = ReactionRegistry(chem_data)
 
-    assert rxns.labels_of_active_chemicals() == []   # No reactions yet
+    assert rxns.get_species_in_any_reaction() == []   # No reactions yet
 
-    rxns.add_reaction(reactants="A", products="B")
-    assert set(rxns.labels_of_active_chemicals()) == {"A", "B"}
-    assert rxns.labels_of_active_chemicals(sort_by_index=True) == ["A", "B"]
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action")
+    assert set(rxns.get_species_in_any_reaction()) == {"A", "B"}
+    assert rxns.get_species_in_any_reaction(sort=True) == ["A", "B"]
 
-    rxns.add_reaction(reactants=["B", "X"], products=["C", "X"])
-    assert set(rxns.labels_of_active_chemicals()) == {"A", "B", "C", "X"}
-    assert rxns.labels_of_active_chemicals(sort_by_index=True) == ["A", "B", "C", "X"]
+    rxns.add_reaction(reactants=["B", "X"], products=["C", "X"], reaction_model="mass action")
+    assert set(rxns.get_species_in_any_reaction()) == {"A", "B", "C", "X"}
+    assert rxns.get_species_in_any_reaction(sort=True) == ["A", "B", "C", "X"]
 
-    rxns.add_reaction(reactants="X", products="Y")
-    assert set(rxns.labels_of_active_chemicals()) == {"A", "B", "C", "X", "Y"}
-    assert rxns.labels_of_active_chemicals(sort_by_index=True) == ["A", "B", "C", "X", "Y"]
+    rxns.add_reaction(reactants="X", products="Y", reaction_model="mass action")
+    assert set(rxns.get_species_in_any_reaction()) == {"A", "B", "C", "X", "Y"}
+    assert rxns.get_species_in_any_reaction(sort=True) == ["A", "B", "C", "X", "Y"]
 
-    rxns.add_reaction(reactants=["A", "B", "Z"], products=["C", "Z"])
-    assert set(rxns.labels_of_active_chemicals()) == {"A", "B", "C", "X", "Y", "Z"}
-    assert rxns.labels_of_active_chemicals(sort_by_index=True) == ["A", "B", "C", "X", "Y", "Z"]
+    rxns.add_reaction(reactants=["A", "B", "Z"], products=["C", "Z"], reaction_model="mass action")
+    assert set(rxns.get_species_in_any_reaction()) == {"A", "B", "C", "X", "Y", "Z"}
+    assert rxns.get_species_in_any_reaction(sort=True) == ["A", "B", "C", "X", "Y", "Z"]
 
-
-
-def test_indexes_of_active_chemicals():
-    chem_data = SpeciesRegistry(id=['Y', 'X', 'C', 'B', 'A'])
-    rxns = ReactionRegistry(chem_data)
-
-    assert rxns.indexes_of_active_chemicals() == []                 # No reactions yet
-
-    rxns.add_reaction(reactants="A", products="B")
-    assert rxns.indexes_of_active_chemicals() == [3, 4]             # ["A", "B"]
-
-    rxns.add_reaction(reactants=["B", "X"], products=["C", "X"])
-    assert rxns.indexes_of_active_chemicals() == [1, 2, 3, 4]          # ["X", "A", "B", "C"]
-
-    rxns.add_reaction(reactants="X", products="Y")
-    assert rxns.indexes_of_active_chemicals() == [0, 1, 2, 3, 4]    # All
-
-    rxns.add_reaction(reactants=["A", "B", "Z"], products=["C", "Z"])
-    assert rxns.indexes_of_active_chemicals() == [0, 1, 2, 3, 4, 5]    # All
-
-
-
-def test__parse_reaction_term():
-    rxn = ReactionRegistry(species_data=SpeciesRegistry())     # Won't actually use the reactants/products
-
-    with pytest.raises(Exception):
-        rxn._parse_reaction_term(5)    # The argument is not a string nor a tuple nor a list
-
-    assert rxn._parse_reaction_term("F") == (1, "F")
-
-
-    with pytest.raises(Exception):
-        rxn._parse_reaction_term( (2, 5) )   # The last item in the pair is not a string
-
-    assert rxn._parse_reaction_term( (2, "F") ) == (2, "F")    # order defaults to stoichiometry
-    assert rxn._parse_reaction_term( [2, "F"] ) == (2, "F")
-
-    with pytest.raises(Exception):
-        rxn._parse_reaction_term( (2, 5) )   # The mid-item in the triplet is not a string
-
-    assert rxn._parse_reaction_term( (2, "F") ) == (2, "F")
-    assert rxn._parse_reaction_term( [2, "F"] ) == (2, "F")
-
-    with pytest.raises(Exception):
-        rxn._parse_reaction_term( (3, "F", 2, 123) )     # Extra element in tuple
 
 
 
@@ -576,17 +626,19 @@ def test__parse_reaction_term():
 
 def test_prepare_graph_network():
     # Set up an A <-> B reaction
-    chem_data = SpeciesRegistry(id=["A", "B"])
+    chem_data = SpeciesRegistry(ids=["A", "B"])
     rxns = ReactionRegistry(chem_data)
 
-    rxns.add_reaction(reactants="A", products="B", kF=3., kR=2., temp=298.15)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action",
+                      kinetic_parameters={"kF": 3., "kR": 2.},
+                      thermodynamic_parameters={"temp": 298.15})
 
     graph_data = rxns.prepare_graph_network()
 
     expected_nodes = [{'name': 'A', 'id': 'C-0', '_node_labels': ['Chemical']},
                       {'name': 'B', 'id': 'C-1', '_node_labels': ['Chemical']},
-                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'delta_G': '-1.00513', 'K': '1.5', 'id': 'RXN-0',
-                       '_node_labels': ['Reaction'], 'formula': 'A <-> B'}
+                      {'name': 'RXN', 'kF': '3', 'kR': '2', 'K_c': '1.5', 'delta_G': '-1.00513', 'K_standard': '1.5', 'temp': '298.15', 'id': 'RXN-0',
+                       'reversible': 'True', 'reaction_model': 'mass action', '_node_labels': ['Reaction'], 'formula': 'A <-> B'}
                       ]     # Note: 'diff_rate': None   is NOT included
 
     expected_edges = [

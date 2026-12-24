@@ -53,7 +53,7 @@ check_version(LIFE123_VERSION)
 # We'll be considering just 1 chemical species, "A"
 diffusion_rate = 10.
 
-chem_data = SpeciesRegistry(diffusion_rate=diffusion_rate, id="A")
+chem_data = SpeciesRegistry(diffusion_rate=diffusion_rate, ids="A")
 
 # %%
 
@@ -71,7 +71,7 @@ algorithm = None  # "Explicit, with 3+1 stencil"
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -159,7 +159,7 @@ n_bins = 100          # Reducing the spatial resolution
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -219,7 +219,7 @@ n_bins = 900          # Increasing the spatial resolution (from the baseline of 
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -280,7 +280,7 @@ delta_t = 0.02        # Reducing the time resolution (from baselin 0.01)
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -340,7 +340,7 @@ delta_t = 0.005        # Increasing the time resolution (from baselin 0.01)
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -401,7 +401,7 @@ delta_t = 0.01        # Reducing the baseline time resolution
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)
@@ -460,7 +460,7 @@ Numerical.compare_vectors(lhs, rhs, trim_edges=2)  # Euclidean distance, ignorin
 
 # %%
 # Initialize the system
-bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
 # Initialize the concentrations to 2 superposed sine waves
 bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=10, bias=50)

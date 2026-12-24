@@ -14,8 +14,8 @@
 # ---
 
 # %% [markdown]
-# ### `A` down-regulates `B` , by being the *limiting reagent* in reaction `A + 2 B <-> Y` (mostly forward)
-# 1st-order kinetics.   
+# ### `A` down-regulates `B` , by being the *limiting reagent* in reaction `A + 2 B <-> Y` 
+# HYPOTHETICAL 1st-order kinetics in all species.   
 # If [A] is low and [B] is high, then [B] remains high.  
 # If [A] goes high, [B] goes low.  
 # However, at that point, `A` can no longer bring `B` up to any substantial extent.
@@ -28,11 +28,12 @@
 # ### TAGS :  "reactions 1D"
 
 # %%
-LAST_REVISED = "May 4, 2025"
-LIFE123_VERSION = "1.0.0rc3"        # Library version this experiment is based on
+LAST_REVISED = "Dec. 22, 2026"
+LIFE123_VERSION = "1.0.0rc9"      # Library version this experiment is based on
 
 # %%
-#import set_path                    # Using MyBinder?  Uncomment this before running the next cell!
+#import set_path            # Using MyBinder?  Uncomment this before running the next cell!
+                            # Importing this module will add the project's home directory to sys.path
 
 # %%
 #import sys, os
@@ -40,9 +41,7 @@ LIFE123_VERSION = "1.0.0rc3"        # Library version this experiment is based o
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
 # NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path
 
-from experiments.get_notebook_info import get_notebook_basename
-
-from life123 import SpeciesRegistry, UniformCompartment, BioSim1D, GraphicLog, check_version
+from life123 import check_version, SpeciesRegistry, ReactionSimulator, BioSim1D, Custom_Model
 
 # %%
 check_version(LIFE123_VERSION)
@@ -50,32 +49,22 @@ check_version(LIFE123_VERSION)
 # %%
 
 # %%
-# Initialize the HTML logging
-log_file = get_notebook_basename() + ".log.htm"    # Use the notebook base filename for the log file
-
-# Set up the use of some specified graphic (Vue) components
-GraphicLog.config(filename=log_file,
-                  components=["vue_cytoscape_2"],
-                  extra_js="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.21.2/cytoscape.umd.js")
-
-# %%
 # Initialize the system.  NOTE: Diffusion not applicable (just 1 bin)
-chem_data = SpeciesRegistry(id=["A", "B", "Y"], plot_color=['red', 'darkorange', 'green'])
+chem_data = SpeciesRegistry(ids=["A", "B", "Y"], 
+                            plot_color=['red', 'darkorange', 'green'])
 
-uc = UniformCompartment(species_data=chem_data)
+sim = ReactionSimulator(species_registry=chem_data)
 
 
-# Reaction A + 2 B <-> Y , with 1st-order kinetics for all chemical species
-uc.add_reaction(reactants=["A", (2, "B", 1)], products="Y",
-                forward_rate=8., reverse_rate=2.)
+# Reaction A + 2 B <-> Y , with 1st-order kinetics for all species
+sim.add_reaction(reactants=["A", (2, "B")], products="Y",
+                 reaction_model="custom",
+                 kinetic_parameters={"kF": 8., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
 
-uc.describe_reactions()
-
-# Send the plot of the reaction network to the HTML log file
-uc.plot_reaction_network("vue_cytoscape_2")
+sim.describe_reactions()
 
 # %%
-bio = BioSim1D(n_bins=1, reaction_handler=uc)
+bio = BioSim1D(n_bins=1, reaction_simulator=sim)
 
 bio.set_uniform_concentration(chem_label="A", conc=5.)     # Scarce
 bio.set_uniform_concentration(chem_label="B", conc=100.)   # Plentiful
@@ -86,7 +75,7 @@ bio.describe_state()
 # %%
 
 # %%
-# Let's enable history - by default for all chemicals and all bins (we're only using one)
+# Let's enable history - by default for all species and all bins (we're only using one)
 bio.enable_history(take_snapshot=True, caption="Initial setup")
 
 # %%
@@ -108,12 +97,7 @@ bio.get_bin_history(bin_address=0)
 # A, as the scarse limiting reagent, stops the reaction.  
 # When A is low, B is also low.
 
-# %% [markdown]
-# ### <a name="sec_equilibrium"></a>Equilibrium
-
 # %%
-# Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
 
 # %% [markdown]
 # ## Plots of changes of concentration with time
@@ -125,7 +109,7 @@ bio.plot_history_single_bin(bin_address=0,
 # %%
 
 # %% [markdown]
-# # Now, let's suddenly increase [A]
+# # PART 2. Now, let's suddenly increase [A]
 
 # %%
 bio.set_bin_conc(bin_address=0, chem_index=0, conc=40.)
@@ -150,10 +134,6 @@ bio.describe_state()
 bio.get_bin_history(bin_address=0)
 
 # %%
-# Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0), tolerance=7)
-
-# %%
 bio.plot_history_single_bin(bin_address=0, 
                             title="Reaction A + 2 B <-> Y . Concentrations at bin 0")
 
@@ -164,7 +144,7 @@ bio.plot_history_single_bin(bin_address=0,
 # %%
 
 # %% [markdown]
-# # Let's again suddenly increase [A]
+# # PART 3. Let's again suddenly increase [A]
 
 # %%
 bio.set_bin_conc(bin_address=0, chem_index=0, conc=30.)
@@ -187,10 +167,6 @@ bio.describe_state()
 bio.get_bin_history(bin_address=0)
 
 # %%
-# Verify that the reaction has reached equilibrium
-bio.reaction_dynamics.is_in_equilibrium(conc=bio.bin_snapshot(bin_address = 0))
-
-# %%
 bio.plot_history_single_bin(bin_address=0, 
                             title="Reaction A + 2 B <-> Y . Concentrations at bin 0")
 
@@ -200,6 +176,6 @@ bio.plot_history_single_bin(bin_address=0,
 # Note: `A` can down-regulate `B`, but it cannot bring it up.
 
 # %% [markdown]
-# # For additional exploration, see the experiment "reactions_single_compartment/down_regulate_2"
+# ## For additional exploration, see the experiment `reactions_single_compartment/down_regulate_2`
 
 # %%

@@ -43,13 +43,13 @@ check_version(LIFE123_VERSION)
 # ## Prepare the initial system
 
 # %%
-chem_data = SpeciesRegistry(id="A", diffusion_rate=0.1)
+chem_data = SpeciesRegistry(ids="A", diffusion_rate=0.1)
 
 conc_list=[10,13,17,21,25,28,30,38,42,55,65,47,35,32,27,23,20,17,14,8,3,10,16,18,
            20,25,30,35,40,65,85,115,150,92,73,69,65,50,42,36,20,45,50,55,69,82,95,
            77,60,43,37,31,25,22,20,18,15,11,9, 8]
 
-bio = BioSim1D(n_bins=len(conc_list), species_data=chem_data)
+bio = BioSim1D(n_bins=len(conc_list), species_registry=chem_data)
 
 bio.set_species_conc(chem_label="A", conc_list=conc_list)
 
@@ -110,7 +110,7 @@ bio.describe_state(concise=True)
 
 # %%
 # SAVE the above system data (a matrix of dimension n_species x n_bins):  this is the result of diffusion with delta_x = 1
-diffuse_dx_1 = bio.system
+diffuse_dx_1 = bio.system_state
 
 # %%
 # Line plot
@@ -148,7 +148,7 @@ bio.describe_state(concise=True)
 
 # %%
 # SAVE the above system data: this is the result of diffusion with delta_x of 1/2
-diffuse_dx_1_2 = bio.system
+diffuse_dx_1_2 = bio.system_state
 
 # %% [markdown]
 # ### Compare the last 2 runs (with dx=1 and dx=1/2)
@@ -183,7 +183,7 @@ bio.describe_state(concise=True)
 
 # %%
 # SAVE the above system data: this is the result of diffusion with delta_x of 1/4
-diffuse_dx_1_4 = bio.system
+diffuse_dx_1_4 = bio.system_state
 
 # %% [markdown]
 # ### Compare the latest 2 runs (with dx=1/2 and dx=1/4)
@@ -217,7 +217,7 @@ bio.describe_state(concise=True)
 
 # %%
 # SAVE the above system data: this is the result of diffusion with delta_x of 1/10
-diffuse_dx_1_10 = bio.system
+diffuse_dx_1_10 = bio.system_state
 
 # %% [markdown]
 # ### Again, compare the latest 2 runs (with dx=1/4 and dx=1/10)

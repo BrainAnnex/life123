@@ -46,7 +46,7 @@ chem_data = SpeciesRegistry(n_species=1, diffusion_rate=10.)    # Name and label
 chem_data.all_chemicals()
 
 # %%
-bio = BioSim1D(n_bins=500, species_data=chem_data)
+bio = BioSim1D(n_bins=500, species_registry=chem_data)
 
 # %%
 # Set up the initial bell-shape concentration, with the very narrow peak close to the left end of the system,

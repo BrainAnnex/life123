@@ -5,10 +5,10 @@
 
 import pytest
 import numpy as np
-from life123 import BioSim1D, Diffusion1D
-from life123 import SpeciesRegistry
-from life123 import Numerical as num
-from life123 import CollectionArray
+from life123.bio_sim_1d import BioSim1D, Diffusion1D
+from life123.species_registry import SpeciesRegistry
+from life123.numerical import Numerical as num
+from life123.collections import CollectionArray
 
 
 
@@ -16,9 +16,8 @@ from life123 import CollectionArray
 
 def test_diffuse_step_1():
     # Test with just 1 bin
-    chem_data = SpeciesRegistry(id="A", diffusion_rate=20.)
-    bio = BioSim1D(n_bins=1, species_data=chem_data)
-
+    species_registry = SpeciesRegistry(ids="A", diffusion_rate=20.)
+    bio = BioSim1D(n_bins=1, species_registry=species_registry)
     bio.set_uniform_concentration(chem_index=0, conc=8.0)
 
     #bio.describe_state()    # 1 bins and 1 species:  [[8.]]
@@ -34,7 +33,7 @@ def test_diffuse_step_1():
 def test_diffuse_step_4():
     # Multiple diffusion steps, with 2 bins
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[1.])
-    bio = BioSim1D(n_bins=2, species_data=chem_data)
+    bio = BioSim1D(n_bins=2, species_registry=chem_data)
 
     bio.inject_conc_to_bin(bin_address=0, chem_index=0, delta_conc=10.)
     #bio.describe_state()
@@ -45,7 +44,7 @@ def test_diffuse_step_4():
 
     for i in range(4):
         bio.diffuse_step(time_step=.3)
-        bio.system += bio.delta_diffusion
+        bio.system_state += bio.delta_diffusion
         #print(f"At end of step {i+1}:")
         #bio.describe_state()
 
@@ -56,7 +55,7 @@ def test_diffuse_step_4():
 def test_diffuse_step_5():
     # Multiple diffusion steps, with 3 bins, and a large time step
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[.5])
-    bio = BioSim1D(n_bins=3, species_data=chem_data)
+    bio = BioSim1D(n_bins=3, species_registry=chem_data)
 
     bio.inject_conc_to_bin(bin_address=1, chem_index=0, delta_conc=10.)
     #bio.describe_state()
@@ -67,7 +66,7 @@ def test_diffuse_step_5():
 
     for i in range(3):
         bio.diffuse_step(time_step=0.6666)
-        bio.system += bio.delta_diffusion
+        bio.system_state += bio.delta_diffusion
         #print(f"At end of step {i+1}:")
         #print(bio.system)
 
@@ -78,7 +77,7 @@ def test_diffuse_step_5():
 def test_diffuse_step_6():
     # Multiple diffusion steps, with 5 bins, and a large time step
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=0.5)
-    bio = BioSim1D(n_bins=5, species_data=chem_data)
+    bio = BioSim1D(n_bins=5, species_registry=chem_data)
 
     bio.inject_conc_to_bin(bin_address=0, chem_index=0, delta_conc=10.)
     #bio.describe_state()
@@ -88,7 +87,7 @@ def test_diffuse_step_6():
     #print("The default max allowed time step is: ", diff_obj.max_time_step(.5, delta_x=1))
     for i in range(20):
         bio.diffuse_step(time_step=0.6666)
-        bio.system += bio.delta_diffusion
+        bio.system_state += bio.delta_diffusion
         #print(f"At end of step {i+1}:")
         #print(bio.lookup_species(0))
 
@@ -100,14 +99,14 @@ def test_diffuse_step_7():
     # Multiple diffusion steps, with 5 bins,
     # 1/2 the time step of the previous test, and double the duration
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[.5])
-    bio = BioSim1D(n_bins=5, species_data=chem_data)
+    bio = BioSim1D(n_bins=5, species_registry=chem_data)
 
     bio.inject_conc_to_bin(bin_address=0, chem_index=0, delta_conc=10.)
     #bio.describe_state()
 
     for i in range(20*2):
         bio.diffuse_step(time_step=0.6666/2)
-        bio.system += bio.delta_diffusion
+        bio.system_state += bio.delta_diffusion
         """
         if i<10 or i >35:
             print(f"At end of step {i+1}:")
@@ -121,7 +120,7 @@ def test_diffuse_step_7():
 def test_diffuse_step_8():
     # Many diffusion steps that the system equilibrates, no matter the starting point
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[.3])
-    bio = BioSim1D(n_bins=15, species_data=chem_data)
+    bio = BioSim1D(n_bins=15, species_registry=chem_data)
 
     np.random.seed(18)
     bio.set_species_conc(chem_index=0, conc_list=100 * np.random.rand(15))
@@ -132,7 +131,7 @@ def test_diffuse_step_8():
 
     for i in range(2000):
         bio.diffuse_step(time_step=1)
-        bio.system += bio.delta_diffusion
+        bio.system_state += bio.delta_diffusion
         '''
         if i<4:
             print(f"At end of step {i+1}:")
@@ -152,7 +151,7 @@ def test_diffuse_step_8():
 
 def test_diffuse_step_1_b():
     chem_data = SpeciesRegistry(n_species=2, diffusion_rate=[5., 20.])
-    bio = BioSim1D(n_bins=3, species_data=chem_data)
+    bio = BioSim1D(n_bins=3, species_registry=chem_data)
 
     with pytest.raises(Exception):
         bio.set_bin_conc(bin_address=3, chem_index=0, conc=100.) # Bin number out of range
@@ -172,14 +171,14 @@ def test_diffuse_step_1_b():
     """
 
     bio.diffuse_step(0.01)
-    bio.system += bio.delta_diffusion
+    bio.system_state += bio.delta_diffusion
     #bio.describe_state()
     """
     3 bins and 2 species:
      [[ 5. 90.  5.]
      [12. 24. 44.]]
     """
-    assert np.allclose(bio.system, [[5., 90., 5.] , [12., 24., 44.]])
+    assert np.allclose(bio.system_state, [[5., 90., 5.] , [12., 24., 44.]])
 
 
 
@@ -188,7 +187,7 @@ def test_diffuse_step_1_b():
 def test_diffuse_1():
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[10.])
 
-    bio = BioSim1D(n_bins=2, species_data=chem_data)
+    bio = BioSim1D(n_bins=2, species_registry=chem_data)
 
     bio.inject_conc_to_bin(bin_address=0, chem_index=0, delta_conc=100.)
     #bio.describe_state()
@@ -206,11 +205,11 @@ def test_diffuse_1():
 
 
 def test_diffuse_2():
-    chem_data = SpeciesRegistry(id="A")
-    bio = BioSim1D(n_bins=1, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids="A")
+    bio = BioSim1D(n_bins=1, species_registry=chem_data)
     bio.set_uniform_concentration(chem_index=0, conc=8.0)
 
-    chem_data.set_value(species_id="A", field="diffusion_rate", value=20.)
+    chem_data.set_value(species_id="A", field_name="diffusion_rate", value=20.)
     #bio.describe_state()    # 1 bins and 1 species:  [[8.]]
 
     bio.diffuse(time_step=3, n_steps=1)    # With just 1 bin, nothing happens
@@ -222,15 +221,15 @@ def test_diffuse_2():
 def test_diffuse_3():
     n_bins=5
 
-    chem_data = SpeciesRegistry(id="A")
-    bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    chem_data = SpeciesRegistry(ids="A")
+    bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
     with pytest.raises(Exception):
         bio.diffuse(time_step=0.08, n_steps=1)    # Must first initialize the system
 
 
     chem_data = SpeciesRegistry(n_species=2, diffusion_rate=[2.78, 3.14])
-    bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
     bio.set_uniform_concentration(chem_index=0, conc=22.2)
     bio.set_uniform_concentration(chem_index=1, conc=66.6)
@@ -252,7 +251,7 @@ def test_diffuse_3():
 
 def test_diffuse_4():
     chem_data = SpeciesRegistry(n_species=2, diffusion_rate=[5., 20.])
-    bio = BioSim1D(n_bins=3, species_data=chem_data)
+    bio = BioSim1D(n_bins=3, species_registry=chem_data)
     bio.set_bin_conc(chem_index=0, bin_address=1, conc=100.)
     bio.set_species_conc(chem_index=1, conc_list=[10, 20, 50])
     #bio.describe_state()
@@ -273,23 +272,23 @@ def test_diffuse_4():
 
     # Do 1 step
     bio.diffuse(time_step = 0.01, n_steps = 1)
-    #bio.describe_state()(concise=True)
+    #bio.describe_state()(detail="minimal")
     """
     DIFFUSION STEP 0:
     [[95.  5.  0.]
      [12. 24. 44.]]
     """
-    assert np.allclose(bio.system, [[5., 90., 5.] , [12., 24., 44.]])
+    assert np.allclose(bio.system_state, [[5., 90., 5.] , [12., 24., 44.]])
 
     # Repeat 1 step
     bio.diffuse(time_step = 0.01, n_steps = 1)
-    #bio.describe_state()(concise=True)
+    #bio.describe_state()(detail="minimal")
     """
     DIFFUSION STEP 0:
     [[ 9.25 81.5   9.25]
      [14.4  25.6  40.  ]]
     """
-    assert np.allclose(bio.system, [[9.25, 81.5, 9.25] , [14.4, 25.6, 40.]])
+    assert np.allclose(bio.system_state, [[9.25, 81.5, 9.25] , [14.4, 25.6, 40.]])
 
 
     # Reset the system
@@ -298,14 +297,14 @@ def test_diffuse_4():
     #bio.describe_state()
     # Re-take the 2 steps
     bio.diffuse(time_step = 0.01, n_steps = 2)
-    assert np.allclose(bio.system, [[9.25, 81.5, 9.25] , [14.4, 25.6, 40.]])
+    assert np.allclose(bio.system_state, [[9.25, 81.5, 9.25] , [14.4, 25.6, 40.]])
 
 
 
 def test_diffuse_5():
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=[0.1])
     # Diffuse 1 species almost to equilibrium, starting from a single concentration pulse
-    bio = BioSim1D(n_bins=10, species_data=chem_data)
+    bio = BioSim1D(n_bins=10, species_registry=chem_data)
 
     bio.set_uniform_concentration(chem_index=0, conc=0.)
     bio.inject_conc_to_bin(chem_index=0, bin_address=2, delta_conc=10.)
@@ -328,7 +327,7 @@ def test_diffuse_6():
     chem_data = SpeciesRegistry(n_species=1, diffusion_rate=diff)
     initial_concs = np.array([50, 80, 40, 100, 120])
 
-    bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
     bio.set_species_conc(chem_index=0, conc_list=initial_concs)
     #bio.describe_state()
 
@@ -340,7 +339,7 @@ def test_diffuse_6():
 
 
     # Redo computations on an identical system
-    bio2 = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    bio2 = BioSim1D(n_bins=n_bins, species_registry=chem_data)
     bio2.set_species_conc(chem_index=0, conc_list=initial_concs)
 
     status = bio2.diffuse(time_step=delta_t, n_steps=1, delta_x=delta_x, algorithm="5_1_explicit")
@@ -361,9 +360,9 @@ def test_diffuse_7():
     delta_x = 2
     algorithm = None    # This corresponds to a 3+1 stencil, explicit method
 
-    chem_data = SpeciesRegistry(diffusion_rate=[diffusion_rate], id="A")
+    chem_data = SpeciesRegistry(diffusion_rate=[diffusion_rate], ids="A")
 
-    bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
     bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=12, bias=40)
     bio.inject_sine_conc(chem_label="A", number_cycles=2, amplitude=10)
@@ -420,9 +419,9 @@ def test_diffuse_8():
     delta_x = 2
     algorithm = "5_1_explicit"  # A 5+1 stencil, explicit method
 
-    chem_data = SpeciesRegistry(id="A", diffusion_rate=diffusion_rate)
+    chem_data = SpeciesRegistry(ids="A", diffusion_rate=diffusion_rate)
 
-    bio = BioSim1D(n_bins=n_bins, species_data=chem_data)
+    bio = BioSim1D(n_bins=n_bins, species_registry=chem_data)
 
     bio.inject_sine_conc(chem_label="A", number_cycles=1, amplitude=12, bias=40)
     bio.inject_sine_conc(chem_label="A", number_cycles=2, amplitude=10)
