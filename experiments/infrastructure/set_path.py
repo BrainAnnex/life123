@@ -1,22 +1,31 @@
 """
-By importing this module, the project's root folder gets added to sys.path
+By importing this module, two functions, defined in this file, get executed:
+    1. add_project_root_to_syspath()
+            The Life123 project's root folder gets added to sys.path
+    2. configure_ipynbname_proxy_bypass()
+            It makes notebook-name discovery, thru calls to ipynbname.name(), work on MyBinder
 
 A copy of this file should be present in every notebook folder
 other than the Life123 project's root folder.
 
-Only needed when JupyterLab isn't started with an option
-that adds the project's root folder to sys.path
-(as done, for example, in the "quick.bat" script in Life123's root folder.)
+This module is useful in two circumstances:
 
-However, there's no harm in using this module under all circumstances,
+1. When JupyterLab isn't started with an option that adds the
+   project's root folder to sys.path (as done, for example,
+   in the "quick.bat" script in Life123's root folder).
+
+2. When running notebooks on MyBinder that use ipynbname.name()
+   to discover their own filename.
+
+The second functionality requires configuration of urllib's
+proxy bypass for communication with the Jupyter server.
+
+
+Note that there's no harm in using this module under all circumstances,
 even if the project's root folder is already present in sys.path.
 
 Adding the project's root folder to sys.path permits
 the use of absolute paths in import of modules into notebooks.
-
-# IMPORTANT: if cloning this file, change the level number as needed,
-             in the function call at the very bottom of this script!
-
 
 USAGE:
 ------
@@ -31,31 +40,103 @@ import sys
 import pathlib
 
 
-def add_ancestor_dir_to_syspath(level: int, verbose=True) -> None:
+def add_project_root_to_syspath(verbose: bool = True) -> None:
     """
-    Add the ancestor (at the specified level) of the current working directory, to the system path.
-    Doing so will allow the use of absolute paths (starting at that ancestor folder)
-    in import of modules into notebooks.
+    Locate the Life123 project root and add it to sys.path.
 
-    :param level:   The number of levels to go up,
-                        to reach the project's home directory,
-                        from the directory containing this notebook
-    :param verbose: Flag indicating whether to print out
-                        the name of the directory newly added to syspath
-    :return:        None
+    The root is identified by the presence of both:
+        - pyproject.toml
+        - the life123 package directory
+
+    NOTE: running this function might not be necessary any more,
+          now that the environment.yml file contains,
+          for the benefit of MyBinder installs, the line:
+                - -e .
+
+          But no harm in running it, anyway!
+
+          The line with the "- -e ." means:
+            . = the current project directory (the repository root in Binder)
+            -e = install in editable mode
+            The project is installed as a proper Python distribution, using its pyproject.toml
     """
-    directory = pathlib.Path.cwd()      # Start with the current working directory
+    directory = pathlib.Path(__file__).resolve().parent
 
-    for _ in range(level):
-        directory = directory.parent    # Navigate up one level in the file hierarchy
+    for candidate in (directory, *directory.parents):
+        if (candidate / "pyproject.toml").is_file() and \
+           (candidate / "life123").is_dir():
 
-    sys.path.append(str(directory))     # Append the located ancestral directory to the system path
+            project_root = str(candidate)
 
-    if verbose:
-        print(f"Added '{directory}' to sys.path")
+            if project_root not in sys.path:
+                sys.path.insert(0, project_root)
+
+                if verbose:
+                    print(f"Added '{project_root}' to sys.path")
+
+            return
+
+    raise RuntimeError(
+        f"Could not locate Life123 project root (starting from {directory})"
+    )
+
+
+
+def configure_ipynbname_proxy_bypass() -> None:
+    """
+    Configure urllib to bypass HTTP proxies when communicating
+    with the current Jupyter server.
+
+    Needed for notebook-name discovery with ipynbname under MyBinder.
+    """
+    import os
+
+    # Only needed under JupyterHub (including MyBinder)
+    if not os.environ.get("JUPYTERHUB_API_TOKEN"):
+        return
+
+    import urllib.request
+    from urllib.parse import urlsplit
+
+    from ipynbname import _list_maybe_running_servers
+
+    # Discover the hostnames of the running Jupyter servers
+    server_hosts = {
+        urlsplit(srv["url"]).hostname
+        for srv in _list_maybe_running_servers()
+        if srv.get("url")
+    }
+
+    server_hosts.discard(None)
+
+    if not server_hosts:
+        return
+
+    # Preserve existing proxy exclusions
+    no_proxy_entries = {"localhost", "127.0.0.1", "::1"}
+
+    for key in ("NO_PROXY", "no_proxy"):
+        no_proxy_entries.update(
+            entry.strip()
+            for entry in os.environ.get(key, "").split(",")
+            if entry.strip()
+        )
+
+    no_proxy_entries.update(server_hosts)
+
+    no_proxy = ",".join(sorted(no_proxy_entries))
+
+    os.environ["NO_PROXY"] = no_proxy
+    os.environ["no_proxy"] = no_proxy
+
+    # Rebuild urllib's default opener using the updated configuration
+    urllib.request.install_opener(urllib.request.build_opener())
+
+
 
 
 ####################################################################################################
-add_ancestor_dir_to_syspath(level=2)    # The value for the level will need to be adjusted,
-                                        # based on what folder this file resides in,
-                                        # relative to the project's home folder
+
+add_project_root_to_syspath()       # The Life123 project's root folder gets added to sys.path
+
+configure_ipynbname_proxy_bypass()  # It makes notebook-name discovery, thru calls to ipynbname.name(), work on MyBinder
