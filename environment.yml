@@ -14,3 +14,4 @@ dependencies:
   - pip
   - pip:
       - ipynbname==2024.1.0.0
+      - -e .
