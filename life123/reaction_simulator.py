@@ -92,31 +92,37 @@ class ReactionStep:
 
 class ReactionSimulator:
     """
-    Used to simulate the dynamics of reactions (in a single compartment.)
-    This might be thought of as a "zero-dimensional system".
+    Orchestrates the simulation of chemical reactions in a single, well-mixed
+    ("zero-dimensional") compartment.
+
+    It supports two families of numerical integration methods:
+
+        - Native Life123 solvers:
+          Forward Euler, Heun, and Analytic,
+          with chemistry-aware time-step handling, including step rejection
+          and automatic retry when variable-step operation is enabled.
+
+        - External SciPy solvers:
+          RK45, RK23, DOP853, Radau, BDF, and LSODA,
+          using SciPy's general-purpose ODE integration capabilities.
+          These solvers do not inherently guarantee chemical
+          admissibility (e.g., non-negative concentrations).
+
+    `ReactionSimulator` also provides the reaction-handling functionality
+    used by spatial simulators (`BioSim1D`, `BioSim2D`, `BioSim3D`), performing
+    the reaction component of their reaction-diffusion simulations.
+
+    In its operations, `ReactionSimulator` coordinates the use
+    of the reactions registered in `ReactionRegistry`,
+    and advances the chemical state held by a `UniformCompartment`.
+
+    It also manages the simulation time,
+    and coordinates the recording of concentration and reaction-rate histories,
+    as well as of optional diagnostic data.
 
     OUR CONVENTION IN HISTORY REPORTING:
         1) reaction rates are associated with the beginning of a step
         2) concentrations with its end
-
-    Two solver families are currently available:
-
-        1. Native Life123 solvers
-            - forward_euler
-            - heun
-            - analytic
-            These have chemistry-aware behavior, including rejection
-            and automatic retry when variable-step operation is enabled.
-
-        2. External SciPy solvers
-            - RK45
-            - RK23
-            - DOP853
-            - Radau
-            - BDF
-            - LSODA
-            These offer sophisticated general-purpose numerical integration,
-            but do not inherently guarantee chemical admissibility.
     """
     
     def __init__(self, initial_state=None, initial_conc=None,
@@ -3463,23 +3469,6 @@ class ReactionSimulator:
         rxn = self.reaction_registry.get_reaction(rxn_index)                # Look up the requested reaction
         chem_labels = list(rxn.stoichiometry.get_all_species_ids())     # Set of the species ID's in the requested reaction
         return rxn.source_definition_object.find_equilibrium_conc(conc_dict=self.system.get_conc_as_dict(species_ids=chem_labels))
-
-
-
-    def estimate_rate_constants_TODO(self, df, t, reactants, products):
-        """
-        TODO: not yet implemented -> It probably belongs to kinetic module
-
-        EXAMPLE:  estimate_rate_constants(df, t="SYSTEM TIME", reactants=["A", "B"], products="C")
-                    where df is a Pandas dataframe containing the columns "SYSTEM TIME", "A", "B" and "C"
-
-        :param df:
-        :param t:
-        :param reactants:
-        :param products:
-        :return:
-        """
-        pass
 
 
 

@@ -7,19 +7,22 @@ from life123.species_index_map import SpeciesIndexMap
 
 class UniformCompartment:
     """
-    Used to simulate the dynamics of reactions (in a single compartment.)
-    This might be thought of as a "zero-dimensional system".
+    Represent the chemical state of a single, well-mixed (zero-dimensional) compartment.
 
-    This class is currently covering multiple roles
-    that are expected to get separated in the future:
+    `UniformCompartment` maintains the concentrations of the chemical species
+    tracked in that compartment.  It uses a `SpeciesRegistry` and a
+    `SpeciesIndexMap` to associate species IDs with positions in its internal
+    concentration array, and provides methods to add species and retrieve or
+    update their concentrations.
 
-        1. reaction-system/model holder (utilizing class "ReactionRegistry")
-        2. holder of state space
-        3. scratch workspace for one reaction calculation -> BEING RELOCATED TO class "ReactionSimulator"
-        4. time integrator (simulator for the kinetics of the reactions) -> BEING RELOCATED TO class "ReactionSimulator"
+    Optionally, it can also track macromolecule counts and the fractional
+    occupancy of their ligand-binding sites.
 
-    Note that UniformCompartment is treated as a "reaction handler" by spatial modules
-    that offer reaction-diffusion (BioSim1D, BioSim2D, BioSim3D)
+    The class is a state container, not a reaction simulator: it does not
+    manage the reaction network or perform reaction calculations or time
+    integration. Those tasks are handled by other components, such as `ReactionSimulator`.
+
+    Note: the scope of this class was vastly reduced in version 1.0.0rc9
     """
 
     def __init__(self, species_index_map=None, species_registry=None,
