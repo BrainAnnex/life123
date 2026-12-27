@@ -697,7 +697,7 @@ def test_attempt_reaction_step(capsys):
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
     sim.local_solver.method = sim.method
-    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
     delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)
     assert np.allclose(delta_conc, [1.4, -1.4])
     assert math.isclose(rec_next_step, 0.02)
@@ -707,7 +707,7 @@ def test_attempt_reaction_step(capsys):
     # Reset and re-run (this time with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
     delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True,
                                                           explain_variable_steps=(-1, 1), step_counter=1)
 
@@ -732,7 +732,7 @@ def test_attempt_reaction_step(capsys):
     # Reset and re-run (again with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
     delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.025, variable_steps=True,
                                                           explain_variable_steps=(-1, 1), step_counter=1)
 
@@ -758,7 +758,7 @@ def test_attempt_reaction_step(capsys):
     # Reset and re-run (again with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
     delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.01, variable_steps=True,
                                                           explain_variable_steps=(-1, 1), step_counter=1)
 
@@ -843,7 +843,7 @@ def test_attempt_reaction_step_2_b():
                             enable_diagnostics=True)   # Diagnostics are enabled at instantiation time
     sim.system_time = 99
     sim.local_solver.system_time = sim.system_time
-    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
     delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)     # VARIABLE time step
     assert np.allclose(delta_conc, [1.4, -1.4])
     assert math.isclose(rec_next_step, 0.02)
@@ -979,16 +979,11 @@ def test_single_step_all_rxns_3():
 
     uc = UniformCompartment(species_registry=rxns.get_species_registry())
     uc.set_conc(conc={"A": 4., "C": 7., "D": 2.})
-    
+
     solv = NativeODESolver(method="forward_euler",
                            reaction_registry=rxns, species_index_map=uc.get_species_index_map(),
-                           system=uc,
-                           previous_system = None,
-                           system_time = 0,
-                           adaptive_steps = False,
-                           conc_history = None, rate_history = None,
-                           diagnostics_enabled = False, diagnostics = None, reaction_step_diagnostics = None
-                           )
+                           system=uc
+                          )
 
     result = solv.single_step_all_rxns(delta_time=0.05)
     assert np.allclose(result, [0.4 , -0.8 , -0.4])

@@ -67,7 +67,7 @@ def test_CONSTRUCTOR_1():
     assert sim.local_solver.reaction_step_diagnostics is None
     assert type(sim.conc_history) is HistoryUniformConcentration
     assert sim.system_rxn_rates == {}
-    assert type(sim.adaptive_steps) is VariableTimeSteps
+    assert type(sim.local_solver.adaptive_steps) is VariableTimeSteps
 
     assert sim._reaction_registry_version == 0
 
@@ -471,8 +471,8 @@ def test_single_compartment_react__variable_steps():
     assert sim.species_index_map.species_to_index == {'S': 0, 'U': 1, 'X': 2}
 
 
-    sim.adaptive_steps.set_thresholds(norm="norm_A", low=0.25, high=0.64, abort=1.44)
-    sim.adaptive_steps.set_step_factors(abort=0.5, downshift=0.5, upshift=2.0)
+    sim.local_solver.adaptive_steps.set_thresholds(norm="norm_A", low=0.25, high=0.64, abort=1.44)
+    sim.local_solver.adaptive_steps.set_step_factors(abort=0.5, downshift=0.5, upshift=2.0)
 
     sim.single_compartment_react(first_step=0.01, target_end_time=0.2,
                                  variable_steps=True)

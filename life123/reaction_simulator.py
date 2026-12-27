@@ -213,7 +213,7 @@ class ReactionSimulator:
                                     # who want to inspect nfev, message, and other numerical diagnostics
 
 
-        self.system_time = 0.       # Global time of the system, from initialization
+        self.system_time = 0.       # Global simulation time, from initialization
         self.previous_system = None # Concentration data of all the species at the previous simulation step
 
         self.temp = temp            # Temperature in Kelvins.  (By default, 298.15 K, the equivalent of 25 C)
@@ -262,14 +262,14 @@ class ReactionSimulator:
 
 
         # FOR AUTOMATED ADAPTIVE TIME STEP SIZES
-        self.adaptive_steps = VariableTimeSteps()
+        #self.adaptive_steps = VariableTimeSteps()
 
         if (self.diagnostics_enabled) and (not self.diagnostics):
             self.diagnostics = Diagnostics(reactions=self.reaction_registry,
                                            species_index_map=self.species_index_map)
 
-        if preset:
-            self.adaptive_steps.use_adaptive_preset(preset)
+        #if preset:
+        #    self.adaptive_steps.use_adaptive_preset(preset)
 
 
         if uniform_compartment is not None:
@@ -306,17 +306,15 @@ class ReactionSimulator:
             self.system.set_conc(initial_conc, allow_growth=True)
 
 
-        # Instantiate the local Life123 ODE Solver.
+        # Instantiate the in-house Life123 ODE Solver.
         # IMPORTANT : this object gets instantiated only once,
         #             but generally needs to be updated before every invocation.
-        #             The initialization here is for the benefit of pytest (TODO: phase out)
+        #             The initialization here is mostly for the benefit of pytest (TODO: perhaps phase out)
         self.local_solver = NativeODESolver(
             system_time=self.system_time,
             system=self.system,
             previous_system=self.previous_system,
             method=self.method,
-
-            adaptive_steps=self.adaptive_steps,
 
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map,
@@ -328,6 +326,10 @@ class ReactionSimulator:
             conc_history=self.conc_history,
             rate_history=self.rate_history
         )
+
+        if preset:
+            self.local_solver.adaptive_steps.use_adaptive_preset(preset)
+
 
 
 
@@ -932,7 +934,6 @@ class ReactionSimulator:
         self.local_solver.system=self.system
         self.local_solver.previous_system=self.previous_system
         self.local_solver.method=self.method
-        self.local_solver.adaptive_steps=self.adaptive_steps
         self.local_solver.reaction_registry=self.reaction_registry
         self.local_solver.species_index_map=self.species_index_map
         self.local_solver.diagnostics=self.diagnostics
@@ -941,7 +942,7 @@ class ReactionSimulator:
         self.local_solver.conc_history=self.conc_history
         self.local_solver.rate_history=self.rate_history
         # Reset some diagnostic variables
-        self.adaptive_steps.reset_norm_usage_stats()
+        self.local_solver.adaptive_steps.reset_norm_usage_stats()
         self.local_solver.number_neg_concs = 0
         self.local_solver.number_soft_aborts = 0
 
@@ -1058,7 +1059,7 @@ class ReactionSimulator:
                 if self.number_soft_aborts:
                     print(f"Number of step re-do's because of elective soft aborts: {self.number_soft_aborts}")
 
-                print("Norm usage:", self.adaptive_steps.norm_usage)
+                print("Norm usage:", self.local_solver.adaptive_steps.norm_usage)
 
             print(f"System Time is now: {self.system_time:,.5g}")
 
@@ -1303,7 +1304,6 @@ class ReactionSimulator:
         self.local_solver.system=self.system
         self.local_solver.previous_system=self.previous_system
         self.local_solver.method=self.method
-        self.local_solver.adaptive_steps=self.adaptive_steps
         self.local_solver.reaction_registry=self.reaction_registry
         self.local_solver.species_index_map=self.species_index_map
         self.local_solver.diagnostics=self.diagnostics
@@ -1312,7 +1312,7 @@ class ReactionSimulator:
         self.local_solver.conc_history=self.conc_history
         self.local_solver.rate_history=self.rate_history
         # Reset some diagnostic variables
-        self.adaptive_steps.reset_norm_usage_stats()
+        self.local_solver.adaptive_steps.reset_norm_usage_stats()
         self.local_solver.number_neg_concs = 0
         self.local_solver.number_soft_aborts = 0
 
@@ -1331,7 +1331,7 @@ class ReactionSimulator:
                                 'heavy_brakes', 'slower', 'slow', 'mid' (default), 'fast'
         :return:        None
         """
-        self.adaptive_steps.use_adaptive_preset(preset)
+        self.local_solver.adaptive_steps.use_adaptive_preset(preset)
 
 
 

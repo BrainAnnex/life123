@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from life123.analytic_reaction_solver import AnalyticReactionSolver
 from life123.reaction_registry import ReactionRegistry
 from life123.species_index_map import SpeciesIndexMap
+from life123.uniform_compartment import UniformCompartment
 
 
 
@@ -88,29 +89,54 @@ class NativeODESolver:
                  method :str,
                  reaction_registry :ReactionRegistry,
                  species_index_map :SpeciesIndexMap,
-                 system, previous_system,
-                 system_time,
-                 adaptive_steps,
-                 conc_history, rate_history,
-                 diagnostics_enabled, diagnostics, reaction_step_diagnostics
+                 system :UniformCompartment,
+                 previous_system=None,
+                 system_time=0.,
+                 conc_history=None, rate_history=None,
+                 diagnostics_enabled=False,
+                 diagnostics=None, reaction_step_diagnostics=None
                  ):
         """
+
+        :param method:
+                One of the following strings (solvers provided natively by Life123):
+                    * "forward_euler"
+                    * "heun"
+                    * "analytic"
+        :param reaction_registry:
+                Object with data about all the reactions
+        :param species_index_map:
+                To map species id's to system-state array indexes
+        :param system:
+                Object managing the system state (the concentrations of all species)
+        :param previous_system:
+        :param system_time:
+                Global simulation time
+        :param conc_history:
+        :param rate_history:
+        :param diagnostics_enabled:
+                Flag indicating whether using diagnostics
+        :param diagnostics:
+        :param reaction_step_diagnostics:
         """
         self.system_time = system_time
+
+        self.method = method
 
         self.reaction_registry = reaction_registry
         self.species_index_map = species_index_map
         self.system = system
-        self.method = method
+
         self.reaction_step_diagnostics = reaction_step_diagnostics
         self.diagnostics = diagnostics
         self.diagnostics_enabled = diagnostics_enabled
-        self.adaptive_steps = adaptive_steps
+
         self.previous_system = previous_system
         self.conc_history = conc_history
         self.rate_history = rate_history
 
         # Some diagnostic variables
+        self.adaptive_steps = VariableTimeSteps()
         self.number_neg_concs = 0       # Note: this is a cumulative value for an entire run; not just a single step
         self.number_soft_aborts = 0     #   (ditto)
 
@@ -912,7 +938,7 @@ class NativeODESolver:
         conc_init = self._fetch_concs_for_rxn(rxn=rxn)
         # For the species in this rxn only, including enzymes if applicable.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
 
-        increment_dict_single_rxn, rxn_rate = NativeODESolver.dispatcher_single_rxn(method=self.method,
+        increment_dict_single_rxn, rxn_rate = self.dispatcher_single_rxn(method=self.method,
                                                                                     rxn=rxn, conc_init=conc_init,
                                                                                     delta_time=delta_time)
         #print("    rxn_rate: ", rxn_rate)
@@ -1059,7 +1085,6 @@ class NativeODESolver:
                                        increment_dict_single_rxn=None,
                                        aborted=True,
                                        rate=exception_data["rate"], caption=f"aborted: neg. conc. in `{exception_data['species_id']}`")
-
 
 
 
