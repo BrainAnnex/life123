@@ -324,7 +324,9 @@ class ReactionSimulator:
             system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
-            conc_history=self.conc_history
+            conc_history=self.conc_history,
+            number_neg_concs=self.number_neg_concs,
+            number_soft_aborts=self.number_soft_aborts
         )
 
 
@@ -990,7 +992,9 @@ class ReactionSimulator:
             system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
-            conc_history=self.conc_history
+            conc_history=self.conc_history,
+            number_neg_concs=self.number_neg_concs,
+            number_soft_aborts=self.number_soft_aborts
         )
 
 
@@ -1333,8 +1337,21 @@ class ReactionSimulator:
         """
         # ----------  CORE OPERATION OF MAIN LOOP  ----------
         if variable_steps:
+            # TEMP REDUNDANT SETTINGS
+            self.local_solver = Life123_ODE_Solver(
+                reaction_registry=self.reaction_registry,
+                species_index_map=self.species_index_map,
+                system=self.system, method=self.method,
+                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+                adaptive_steps=self.adaptive_steps,
+                previous_system=self.previous_system,
+                conc_history=self.conc_history,
+                number_neg_concs=self.number_neg_concs,
+                number_soft_aborts=self.number_soft_aborts
+            )
             delta_concentrations, step_actually_taken, recommended_next_step = \
-                self.reaction_step_common_variable_step(delta_time=time_step,
+                self.local_solver.reaction_step_common_variable_step(delta_time=time_step,
                                                         explain_variable_steps=explain_variable_steps,
                                                         step_counter=step_count)
         else:
@@ -1348,7 +1365,9 @@ class ReactionSimulator:
                 system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
                 adaptive_steps=self.adaptive_steps,
                 previous_system=self.previous_system,
-                conc_history=self.conc_history
+                conc_history=self.conc_history,
+                number_neg_concs=self.number_neg_concs,
+                number_soft_aborts=self.number_soft_aborts
             )
 
             delta_concentrations = \
@@ -1490,7 +1509,9 @@ class ReactionSimulator:
                     system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
                     adaptive_steps=self.adaptive_steps,
                     previous_system=self.previous_system,
-                    conc_history=self.conc_history
+                    conc_history=self.conc_history,
+                    number_neg_concs=self.number_neg_concs,
+                    number_soft_aborts=self.number_soft_aborts
                 )
                 (delta_concentrations, recommended_next_step) = \
                         self.local_solver.attempt_reaction_step(delta_time=delta_time, variable_steps=True,
