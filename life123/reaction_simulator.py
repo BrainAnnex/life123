@@ -1039,10 +1039,11 @@ class ReactionSimulator:
                 self.local_solver.number_soft_aborts=self.number_soft_aborts
 
 
-                step_count, recommended_next_step = self._single_compartment_react_main_loop(step_count=step_count, n_steps=n_steps,
+                step_count, recommended_next_step = self.local_solver._single_compartment_react_main_loop(step_count=step_count, n_steps=n_steps,
                                                                     variable_steps=variable_steps, time_step=time_step,
                                                                     explain_variable_steps=explain_variable_steps)
-
+                self.system_time = self.local_solver.system_time
+                #print("Updating system time to : ", self.system_time)
 
                 if self.diagnostics_enabled:
                     # Save up the current time and System State as "diagnostic 'concentration' data"

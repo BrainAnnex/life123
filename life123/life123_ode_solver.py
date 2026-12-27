@@ -106,7 +106,7 @@ class Life123_ODE_Solver:
 
 
 
-    def _single_compartment_react_main_loop_NOT_YET(self, time_step :float, variable_steps :bool,
+    def _single_compartment_react_main_loop(self, time_step :float, variable_steps :bool,
                                             step_count :int, n_steps :int,
                                             explain_variable_steps=None) -> (int, float):
         """
@@ -130,22 +130,18 @@ class Life123_ODE_Solver:
                                             the latter is only meaningful in case of adaptive variable steps
         """
         # ----------  CORE OPERATION OF MAIN LOOP  ----------
-        print("HERE 1")
         if variable_steps:
-            print("HERE 2 (variable steps)")
             delta_concentrations, step_actually_taken, recommended_next_step = \
                 self.reaction_step_common_variable_step(delta_time=time_step,
                                                         explain_variable_steps=explain_variable_steps,
                                                         step_counter=step_count)
         else:
-            print("HERE 3 (fixed steps)")
 
             # Fixed steps
             delta_concentrations = \
                 self.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
             step_actually_taken = time_step
             recommended_next_step = time_step
-            print("HERE 4")
 
 
         # Update the System State
@@ -155,7 +151,6 @@ class Life123_ODE_Solver:
             print(f"***********  SYSTEM STATE ERROR: FAILED TO CATCH negative concentration "
                   f"upon advancing reactions from system time t={self.system_time:,.5g}")
 
-        print("HERE 5")
 
         # Preserve the RATES data, as requested ("part1", BEFORE updating the System Time, because reaction rates are
         # based on the *start* time of the simulation step)
@@ -170,7 +165,6 @@ class Life123_ODE_Solver:
         self.system_time += step_actually_taken
         step_count += 1
 
-        print("HERE 6")
 
         # Preserve the CONCENTRATION data, as requested ("part2", AFTER updating the System Time, because current concentrations
         # refer to the System Time at the end of the simulation step)
@@ -187,8 +181,6 @@ class Life123_ODE_Solver:
                                 f"probably from automatically trying to correct instability.  "
                                 f"If you passed a value to `first_step`, try reducing it")
 
-
-        print("HERE 7")
 
         return step_count, recommended_next_step
 

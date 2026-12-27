@@ -288,11 +288,9 @@ def test_single_compartment_react_1():
 
 
     sim.single_compartment_react(first_step=0.0005, target_end_time=0.0035, variable_steps=False)
-    #assert np.allclose(sim.system.system_state, sim.system.system_state)    # TODO: meaningless!  Fix
-    return
-    run1 = sim.system.get_system_conc()
-
     assert np.allclose(sim.system_time, 0.0035)
+
+    run1 = sim.system.get_system_conc()
     assert np.allclose(run1, [9.69252541e+01, 3.05696280e+00, 1.77831454e-02, 9.99980686e+02, 1.93144884e-02])  # Line 7, below
 
     df = sim.diagnostics.conc_data.get_diagnostic_conc_data()
