@@ -323,7 +323,8 @@ class ReactionSimulator:
             diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
             system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
             adaptive_steps=self.adaptive_steps,
-            previous_system=self.previous_system
+            previous_system=self.previous_system,
+            conc_history=self.conc_history
         )
 
 
@@ -988,7 +989,8 @@ class ReactionSimulator:
             diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
             system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
             adaptive_steps=self.adaptive_steps,
-            previous_system=self.previous_system
+            previous_system=self.previous_system,
+            conc_history=self.conc_history
         )
 
 
@@ -1337,8 +1339,20 @@ class ReactionSimulator:
                                                         step_counter=step_count)
         else:
             # Fixed steps
+            # TEMP REDUNDANT SETTINGS
+            self.local_solver = Life123_ODE_Solver(
+                reaction_registry=self.reaction_registry,
+                species_index_map=self.species_index_map,
+                system=self.system, method=self.method,
+                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+                adaptive_steps=self.adaptive_steps,
+                previous_system=self.previous_system,
+                conc_history=self.conc_history
+            )
+
             delta_concentrations = \
-                self.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
+                self.local_solver.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
             step_actually_taken = time_step
             recommended_next_step = time_step
 
@@ -1387,90 +1401,8 @@ class ReactionSimulator:
 
     def reaction_step_common_fixed_step(self, delta_time: float, conc_array=None,
                                         step_counter=1) -> np.array:
-        """
-        This is the common entry point for FIXED-step simulations,
-        both for single-compartment reactions,
-        and for the reaction component of reaction-diffusions in 1D, 2D and 3D.
-
-        "Compartments" may or may not correspond to the "bins" of the higher layers;
-        the calling code might have opted to merge some bins into a single "compartment".
-
-        Using the given concentration data for all the applicable species in a single compartment,
-        do a single reaction time step for ALL the reactions -
-        based on the INITIAL concentrations (prior to this reaction step),
-        which are used as the basis for all the reactions.
-
-        Return the increment vector for all the chemical species concentrations in the compartment
-
-        NOTES:  * the actual system concentrations are NOT changed
-                * this method doesn't modify the step sizes: in case of any error caused by an excessively-large
-                  step size, an Exception is raised.
-
-        :param delta_time:
-                The requested time duration of the reaction step
-        :param conc_array:
-                [OPTIONAL]All initial concentrations at the start of the reaction step,
-                as a Numpy array for ALL the chemical species, in their index order.
-                If not provided, self.system.system is used instead
-        :param step_counter:
-                [OPTIONAL] Integer currently only used for diagnostics
-
-        :return:
-                The increment vector for the concentrations of ALL the chemical species,
-                in their array index order, as a Numpy array
-                EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
-                    array([7. , -21.])
-        """
-        #print("MAPPING 3: ", self.species_index_map.index_to_species)
-        #print("MAPPING 3 in UC: ", self.system.species_index_map.index_to_species)
-        # TODO: no longer pass conc_array .  Use the object variable self.system.system instead
-        #       Determine whether 1 or multiple UC objects are to be used by Bio1D, etc.
-
-        if conc_array is not None:
-            self.system.set_system_state(conc_array)    # For historical reasons, as a convenience to Bio1D, etc.
-
-        #print(f"************ At SYSTEM TIME: {self.system_time:,.4g}, calling reaction_step_common_fixed_step() with:")
-        #print(f"             delta_time={delta_time}, system={self.system}, ")
-
-        try:
-            # TEMP REDUNDANT SETTINGS
-            self.local_solver = Life123_ODE_Solver(
-                reaction_registry=self.reaction_registry,
-                species_index_map=self.species_index_map,
-                system=self.system, method=self.method,
-                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
-                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
-                adaptive_steps=self.adaptive_steps,
-                previous_system=self.previous_system
-            )
-            delta_concentrations, _  =  \
-                self.local_solver.attempt_reaction_step(delta_time, variable_steps=False,
-                                           explain_variable_steps=None, step_counter=step_counter)
-
-        # CATCH any 'ExcessiveTimeStepHard' exception raised in the loop  (i.e. a HARD ABORT),
-        #       in order to re-raise an Exception with expanded error message and additional error data
-        except ExcessiveTimeStepHard as ex:
-            # Single reactions steps can fail with this error condition if the attempted time step was too large,
-            # under the following scenarios:
-            #       1. negative concentrations from any one reaction
-            #       2. negative concentration from the combined effect of multiple reactions
-            #print("*** CAUGHT a HARD ABORT in reaction_step_common_fixed_step()")
-            exception_data = ex.details     # Start with the details of the caught exception...
-            # ... and then build a good message for raising an Exception about the failed fixed-step simulation
-            previous_function = exception_data["function"]
-            #exception_data["previous_function"] = exception_data["function"]
-            #exception_data["function"] = "reaction_step_common_fixed_step"   # Overwrite
-            #print(exception_data)
-            old_message = exception_data.get("message")
-            new_message = f"reaction_step_common_fixed_step(): unable to complete the reaction step.  System time is now: {self.system_time:.6g} \n" \
-                          f"Try REDUCING the time step, or switching to variable time steps. \n" \
-                          f"DETAILS received from the low-level function `{previous_function}()`: \n{old_message}"
-            #exception_data["message"] = new_message
-
-            raise ExcessiveTimeStepHard(new_message)
-
-
-        return  delta_concentrations    # TODO: consider returning tentative_updated_system , since we already computed it
+        return self.local_solver.reaction_step_common_fixed_step(delta_time=delta_time, conc_array=conc_array,
+                                                                 step_counter=step_counter)
 
 
 
@@ -1557,7 +1489,8 @@ class ReactionSimulator:
                     diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
                     system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
                     adaptive_steps=self.adaptive_steps,
-                    previous_system=self.previous_system
+                    previous_system=self.previous_system,
+                    conc_history=self.conc_history
                 )
                 (delta_concentrations, recommended_next_step) = \
                         self.local_solver.attempt_reaction_step(delta_time=delta_time, variable_steps=True,

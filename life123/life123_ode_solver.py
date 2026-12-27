@@ -85,7 +85,7 @@ class Life123_ODE_Solver:
                  reaction_registry: ReactionRegistry,
                  species_index_map: SpeciesIndexMap,
                  system, method, diagnostics, reaction_step_diagnostics, system_time, diagnostics_enabled,
-                 adaptive_steps, previous_system):
+                 adaptive_steps, previous_system, conc_history):
         """
 
         :param reaction_registry:
@@ -101,7 +101,216 @@ class Life123_ODE_Solver:
         self.diagnostics_enabled = diagnostics_enabled
         self.adaptive_steps = adaptive_steps
         self.previous_system = previous_system
+        self.conc_history = conc_history
 
+
+    def _single_compartment_react_main_loop(self, time_step :float, variable_steps :bool,
+                                            step_count :int, n_steps :int,
+                                            explain_variable_steps=None) -> (int, float):
+        """
+        Helper function to single_compartment_react(), for its main loop.
+        Perform the reaction step (either fixed or variable step, as appropriate),
+        then UPDATE THE SYSTEM STATE, and preserve the RATES data.
+        If the number of steps taken so far is getting excessive, raise an Exception
+
+        :param time_step:               The requested time duration of the reaction step;
+                                            in case of adaptive variable steps, a smaller step might actually get taken
+        :param variable_steps:          If True, the steps sizes will get automatically adjusted, based on thresholds
+        :param step_count:              Step count in the simulation (the initial value at start of simulation should be zero)
+        :param n_steps:                 The desired number of steps;
+                                            the actual number might be considerably higher in case of adaptive variable steps.
+                                            Here it's used purely as a safeguard against infinite loops
+        :param explain_variable_steps:  [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
+                                            a brief explanation will be printed about how the variable step sizes were chosen,
+                                            when the System time inside that range.
+                                            Only applicable if variable_steps is True
+        :return:                        The pair (new step count, recommended next step);
+                                            the latter is only meaningful in case of adaptive variable steps
+        """
+        # ----------  CORE OPERATION OF MAIN LOOP  ----------
+        if variable_steps:
+            delta_concentrations, step_actually_taken, recommended_next_step = \
+                self.reaction_step_common_variable_step(delta_time=time_step,
+                                                        explain_variable_steps=explain_variable_steps,
+                                                        step_counter=step_count)
+        else:
+            # Fixed steps
+            # TEMP REDUNDANT SETTINGS
+            self.local_solver = Life123_ODE_Solver(
+                reaction_registry=self.reaction_registry,
+                species_index_map=self.species_index_map,
+                system=self.system, method=self.method,
+                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+                adaptive_steps=self.adaptive_steps,
+                previous_system=self.previous_system
+            )
+
+            delta_concentrations = \
+                self.local_solver.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
+            step_actually_taken = time_step
+            recommended_next_step = time_step
+
+
+        # Update the System State
+        self.previous_system = self.system.get_system_conc(clone=True)    # An independent copy of a 1-D Numpy array   # Clone the earlier state (note: this is used for adaptive time steps. TODO: maybe jettison for fixed steps)
+        self.system.system_state += delta_concentrations
+        if min(self.system.system_state) < 0:    # Check for negative concentrations. TODO: redundant, since reaction_step_common() now does that
+            print(f"***********  SYSTEM STATE ERROR: FAILED TO CATCH negative concentration "
+                  f"upon advancing reactions from system time t={self.system_time:,.5g}")
+
+
+        # Preserve the RATES data, as requested ("part1", BEFORE updating the System Time, because reaction rates are
+        # based on the *start* time of the simulation step)
+        if step_count == 0:
+            self.capture_rate_snapshot(force=True, step_count=0)    # Always save the initial rate
+        else:
+            self.capture_rate_snapshot(step_count=step_count)       # Save historical rate values (if enabled)
+
+
+        # UPDATE THE SYSTEM TIME and step count (now we're at the END of the current time step)
+        # Note: we've taken exactly 1 more step - though not necessarily of the requested size, in case of adaptive variable steps
+        self.system_time += step_actually_taken
+        step_count += 1
+
+
+        # Preserve the CONCENTRATION data, as requested ("part2", AFTER updating the System Time, because current concentrations
+        # refer to the System Time at the end of the simulation step)
+        self.capture_conc_snapshot(step_count=step_count) # Save historical concentration values (if enabled)
+                                                          # We use the updated step count because we save the conc. values at the END of the step
+
+
+        # The following is only applicable to variable steps (TODO: maybe move to calling module)
+        if variable_steps:
+            if (n_steps is not None) and (step_count > 1000 * n_steps):  # Another approach to catch infinite loops
+                raise Exception(f"_single_compartment_react_main_loop(): "
+                                f"the variable-step computation is taking a very large number of steps (step count {step_count}), "
+                                f"relative to its target number of steps ({n_steps}); \n"
+                                f"probably from automatically trying to correct instability.  "
+                                f"If you passed a value to `first_step`, try reducing it")
+
+
+        return step_count, recommended_next_step
+
+
+
+    def capture_conc_snapshot(self, caption="", step_count=None, extra=False) -> None:
+        """
+        Make a record of the concentration values of all the species, and save it in the
+        system's concentration history.
+        Typically invoked at the end of a simulation step (after all concentrations have been updated),
+        or after manually setting or adjusting species concentrations.
+
+        Previously-specified criteria (such as frequency of capture) are considered
+        as to weather to skip this capture, unless the `extra=True` argument is used to force a capture regardless.
+
+        The captured data is managed by the "HistoryUniformConcentration" object stored in `self.conc_history`
+
+        :param caption:     [OPTIONAL] String to save as a "caption" field,
+                                alongside the concentration values in the captured record
+        :param step_count:  [OPTIONAL] Step count in the simulation (used as a criterion as to weather
+                                to actually perform this capture,
+                                i.e. to possibly pare down the frequency of snapshot saving)
+        :param extra:       [OPTIONAL] If True, it means that this is a special extra capture;
+                                the capture frequency will NOT considered in the
+                                decision about saving it, but a check will be performed
+                                to make sure it's not a duplicate of the earlier capture
+
+        :return:            None
+        """
+        # Check whether this snapshot ought to be skipped, based on some criteria
+        if not self.conc_history.to_capture(step_count, extra=extra):
+            return
+
+        # The "HistoryUniformConcentration" object is consulted about which species we're saving history for
+        data_snapshot = self.system.get_conc_as_dict(species_ids=self.conc_history.restrict_chemicals)
+        '''
+           EXAMPLE of data_snapshot:
+                {"A": 1.3, "B": 4.9}        
+        '''
+        self.conc_history.save_snapshot(step_count=step_count, system_time=self.system_time,
+                                        data_snapshot=data_snapshot,
+                                        caption=caption)
+
+
+
+
+    def reaction_step_common_fixed_step(self, delta_time: float, conc_array=None,
+                                        step_counter=1) -> np.array:
+        """
+        This is the common entry point for FIXED-step simulations,
+        both for single-compartment reactions,
+        and for the reaction component of reaction-diffusions in 1D, 2D and 3D.
+
+        "Compartments" may or may not correspond to the "bins" of the higher layers;
+        the calling code might have opted to merge some bins into a single "compartment".
+
+        Using the given concentration data for all the applicable species in a single compartment,
+        do a single reaction time step for ALL the reactions -
+        based on the INITIAL concentrations (prior to this reaction step),
+        which are used as the basis for all the reactions.
+
+        Return the increment vector for all the chemical species concentrations in the compartment
+
+        NOTES:  * the actual system concentrations are NOT changed
+                * this method doesn't modify the step sizes: in case of any error caused by an excessively-large
+                  step size, an Exception is raised.
+
+        :param delta_time:
+                The requested time duration of the reaction step
+        :param conc_array:
+                [OPTIONAL]All initial concentrations at the start of the reaction step,
+                as a Numpy array for ALL the chemical species, in their index order.
+                If not provided, self.system.system is used instead
+        :param step_counter:
+                [OPTIONAL] Integer currently only used for diagnostics
+
+        :return:
+                The increment vector for the concentrations of ALL the chemical species,
+                in their array index order, as a Numpy array
+                EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
+                    array([7. , -21.])
+        """
+        #print("MAPPING 3: ", self.species_index_map.index_to_species)
+        #print("MAPPING 3 in UC: ", self.system.species_index_map.index_to_species)
+        # TODO: no longer pass conc_array .  Use the object variable self.system.system instead
+        #       Determine whether 1 or multiple UC objects are to be used by Bio1D, etc.
+
+        if conc_array is not None:
+            self.system.set_system_state(conc_array)    # For historical reasons, as a convenience to Bio1D, etc.
+
+        #print(f"************ At SYSTEM TIME: {self.system_time:,.4g}, calling reaction_step_common_fixed_step() with:")
+        #print(f"             delta_time={delta_time}, system={self.system}, ")
+
+        try:
+            delta_concentrations, _  =  \
+                self.attempt_reaction_step(delta_time, variable_steps=False,
+                                           explain_variable_steps=None, step_counter=step_counter)
+
+        # CATCH any 'ExcessiveTimeStepHard' exception raised in the loop  (i.e. a HARD ABORT),
+        #       in order to re-raise an Exception with expanded error message and additional error data
+        except ExcessiveTimeStepHard as ex:
+            # Single reactions steps can fail with this error condition if the attempted time step was too large,
+            # under the following scenarios:
+            #       1. negative concentrations from any one reaction
+            #       2. negative concentration from the combined effect of multiple reactions
+            #print("*** CAUGHT a HARD ABORT in reaction_step_common_fixed_step()")
+            exception_data = ex.details     # Start with the details of the caught exception...
+            # ... and then build a good message for raising an Exception about the failed fixed-step simulation
+            previous_function = exception_data["function"]
+            #exception_data["previous_function"] = exception_data["function"]
+            #exception_data["function"] = "reaction_step_common_fixed_step"   # Overwrite
+            #print(exception_data)
+            old_message = exception_data.get("message")
+            new_message = f"reaction_step_common_fixed_step(): unable to complete the reaction step.  System time is now: {self.system_time:.6g} \n" \
+                          f"Try REDUCING the time step, or switching to variable time steps. \n" \
+                          f"DETAILS received from the low-level function `{previous_function}()`: \n{old_message}"
+            #exception_data["message"] = new_message
+
+            raise ExcessiveTimeStepHard(new_message)
+
+
+        return  delta_concentrations    # TODO: consider returning tentative_updated_system , since we already computed it
 
 
 
