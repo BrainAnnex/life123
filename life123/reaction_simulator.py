@@ -310,7 +310,7 @@ class ReactionSimulator:
         # IMPORTANT : this object gets instantiated only once,
         #             but generally needs to be updated before every invocation.
         #             The initialization here is mostly for the benefit of pytest (TODO: perhaps phase out)
-        self.local_solver = NativeODESolver(
+        self.native_solver = NativeODESolver(
             system_time=self.system_time,
             system=self.system,
             previous_system=self.previous_system,
@@ -328,7 +328,7 @@ class ReactionSimulator:
         )
 
         if preset:
-            self.local_solver.adaptive_steps.use_adaptive_preset(preset)
+            self.native_solver.adaptive_steps.use_adaptive_preset(preset)
 
 
 
@@ -446,7 +446,8 @@ class ReactionSimulator:
         is determined by the index->species mapping
         specified by the object stored in `self.species_index_map`.
 
-        Unless you're working with previously-established array indexes, use set_conc() instead.
+        CAUTION: unless you're working with previously-established array indexes,
+                 it's safer to use set_conc() instead.
 
         :param conc:    Numpy array or list/tuple of concentration values
         :return:        None
@@ -525,7 +526,7 @@ class ReactionSimulator:
 
         data_snapshot = {}     # rxn_rates_snapshot
         if self.solver == "life123":
-            d = self.local_solver.reaction_step_diagnostics.system_rxn_rates
+            d = self.native_solver.reaction_step_diagnostics.system_rxn_rates
         else:
             d = self.reaction_step_diagnostics.system_rxn_rates
 
@@ -624,20 +625,20 @@ class ReactionSimulator:
 
         if self.diagnostics_enabled:
             # Define the dict `self.diagnostic_data_snapshot`
-            all_norms = self.local_solver.reaction_step_diagnostics.norms
+            all_norms = self.native_solver.reaction_step_diagnostics.norms
             self.diagnostic_data_snapshot['norm_A'] = all_norms.get('norm_A')
             self.diagnostic_data_snapshot['norm_B'] = all_norms.get('norm_B')
             self.diagnostic_data_snapshot['norm_C'] = all_norms.get('norm_C')
             self.diagnostic_data_snapshot['norm_D'] = all_norms.get('norm_D')
             self.diagnostic_data_snapshot['action'] = "ABORT"
-            self.diagnostic_data_snapshot['step_factor'] = self.local_solver.reaction_step_diagnostics.decision_data["step_factor"]
-            self.diagnostic_data_snapshot['time_step'] = self.local_solver.reaction_step_diagnostics.delta_time
-            self.local_solver.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
-                                                data=self.diagnostic_data_snapshot, delta_conc_arr=delta_concentrations,
-                                                caption="excessive norm value(s)")
+            self.diagnostic_data_snapshot['step_factor'] = self.native_solver.reaction_step_diagnostics.decision_data["step_factor"]
+            self.diagnostic_data_snapshot['time_step'] = self.native_solver.reaction_step_diagnostics.delta_time
+            self.native_solver.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
+                                                                                             data=self.diagnostic_data_snapshot, delta_conc_arr=delta_concentrations,
+                                                                                             caption="excessive norm value(s)")
 
             # Make a note of the abort action in all the reaction-specific diagnostics
-            self.local_solver.diagnostics.rxn_data.annotate_abort_rxn_data("aborted: excessive norm value(s)")
+            self.native_solver.diagnostics.rxn_data.annotate_abort_rxn_data("aborted: excessive norm value(s)")
 
 
 
@@ -757,7 +758,7 @@ class ReactionSimulator:
                 only applicable to Life123 native solvers, if `variable_steps` is True
 
         :param silent:
-                [OPTIONAL] If True, less output is generated
+                [OPTIONAL] If True, less output is generated.  Default is False
         :param report_interval:
                 [OPTIONAL] How frequently, in terms of elapsed running time, in minutes,
                 to inform the user of the current status
@@ -776,7 +777,7 @@ class ReactionSimulator:
         :return:
                 If `variable_steps` is True, or if using one of the SciPy solvers,
                 return a dictionary containing the key "recommended_next_step";
-                otherwise, return None
+                otherwise, return None.
                 In the case of SciPy solvers, this value is NOT not an actual next-step recommendation from SciPy;
                 it is the last accepted step size, which serves as a simply a sensible initial guess for a subsequent simulation interval
 
@@ -930,21 +931,21 @@ class ReactionSimulator:
 
         # If we get this far, we're using Life123's ODEsolver
         # Update the `local_solver` object
-        self.local_solver.system_time=self.system_time
-        self.local_solver.system=self.system
-        self.local_solver.previous_system=self.previous_system
-        self.local_solver.method=self.method
-        self.local_solver.reaction_registry=self.reaction_registry
-        self.local_solver.species_index_map=self.species_index_map
-        self.local_solver.diagnostics=self.diagnostics
-        self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
-        self.local_solver.diagnostics_enabled=self.diagnostics_enabled
-        self.local_solver.conc_history=self.conc_history
-        self.local_solver.rate_history=self.rate_history
+        self.native_solver.system_time=self.system_time
+        self.native_solver.system=self.system
+        self.native_solver.previous_system=self.previous_system
+        self.native_solver.method=self.method
+        self.native_solver.reaction_registry=self.reaction_registry
+        self.native_solver.species_index_map=self.species_index_map
+        self.native_solver.diagnostics=self.diagnostics
+        self.native_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+        self.native_solver.diagnostics_enabled=self.diagnostics_enabled
+        self.native_solver.conc_history=self.conc_history
+        self.native_solver.rate_history=self.rate_history
         # Reset some diagnostic variables
-        self.local_solver.adaptive_steps.reset_norm_usage_stats()
-        self.local_solver.number_neg_concs = 0
-        self.local_solver.number_soft_aborts = 0
+        self.native_solver.adaptive_steps.reset_norm_usage_stats()
+        self.native_solver.number_neg_concs = 0
+        self.native_solver.number_soft_aborts = 0
 
 
         self._single_compartment_react_internal_ODE_solver(max_steps, time_step, target_end_time, stop,
@@ -997,10 +998,10 @@ class ReactionSimulator:
 
 
                 # ---  CORE OPERATION OF MAIN LOOP  ---
-                step_count, recommended_next_step = self.local_solver.perform_reaction_step(step_count=step_count,
-                                                                                            variable_steps=variable_steps, time_step=time_step,
-                                                                                            explain_variable_steps=explain_variable_steps)
-                self.system_time = self.local_solver.system_time
+                step_count, recommended_next_step = self.native_solver.perform_reaction_step(step_count=step_count,
+                                                                                             variable_steps=variable_steps, time_step=time_step,
+                                                                                             explain_variable_steps=explain_variable_steps)
+                self.system_time = self.native_solver.system_time
                 #self.previous_system = self.local_solver.previous_system   # TODO: look into this
                 #print("Updating system time to : ", self.system_time)
 
@@ -1054,12 +1055,12 @@ class ReactionSimulator:
             print(f"{n_steps_taken} total {step_type_str}step(s) taken in {display_time_taken}")
 
             if variable_steps:
-                if self.local_solver.number_neg_concs:
-                    print(f"Number of step re-do's because of negative concentrations: {self.local_solver.number_neg_concs}")
+                if self.native_solver.number_neg_concs:
+                    print(f"Number of step re-do's because of negative concentrations: {self.native_solver.number_neg_concs}")
                 if self.number_soft_aborts:
                     print(f"Number of step re-do's because of elective soft aborts: {self.number_soft_aborts}")
 
-                print("Norm usage:", self.local_solver.adaptive_steps.norm_usage)
+                print("Norm usage:", self.native_solver.adaptive_steps.norm_usage)
 
             print(f"System Time is now: {self.system_time:,.5g}")
 
@@ -1300,24 +1301,24 @@ class ReactionSimulator:
         # TODO: switch to using `single_compartment_react()` after a `terminate_exactly` option is made available for variable steps
 
         # Update the `local_solver` object
-        self.local_solver.system_time=self.system_time
-        self.local_solver.system=self.system
-        self.local_solver.previous_system=self.previous_system
-        self.local_solver.method=self.method
-        self.local_solver.reaction_registry=self.reaction_registry
-        self.local_solver.species_index_map=self.species_index_map
-        self.local_solver.diagnostics=self.diagnostics
-        self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
-        self.local_solver.diagnostics_enabled=self.diagnostics_enabled
-        self.local_solver.conc_history=self.conc_history
-        self.local_solver.rate_history=self.rate_history
+        self.native_solver.system_time=self.system_time
+        self.native_solver.system=self.system
+        self.native_solver.previous_system=self.previous_system
+        self.native_solver.method=self.method
+        self.native_solver.reaction_registry=self.reaction_registry
+        self.native_solver.species_index_map=self.species_index_map
+        self.native_solver.diagnostics=self.diagnostics
+        self.native_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+        self.native_solver.diagnostics_enabled=self.diagnostics_enabled
+        self.native_solver.conc_history=self.conc_history
+        self.native_solver.rate_history=self.rate_history
         # Reset some diagnostic variables
-        self.local_solver.adaptive_steps.reset_norm_usage_stats()
-        self.local_solver.number_neg_concs = 0
-        self.local_solver.number_soft_aborts = 0
+        self.native_solver.adaptive_steps.reset_norm_usage_stats()
+        self.native_solver.number_neg_concs = 0
+        self.native_solver.number_soft_aborts = 0
 
-        return self.local_solver.reaction_step_common_fixed_step(delta_time=delta_time, conc_array=conc_array,
-                                                                 step_counter=step_counter)
+        return self.native_solver.reaction_step_common_fixed_step(delta_time=delta_time, conc_array=conc_array,
+                                                                  step_counter=step_counter)
 
 
 
@@ -1331,7 +1332,7 @@ class ReactionSimulator:
                                 'heavy_brakes', 'slower', 'slow', 'mid' (default), 'fast'
         :return:        None
         """
-        self.local_solver.adaptive_steps.use_adaptive_preset(preset)
+        self.native_solver.adaptive_steps.use_adaptive_preset(preset)
 
 
 

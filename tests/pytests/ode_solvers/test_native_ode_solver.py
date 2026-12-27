@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from life123.ode_solvers.native_ode_solver import NativeODESolver, ExcessiveTimeStepHard, ReactionStep
+from life123.ode_solvers.native_ode_solver import NativeODESolver, ExcessiveTimeStepHard, ReactionStep, VariableTimeSteps
 from life123.reaction_simulator import ReactionSimulator
 from life123.uniform_compartment import UniformCompartment
 from life123.species_registry import SpeciesRegistry
@@ -53,15 +53,15 @@ def test__single_compartment_react_main_loop_1():
     sim = ReactionSimulator(initial_state=np.array([10., 50.]), species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler")
     sim.system_time = 8
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
 
-    new_count, recommended_next_step = sim.local_solver.perform_reaction_step(time_step=0.1, variable_steps=False,
-                                                                              step_count=0)
+    new_count, recommended_next_step = sim.native_solver.perform_reaction_step(time_step=0.1, variable_steps=False,
+                                                                               step_count=0)
     assert new_count == 1
     assert math.isclose(recommended_next_step, 0.1)
     assert np.allclose(sim.system.system_state, [17., 43.])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
-    assert math.isclose(sim.local_solver.system_time, 8.1)
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 8.1)
 
     # Check the concentration history
     df = sim.conc_history.get_history().get_dataframe()
@@ -71,7 +71,7 @@ def test__single_compartment_react_main_loop_1():
 
     # Check the rate history
     expected_rates = {0: -70.0}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
     df = sim.rate_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 8, "rxn0_rate": -70.0, "step": "0"}
     # Note: "step" is a string!  System time and step refer to the START of the simulation step
@@ -83,29 +83,29 @@ def test__single_compartment_react_main_loop_1():
     # RESET to initial concentrations, and simulate a step just shy of excessive
     sim.system.set_system_state([10., 50.])
     sim.system_time = 0
-    sim.local_solver.system_time = sim.system_time
-    sim.local_solver.rate_history = HistoryReactionRate(active=True)         # We're not instantiating a new "ReactionSimulator"; so, we must reset some values
-    sim.local_solver.conc_history = HistoryUniformConcentration(active=True)
+    sim.native_solver.system_time = sim.system_time
+    sim.native_solver.rate_history = HistoryReactionRate(active=True)         # We're not instantiating a new "ReactionSimulator"; so, we must reset some values
+    sim.native_solver.conc_history = HistoryUniformConcentration(active=True)
     # Pick a time step just below 50/70 (where 70 is the initial reaction rate),
     # to bring the second species concentration to almost zero
-    new_count, recommended_next_step = sim.local_solver.perform_reaction_step(time_step=0.7142857142, variable_steps=False,
-                                                                              step_count=5)
+    new_count, recommended_next_step = sim.native_solver.perform_reaction_step(time_step=0.7142857142, variable_steps=False,
+                                                                               step_count=5)
     assert new_count == 6
     assert math.isclose(recommended_next_step, 0.7142857142)
     assert np.allclose(sim.system.system_state, [60., 0.])       # This time step was so large that it converted all B to A !
-    assert math.isclose(sim.local_solver.system_time, 0.7142857142)
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 0.7142857142)
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
 
     # Check the concentration history
-    df = sim.local_solver.conc_history.get_history().get_dataframe()
+    df = sim.native_solver.conc_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 0.7142857142, "A": 60.0, "B": 0.0, "step": "6", "caption": ""}   # Note: "step" is a string!
     df_expected = pd.DataFrame(row_expected, index=[0])
     assert_frame_equal(df, df_expected)
 
     # Check the rate history
     expected_rates = {0: -70.0}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
-    df = sim.local_solver.rate_history.get_history().get_dataframe()
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
+    df = sim.native_solver.rate_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 0, "rxn0_rate": -70.0, "step": "5"}
     # Note: "step" is a string!  System time and step refer to the START of the simulation step
     df_expected = pd.DataFrame(row_expected, index=[0])
@@ -116,11 +116,11 @@ def test__single_compartment_react_main_loop_1():
     # RESET to initial concentrations, and attempt an excessive step
     sim.system.set_system_state([10., 50.])
     sim.system_time = 20
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
     # Pick a time step just above the previous time, to tip [B] into negative values
     with pytest.raises(ExcessiveTimeStepHard) as ex:
-        sim.local_solver.perform_reaction_step(time_step=0.714285715, variable_steps=False,
-                                               step_count=1)
+        sim.native_solver.perform_reaction_step(time_step=0.714285715, variable_steps=False,
+                                                step_count=1)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -139,7 +139,7 @@ DETAILS received from the low-level function `_validate_increment()`:
     # The following values are all unchanged
     assert sim.system_time == 20
     assert np.allclose(sim.system.system_state, [10., 50.])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
 
 
 
@@ -160,23 +160,23 @@ def test__single_compartment_react_main_loop_2_a():
     sim = ReactionSimulator(initial_state=np.array([10., 50.]), species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
     sim.system_time = 8
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.02, variable_steps=True,
-                                                                         step_count=0)
+    new_count, step_recommended = sim.native_solver.perform_reaction_step(time_step=0.02, variable_steps=True,
+                                                                          step_count=0)
     assert new_count == 1
     assert math.isclose(step_recommended, 0.02)     # "Stay on course" (i.e. keep same step size)
     assert np.allclose(sim.system.system_state, [11.4, 48.6])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
-    assert math.isclose(sim.local_solver.system_time, 8.02)
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 8.02)
 
     # Inspect the `sim.local_solver.reaction_step_diagnostics` data object
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.02)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.02)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
                                                            'step_factor': 1,
                                                            'applicable_norms': 'ALL'}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 0.98, 'norm_B': 0.14})
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 0.98, 'norm_B': 0.14})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     # Check the concentration history
     df = sim.conc_history.get_history().get_dataframe()
@@ -186,7 +186,7 @@ def test__single_compartment_react_main_loop_2_a():
 
     # Check the rate history
     expected_rates = {0: -70.0}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
     df = sim.rate_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 8, "rxn0_rate": -70.0, "step": "0"}
     # Notes: "step" is a string!  System time and step refer to the START of the simulation step
@@ -200,23 +200,23 @@ def test__single_compartment_react_main_loop_2_a():
     sim = ReactionSimulator(initial_state=initial_system, species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
     sim.system_time = 17
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.04, variable_steps=True,
-                                                                         step_count=5)
+    new_count, step_recommended = sim.native_solver.perform_reaction_step(time_step=0.04, variable_steps=True,
+                                                                          step_count=5)
     assert new_count == 6
     assert math.isclose(step_recommended, 0.0192)   # "Go smaller" in next round
     assert np.allclose(sim.system.system_state, [11.68, 48.32])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
-    assert math.isclose(sim.local_solver.system_time, 17.024)    # A step of just 0.024 was actually taken
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 17.024)    # A step of just 0.024 was actually taken
 
     # Inspect the `sim.local_solver.reaction_step_diagnostics` data object
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.024)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.024)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
                                                            'step_factor': 0.8,
                                                            'applicable_norms': ['norm_A']}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     # Check the concentration history
     df = sim.conc_history.get_history().get_dataframe()
@@ -226,7 +226,7 @@ def test__single_compartment_react_main_loop_2_a():
 
     # Check the rate history
     expected_rates = {0: -70.0}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
     df = sim.rate_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 17, "rxn0_rate": -70.0, "step": "5"}
     # Notes: "step" is a string!  System time and step refer to the START of the simulation step
@@ -240,24 +240,24 @@ def test__single_compartment_react_main_loop_2_a():
     sim = ReactionSimulator(initial_state=initial_system, species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
     sim.system_time = 666
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
-                                                                         step_count=13)  # , explain_variable_steps=(-1, 1000)
+    new_count, step_recommended = sim.native_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
+                                                                          step_count=13)  # , explain_variable_steps=(-1, 1000)
 
     assert new_count == 14
     assert math.isclose(step_recommended, 0.0186624)   # "Go much smaller" in next round
     assert np.allclose(sim.system.system_state, [11.306368, 48.693632])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
-    assert math.isclose(sim.local_solver.system_time, 666.0186624)    # A step of just 0.0186624 was actually taken
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 666.0186624)    # A step of just 0.0186624 was actually taken
 
     # Inspect the `sim.local_solver.reaction_step_diagnostics` data object
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.0186624)    # 0.8 * 0.5 * (0.6)^6, from multiple re-tries
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.0186624)    # 0.8 * 0.5 * (0.6)^6, from multiple re-tries
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
                                                            'step_factor': 1,
                                                            'applicable_norms': 'ALL'}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 0.853298675712, 'norm_B': 0.1306368})
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 0.853298675712, 'norm_B': 0.1306368})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     # Check the concentration history
     df = sim.conc_history.get_history().get_dataframe()
@@ -267,7 +267,7 @@ def test__single_compartment_react_main_loop_2_a():
 
     # Check the rate history
     expected_rates = {0: -70.0}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, expected_rates)
     df = sim.rate_history.get_history().get_dataframe()
     row_expected = {"SYSTEM TIME": 666, "rxn0_rate": -70.0, "step": "13"}
     # Notes: "step" is a string!  System time and step refer to the START of the simulation step
@@ -295,16 +295,16 @@ def test__single_compartment_react_main_loop_2_b():
     sim = ReactionSimulator(initial_state=initial_system, species_index_map=ind, enable_diagnostics=True,
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
     sim.system_time = 666
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
-                                                                         step_count=13) #, explain_variable_steps=(-1, 1000)
+    new_count, step_recommended = sim.native_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
+                                                                          step_count=13) #, explain_variable_steps=(-1, 1000)
 
     assert new_count == 14
     assert math.isclose(step_recommended, 0.0186624)   # "Go much smaller" in next round
     assert np.allclose(sim.system.system_state, [11.306368, 48.693632])
-    assert np.allclose(sim.local_solver.previous_system, [10., 50.])
-    assert math.isclose(sim.local_solver.system_time, 666.0186624)    # A step of just 0.0186624 was actually taken
+    assert np.allclose(sim.native_solver.previous_system, [10., 50.])
+    assert math.isclose(sim.native_solver.system_time, 666.0186624)    # A step of just 0.0186624 was actually taken
 
 
     # Verify the diagnostic data: part 1 - the "diagnostic_rxn_data"
@@ -347,17 +347,17 @@ def test_reaction_step_common_variable_step_1():
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
 
     # Start with a step neither too small nor too large (in the context of the "fast" preset)
-    incr, step_taken, step_recommended = sim.local_solver.reaction_step_common_variable_step(delta_time=0.02)
+    incr, step_taken, step_recommended = sim.native_solver.reaction_step_common_variable_step(delta_time=0.02)
     assert math.isclose(step_taken, 0.02)           # Done as suggested
     assert math.isclose(step_recommended, 0.02)     # "Stay on course"
     assert np.allclose(incr, [1.4, -1.4])
 
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.02)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.02)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'stay', 'operation': 'stay',
                                                            'step_factor': 1,
                                                            'applicable_norms': 'ALL'}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 0.98, 'norm_B': 0.14})
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 0.98, 'norm_B': 0.14})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # New simulation, with somewhat large time step (but not so large as to cause hard errors)
@@ -365,19 +365,19 @@ def test_reaction_step_common_variable_step_1():
     sim = ReactionSimulator(initial_state=initial_system, species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler", preset="fast")  # Note the preset
 
-    incr, step_taken, step_recommended = sim.local_solver.reaction_step_common_variable_step(delta_time=0.04)
+    incr, step_taken, step_recommended = sim.native_solver.reaction_step_common_variable_step(delta_time=0.04)
     #print(incr, step_taken, step_recommended)
     assert math.isclose(step_taken, 0.024)          # Smaller than suggested [but 20% longer than in our previous test run, above]
     assert math.isclose(step_recommended, 0.0192)   # "Go even smaller" in next round (80% of current value)
     assert np.allclose(incr, [1.68, -1.68])
 
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.024)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.024)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
                                                            'step_factor': 0.8,
                                                            'applicable_norms': ['norm_A']}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
-    assert math.isclose(step_recommended, step_taken * sim.local_solver.reaction_step_diagnostics.decision_data['step_factor'])
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
+    assert math.isclose(step_recommended, step_taken * sim.native_solver.reaction_step_diagnostics.decision_data['step_factor'])
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
 
@@ -386,19 +386,19 @@ def test_reaction_step_common_variable_step_1():
     sim = ReactionSimulator(initial_state=initial_system, species_index_map=ind,
                             reaction_registry=rxns, method="forward_euler", preset="fast")    # Note the preset
 
-    incr, step_taken, step_recommended = sim.local_solver.reaction_step_common_variable_step(delta_time=0.01)    # , explain_variable_steps=[-1,1]
+    incr, step_taken, step_recommended = sim.native_solver.reaction_step_common_variable_step(delta_time=0.01)    # , explain_variable_steps=[-1,1]
     #print(incr, step_taken, step_recommended)
     assert math.isclose(step_taken, 0.01)           # Done as suggested
     assert math.isclose(step_recommended, .015)     # "Go larger smaller" in next round (50% more of current value)
     assert np.allclose(incr, [0.7, -0.7])
 
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.01)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'low', 'operation': 'upshift',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.01)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'low', 'operation': 'upshift',
                                                            'step_factor': 1.5,
                                                            'applicable_norms': 'ALL'}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 0.245, 'norm_B':0.07})
-    assert math.isclose(step_recommended, step_taken * sim.local_solver.reaction_step_diagnostics.decision_data['step_factor'])
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 0.245, 'norm_B':0.07})
+    assert math.isclose(step_recommended, step_taken * sim.native_solver.reaction_step_diagnostics.decision_data['step_factor'])
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
 
@@ -420,20 +420,20 @@ def test_reaction_step_common_variable_step_2(capsys):
                             reaction_registry=rxns, method="forward_euler", preset="fast")
 
     sim.system.set_system_state(initial_system)
-    incr, step_taken, step_recommended = sim.local_solver.reaction_step_common_variable_step(delta_time=0.04, explain_variable_steps=[-1,1])
+    incr, step_taken, step_recommended = sim.native_solver.reaction_step_common_variable_step(delta_time=0.04, explain_variable_steps=[-1, 1])
     captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
 
     assert math.isclose(step_taken, 0.024)          # Smaller than suggested [but 20% longer than in our previous test run, above]
     assert math.isclose(step_recommended, 0.0192)   # "Go even smaller" in nest round (80% of current value)
     assert np.allclose(incr, [1.68, -1.68])
 
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.024)
-    assert sim.local_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.024)
+    assert sim.native_solver.reaction_step_diagnostics.decision_data == {'action': 'high', 'operation': 'downshift',
                                                            'step_factor': 0.8,
                                                            'applicable_norms': ['norm_A']}
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
-    assert math.isclose(step_recommended, step_taken * sim.local_solver.reaction_step_diagnostics.decision_data['step_factor'])
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.norms, {'norm_A': 1.4112, 'norm_B': 0.168})
+    assert math.isclose(step_recommended, step_taken * sim.native_solver.reaction_step_diagnostics.decision_data['step_factor'])
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     output_expected = """
 (STEP 1 aborted) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.04 ...
@@ -483,34 +483,34 @@ def test_reaction_step_common_fixed_step_1():
                             reaction_registry=rxns, method="forward_euler")
     assert sim.system.get_conc_as_dict() == {"A": 10, "B": 50}
 
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.1)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.1)
     assert np.allclose(result, [7, -7])     # The increment vector
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.1)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.1)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     sim.system.set_system_state([10, 50])     # Reset the system state, and repeat identically
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.1)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.1)
     assert np.allclose(result, [7, -7])     # The increment vector
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.1)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.1)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     sim.system.set_system_state([10, 50])     # Reset the system state, and repeat with double time interval
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.2)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.2)
     assert np.allclose(result, [14, -14])     # The increment vector has doubled
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.2)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.2)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
     sim.system.set_system_state([10, 50])     # Reset the system state,
                                         # and repeat with large time interval just short of triggering error
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.7142857)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.7142857)
     assert np.allclose(result, [49.999999, -49.999999])     # The increment vector is a hair away from making [B] negative
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.7142857)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.7142857)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     sim.system.set_system_state([10, 50])     # Reset the system state
     with pytest.raises(ExcessiveTimeStepHard) as ex:      # Excessive time step that would make [B] negative
-        sim.local_solver.reaction_step_common_fixed_step(delta_time=0.8)
+        sim.native_solver.reaction_step_common_fixed_step(delta_time=0.8)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -529,9 +529,9 @@ DETAILS received from the low-level function `_validate_increment()`:
 
     sim.system.set_system_state([10, 50])     # Reset the system state
     sim.method = "heun"
-    sim.local_solver.method = sim.method
+    sim.native_solver.method = sim.method
     with pytest.raises(ExcessiveTimeStepHard) as ex:      # Excessive time step that would make [B] negative
-        sim.local_solver.reaction_step_common_fixed_step(delta_time=0.8)
+        sim.native_solver.reaction_step_common_fixed_step(delta_time=0.8)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -566,18 +566,18 @@ def test_reaction_step_common_fixed_step_2():
     assert sim.species_index_map.species_to_index == {"A": 0, "B": 1, "C": 2}
 
 
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.002)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.002)
     assert np.allclose(result, [-4.92, -4.92, 4.92])     # The increment vector
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.002)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: 2460}) # 5. * 10 * 50 - 2. * 20
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.002)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: 2460}) # 5. * 10 * 50 - 2. * 20
 
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.00406504)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.00406504)
     assert np.allclose(result, [-9.9999984, -9.9999984,  9.9999984])   # A hair from making [A] negative
-    assert math.isclose(sim.local_solver.reaction_step_diagnostics.delta_time, 0.00406504)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: 2460})
+    assert math.isclose(sim.native_solver.reaction_step_diagnostics.delta_time, 0.00406504)
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: 2460})
 
     with pytest.raises(ExcessiveTimeStepHard) as ex:
-        sim.local_solver.reaction_step_common_fixed_step(delta_time=0.0040651)    # A step so large that it would make [A] negative
+        sim.native_solver.reaction_step_common_fixed_step(delta_time=0.0040651)    # A step so large that it would make [A] negative
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -622,7 +622,7 @@ DETAILS received from the low-level function `_validate_increment()`:
     assert sim.system.get_conc_as_dict() == {"A": 10, "B": 50, "C": 0, "X": 0, "Y": 0}
 
 
-    result = sim.local_solver.reaction_step_common_fixed_step(delta_time=0.002)
+    result = sim.native_solver.reaction_step_common_fixed_step(delta_time=0.002)
     # 10 * 300 * .002 - 50 * 2 * .002 = 5.8
     assert np.allclose(result, [-5.8,  5.8, 0,  0, 0])   # X and Y aren't affected by this reaction; hence, 0 change
 
@@ -645,7 +645,7 @@ DETAILS received from the low-level function `_validate_increment()`:
     # Individually, neither is problematic, given that [A] is initially 10,
     # but combined (-10.72) they would make [A] negative!
     with pytest.raises(ExcessiveTimeStepHard) as ex:
-        sim.local_solver.reaction_step_common_fixed_step(delta_time=0.002)
+        sim.native_solver.reaction_step_common_fixed_step(delta_time=0.002)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -677,39 +677,39 @@ def test_attempt_reaction_step(capsys):
     system = np.array([10, 50])
     sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler")
 
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False) # FIXED steps
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False) # FIXED steps
     assert np.allclose(delta_conc, [7, -7])
     assert math.isclose(rec_next_step, 0.1)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run (this time with "heun")
     sim.system.set_system_state([10, 50])
     sim.method = "heun"
-    sim.local_solver.method = sim.method
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)
+    sim.native_solver.method = sim.method
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)
     assert np.allclose(delta_conc, [5.25, -5.25])
     assert math.isclose(rec_next_step, 0.1)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run (back to "forward_euler", but this time with variable step, and a smaller step)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.local_solver.method = sim.method
-    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)
+    sim.native_solver.method = sim.method
+    sim.native_solver.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)
     assert np.allclose(delta_conc, [1.4, -1.4])
     assert math.isclose(rec_next_step, 0.02)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run (this time with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True,
-                                                          explain_variable_steps=(-1, 1), step_counter=1)
+    sim.native_solver.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True,
+                                                                        explain_variable_steps=(-1, 1), step_counter=1)
 
     captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
     assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.02 ..." in captured.out
@@ -726,15 +726,15 @@ def test_attempt_reaction_step(capsys):
 
     assert np.allclose(delta_conc, [1.4, -1.4])
     assert math.isclose(rec_next_step, 0.02)    # Stayed on course (no change)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run (again with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.025, variable_steps=True,
-                                                          explain_variable_steps=(-1, 1), step_counter=1)
+    sim.native_solver.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.025, variable_steps=True,
+                                                                        explain_variable_steps=(-1, 1), step_counter=1)
 
     captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
     assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.025 ..." in captured.out
@@ -752,15 +752,15 @@ def test_attempt_reaction_step(capsys):
 
     assert np.allclose(delta_conc, [1.75, -1.75])
     assert math.isclose(rec_next_step, 0.02)    # Slowed down!
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run (again with a printed explanation of variable time steps)
     sim.system.set_system_state([10, 50])
     sim.method = "forward_euler"
-    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.01, variable_steps=True,
-                                                          explain_variable_steps=(-1, 1), step_counter=1)
+    sim.native_solver.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.01, variable_steps=True,
+                                                                        explain_variable_steps=(-1, 1), step_counter=1)
 
     captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
     assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.01 ..." in captured.out
@@ -778,7 +778,7 @@ def test_attempt_reaction_step(capsys):
 
     assert np.allclose(delta_conc, [0.7, -0.7])
     assert math.isclose(rec_next_step, 0.015)    # Speed up (larger step)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
 
@@ -798,11 +798,11 @@ def test_attempt_reaction_step_2_a():
     sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler",
                             enable_diagnostics=True)   # Diagnostics are enabled at instantiation time
     sim.system_time = 88
-    sim.local_solver.system_time = sim.system_time
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)     # FIXED time step
+    sim.native_solver.system_time = sim.system_time
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)     # FIXED time step
     assert np.allclose(delta_conc, [7, -7])
     assert math.isclose(rec_next_step, 0.1)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Verify the diagnostic data: part 1 - the "diagnostic_rxn_data", created by single_step_single_rxn()
@@ -842,12 +842,12 @@ def test_attempt_reaction_step_2_b():
     sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler",
                             enable_diagnostics=True)   # Diagnostics are enabled at instantiation time
     sim.system_time = 99
-    sim.local_solver.system_time = sim.system_time
-    sim.local_solver.adaptive_steps.use_adaptive_preset(preset="fast")
-    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)     # VARIABLE time step
+    sim.native_solver.system_time = sim.system_time
+    sim.native_solver.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.native_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)     # VARIABLE time step
     assert np.allclose(delta_conc, [1.4, -1.4])
     assert math.isclose(rec_next_step, 0.02)
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Verify the diagnostic data: part 1 - the "diagnostic_rxn_data", created by single_step_single_rxn()
@@ -889,19 +889,19 @@ def test_single_step_all_rxns_1():
     assert sim.species_index_map.index_to_species == ["A", "B"]
     assert sim.species_index_map.species_to_index == {"A": 0, "B": 1}
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.1)
     assert np.allclose(result, [7, -7])
     assert result[0] == - result[1]         # From the stoichiometry
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     # Reset and re-run
     sim.system.set_system_state([10, 50])
     sim.method = "heun"
-    sim.local_solver.method = sim.method
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    sim.native_solver.method = sim.method
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.1)
     assert np.allclose(result, [5.25, -5.25])
-    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+    assert compare_dicts(sim.native_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
 
 
     rxns.clear_reactions_data()       # Re-start with a blank slate of reactions
@@ -913,8 +913,8 @@ def test_single_step_all_rxns_1():
                       reaction_model="custom",
                       kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
     sim.method = "forward_euler"
-    sim.local_solver.method = sim.method
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    sim.native_solver.method = sim.method
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.1)
     assert np.allclose(result, [5. , -15.])
     assert -3 * result[0] == result[1]      # From the stoichiometry
 
@@ -926,7 +926,7 @@ def test_single_step_all_rxns_1():
                       reaction_model="custom",
                       kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
     sim.method = "forward_euler"
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.1)
     assert np.allclose(result, [10., -15.])
     assert result[0]/2 == - result[1] /3   # From the stoichiometry
 
@@ -945,7 +945,7 @@ def test_single_step_all_rxns_2():
     assert sim.species_index_map.index_to_species == ["A", "B"]         # Species "C" not participating in this reaction
     assert sim.species_index_map.species_to_index == {"A": 0, "B": 1}
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.1)
     assert np.allclose(result, [ 7. , -7.])     # Species "C" not participating in this reaction; not present in system state
     assert result[0] == - result[1]             # From the stoichiometry
 
@@ -961,7 +961,7 @@ def test_single_step_all_rxns_2():
     assert sim.species_index_map.index_to_species == ['A', 'B', 'C']                     # Notice the reaction-wise sorting
     assert sim.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2}
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.002)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.002)
     assert np.allclose(result, [-4.92, -4.92, 4.92])
     assert result[0] == result[1]           # From the stoichiometry
     assert result[1] == - result[2]         # From the stoichiometry
@@ -1003,7 +1003,7 @@ def test_single_step_all_rxns_4():
 
     sim = ReactionSimulator(initial_state=[4., 7., 5., 2.], reaction_registry=rxns, method="forward_euler")
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.001)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.001)
     assert np.allclose(result, [-0.24 , -0.6 , 0.48, 0.36])
     assert  np.allclose(result[0] /2 , result[1] /5)    # From the stoichiometry
     assert  np.allclose(result[1] /5 , -result[2] /4)   # From the stoichiometry
@@ -1021,7 +1021,7 @@ def test_single_step_all_rxns_5():
 
     sim = ReactionSimulator(initial_state=[3., 5.], reaction_registry=rxns, method="forward_euler")
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.02)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.02)
     assert np.allclose(result, [-1.4 , 0.7])
     assert np.allclose(result[0] /2 , -result[1])      # From the stoichiometry
 
@@ -1042,7 +1042,7 @@ def test_single_step_all_rxns_6():
 
     sim = ReactionSimulator(initial_state=[3., 5., 1., 0.4, 0.1], reaction_registry=rxns, method="forward_euler")
 
-    result = sim.local_solver.single_step_all_rxns(delta_time=0.02)
+    result = sim.native_solver.single_step_all_rxns(delta_time=0.02)
     assert np.allclose(result, [-1.46 , -1.46  , 1.404 , -0.056 ,  0.056])
     assert np.allclose(result[0] , result[1])                   # From the stoichiometry
     assert np.allclose(result[3] , -result[4])                  # From the stoichiometry
@@ -1074,8 +1074,8 @@ def test_single_step_single_rxn_1():
     assert np.allclose(sim.system.system_state, [10, 50])
 
     increment_vector = np.zeros(2, dtype='d')
-    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
-                                        rxn=rxn_sim, rxn_index=0)
+    result = sim.native_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                                      rxn=rxn_sim, rxn_index=0)
     assert np.allclose(increment_vector, [7, -7])
     assert math.isclose(result, -70)
 
@@ -1084,8 +1084,8 @@ def test_single_step_single_rxn_1():
     sim = ReactionSimulator(method="heun", initial_state=system, species_index_map=ind)
 
     increment_vector = np.zeros(2, dtype='d')
-    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
-                                        rxn=rxn_sim, rxn_index=0)
+    result = sim.native_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                                      rxn=rxn_sim, rxn_index=0)
     assert np.allclose(increment_vector, [5.25, -5.25])
     assert math.isclose(result, -70)
 
@@ -1095,8 +1095,8 @@ def test_single_step_single_rxn_1():
                             initial_state=system, species_index_map=ind)
 
     increment_vector = np.zeros(2, dtype='d')
-    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
-                                        rxn=rxn_sim, rxn_index=0)
+    result = sim.native_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                                      rxn=rxn_sim, rxn_index=0)
     assert np.allclose(increment_vector, [5.508570764023133, -5.508570764023133])
     assert math.isclose(result, -70)
 
@@ -1127,9 +1127,9 @@ def test_single_step_single_rxn_2():
 
     increment_vector = np.zeros(2, dtype='d')
     sim.system_time = 123
-    sim.local_solver.system_time = sim.system_time
-    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
-                                        rxn=rxn_sim, rxn_index=0)
+    sim.native_solver.system_time = sim.system_time
+    result = sim.native_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                                      rxn=rxn_sim, rxn_index=0)
     assert np.allclose(increment_vector, [7, -7])
     assert math.isclose(result, -70)
 
@@ -1155,10 +1155,10 @@ def test_single_step_single_rxn_2():
 
     increment_vector = np.zeros(2, dtype='d')
     sim.system_time = 666
-    sim.local_solver.system_time = sim.system_time
+    sim.native_solver.system_time = sim.system_time
     with pytest.raises(ExcessiveTimeStepHard) as ex:      # Excessive time step that would make [B] negative
-        sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.8,
-                                  rxn=rxn_sim, rxn_index=0)
+        sim.native_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.8,
+                                                 rxn=rxn_sim, rxn_index=0)
     details = ex.value.details
     assert details.get("function") == "_validate_increment"
     assert details.get("delta_time") == 0.8
@@ -1206,18 +1206,18 @@ def test_validate_increment():
 
     sim = ReactionSimulator(initial_state=np.array([19, 3]), reaction_registry=rxns)
     sim.reaction_step_diagnostics = ReactionStep(delta_time=0.97)
-    sim.local_solver.reaction_step_diagnostics= sim.reaction_step_diagnostics
+    sim.native_solver.reaction_step_diagnostics= sim.reaction_step_diagnostics
 
     r = rxns.get_reaction(0)
 
-    sim.local_solver._validate_increment(delta_conc=50., baseline_conc=10.,
-                            rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
-    sim.local_solver._validate_increment(delta_conc=-9.99, baseline_conc=10.,
-                            rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+    sim.native_solver._validate_increment(delta_conc=50., baseline_conc=10.,
+                                          rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+    sim.native_solver._validate_increment(delta_conc=-9.99, baseline_conc=10.,
+                                          rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
 
     with pytest.raises(ExcessiveTimeStepHard) as ex:      # Would lead to a negative concentration
-        sim.local_solver._validate_increment(delta_conc=-10.001, baseline_conc=10.,
-                               rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+        sim.native_solver._validate_increment(delta_conc=-10.001, baseline_conc=10.,
+                                              rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
     details = ex.value.details
     assert details["function"] == "_validate_increment"
     assert math.isclose(details["delta_time"], 0.97)
@@ -1245,7 +1245,7 @@ def test__fetch_concs_for_rxn():
     assert sim.species_index_map.species_to_index == {'D': 0, 'F': 1}
 
     r = rxns.get_reaction(0)         # D -> F
-    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    result = sim.native_solver._fetch_concs_for_rxn(rxn=r)
     assert result == {"D": 19, "F": 3}
     assert np.allclose(sim.system.system_state, np.array([19, 3]))
 
@@ -1259,7 +1259,7 @@ def test__fetch_concs_for_rxn():
     assert np.allclose(sim.system.system_state, np.array([19, 3, 12, 31]))   # `A` got over-written; system array got expanded
 
     r = rxns.get_reaction(1)         # A + F -> C
-    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    result = sim.native_solver._fetch_concs_for_rxn(rxn=r)
     assert result == {"A": 12, "C": 31, "F": 3}
 
 
@@ -1273,7 +1273,7 @@ def test__fetch_concs_for_rxn():
     assert np.allclose(sim.system.system_state, np.array([19, 3, 12, 31]))
 
     r = rxns.get_reaction(2)        # C -> A
-    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    result = sim.native_solver._fetch_concs_for_rxn(rxn=r)
     assert result == {"A": 12, "C": 31}
 
 
@@ -1289,7 +1289,7 @@ def test__fetch_concs_for_rxn():
     assert np.allclose(sim.system.system_state, [19,  3, 12, 31, 1])  # The set_system_conc_by_dict() op expanded the system array
 
     r = rxns.get_reaction(3)        # C + D -> B
-    result = sim.local_solver._fetch_concs_for_rxn(rxn=r, )
+    result = sim.native_solver._fetch_concs_for_rxn(rxn=r, )
     assert result == {"B": 1, "C": 31, "D": 19}
 
 
@@ -2192,3 +2192,140 @@ def test_heun_single_rxn_1():
     result = NativeODESolver.heun_single_rxn(rxn=sim_rxn, conc_init={"A": 10, "B": 50, "C": 20}, delta_time=0.002)
     assert result[0] == {'A': -4.92, 'B': -4.92, 'C': 4.92}
     assert result[1] == -2460
+
+
+
+
+#################   INDIVIDUAL NORMS   #################
+
+def test_norms():
+    rd = VariableTimeSteps()
+
+    prev =     np.array([1,   8, 8, 10, 10])
+    baseline = np.array([2,   5, 5, 14, 14])
+    delta =    np.array([0.5, 1, 4, -2, -5])
+
+    normA = rd.norm_A(delta_conc=delta)
+    assert np.allclose(normA, 1.85)
+
+    normB = rd.norm_B(baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(normB, 0.8)
+
+    normC = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(normC, 4/3)
+
+    normD = rd.norm_D(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(normD, 0.7833333333333333)
+
+
+
+def test_norm_A():
+    rd = VariableTimeSteps()
+
+    delta_conc = np.array([1, 4])
+    result = rd.norm_A(delta_conc)
+    assert np.allclose(result, 4.25)
+
+    delta_conc = np.array([.5, 2])
+    result = rd.norm_A(delta_conc)
+    assert np.allclose(result, 1.0625)
+
+    delta_conc = np.array([.5, 2, 1])
+    result = rd.norm_A(delta_conc)
+    assert np.allclose(result, 0.5833333333)
+
+    delta_conc = np.array([0.5, 1, 4, -2, -5])
+    result = rd.norm_A(delta_conc)
+    assert np.allclose(result, 1.85)
+
+
+
+def test_norm_B():
+    rd = VariableTimeSteps()
+
+    delta = np.array([4, -1])
+    base = np.array([10, 2])
+    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
+    assert np.allclose(result, 0.5)
+
+    base = np.array([10, 0])
+    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
+    assert np.allclose(result, 0.4)     # The zero baseline concentration is disregarded
+
+    delta = np.array([300,        6, 0, -1])
+    base = np.array([0.00000001, 10, 0,  2])
+    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
+    assert np.allclose(result, 0.6)
+
+    delta = np.array([300,   6, 0, -1])
+    base = np.array([0.001, 10, 0,  2])
+    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
+    assert np.allclose(result, 300000)
+
+    base = np.array([2,   5, 5, 14, 14])
+    delta = np.array([0.5, 1, 4, -2, -5])
+    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
+    assert np.allclose(result, 0.8)
+
+    with pytest.raises(Exception):
+        rd.norm_B(baseline_conc=np.array([1, 2, 3]), delta_conc=delta) # Too many entries in array
+
+    with pytest.raises(Exception):
+        rd.norm_B(baseline_conc=base, delta_conc=np.array([1]))        # Too few entries in array
+
+
+
+def test_norm_C():
+    rd = VariableTimeSteps()
+
+    result = rd.norm_C(prev_conc=np.array([1]), baseline_conc=np.array([2]), delta_conc=np.array([0.5]))
+    assert result == 0
+
+    result = rd.norm_C(prev_conc=np.array([8]), baseline_conc=np.array([5]), delta_conc=np.array([1]))
+    assert result == 0
+
+    result = rd.norm_C(prev_conc=np.array([8]), baseline_conc=np.array([5]), delta_conc=np.array([4]))
+    assert np.allclose(result, 4/3)
+
+    result = rd.norm_C(prev_conc=np.array([10]), baseline_conc=np.array([14]), delta_conc=np.array([-2]))
+    assert result == 0
+
+    result = rd.norm_C(prev_conc=np.array([10]), baseline_conc=np.array([14]), delta_conc=np.array([-5]))
+    assert np.allclose(result, 5/4)
+
+    prev =     np.array([1,   8, 8, 10, 10])
+    baseline = np.array([2,   5, 5, 14, 14])
+    delta =    np.array([0.5, 1, 4, -2, -5])
+    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(result, 4/3)
+
+    # A scenario where the 'prev' and 'baseline' values are almost identical
+    prev = np.append(prev, 3)
+    baseline = np.append(baseline, 2.999999999)
+    delta = np.append(delta, 8)
+    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(result, 4/3)
+
+    # A scenario where the 'delta' dwarfs the change between 'prev' and 'baseline'
+    prev = np.append(prev, 10)
+    baseline = np.append(baseline, 10.05)
+    delta = np.append(delta, -9)
+    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(result, 4/3)
+
+    prev = np.append(prev, 10)
+    baseline = np.append(baseline, 10.2)
+    delta = np.append(delta, -9)
+    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(result, 45)
+
+
+
+def test_norm_D():
+    rd = VariableTimeSteps()
+
+    prev =     np.array([ 12.96672432,  31.10067726,  55.93259842,  44.72389482, 955.27610518])
+    baseline = np.array([ 12.99244738,  31.04428765,  55.96326497,  43.91117372, 956.08882628])
+    delta =    np.array([-2.56160549,   -0.03542113,   2.59702662,   1.36089356,  -1.36089356])
+    result = rd.norm_D(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
+    assert np.allclose(result, 37.64942285399873)

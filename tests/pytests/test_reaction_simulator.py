@@ -46,7 +46,7 @@ def ________ReactionSimulator________(DIVIDER):
 def test_CONSTRUCTOR_1():
     # This series of tests focuses on instantiation using arg `species_index_map`
     ind = SpeciesIndexMap(species_ids=["A", "B", "C"])
-    sim = ReactionSimulator(species_index_map=ind)
+    sim = ReactionSimulator(method="forward_euler", species_index_map=ind)
 
     assert type(sim.species_registry) is SpeciesRegistry
     assert sim.species_registry.get_all_species_ids(sort=True) == ['A', 'B', 'C']
@@ -64,10 +64,10 @@ def test_CONSTRUCTOR_1():
     assert sim.diagnostics_enabled is False
     assert sim.diagnostics is None
     assert sim.diagnostic_data_snapshot == {}
-    assert sim.local_solver.reaction_step_diagnostics is None
+    assert sim.native_solver.reaction_step_diagnostics is None
     assert type(sim.conc_history) is HistoryUniformConcentration
     assert sim.system_rxn_rates == {}
-    assert type(sim.local_solver.adaptive_steps) is VariableTimeSteps
+    assert type(sim.native_solver.adaptive_steps) is VariableTimeSteps
 
     assert sim._reaction_registry_version == 0
 
@@ -79,7 +79,7 @@ def test_CONSTRUCTOR_1():
 def test_CONSTRUCTOR_2():
     # This series of tests focuses on instantiation using arg `species_registry`
     sr = SpeciesRegistry(n_species=4)
-    sim = ReactionSimulator(species_registry=sr)
+    sim = ReactionSimulator(method="forward_euler", species_registry=sr)
 
     assert type(sim.species_registry) is SpeciesRegistry
     assert sim.species_registry.get_all_species_ids(sort=True) == ['A', 'B', 'C', 'D']
@@ -103,7 +103,7 @@ def test_CONSTRUCTOR_3():
     assert rxns.number_of_reactions() == 1
     assert rxns.version == 1    # A mutation in the ReactionRegistry object just occurred
 
-    sim = ReactionSimulator(reaction_registry=rxns)
+    sim = ReactionSimulator(method="forward_euler", reaction_registry=rxns)
 
     assert type(sim.species_registry) is SpeciesRegistry
     assert sim.species_registry.get_all_species_ids(sort=True) == ['A', 'B', 'C']
@@ -198,16 +198,16 @@ def test_CONSTRUCTOR_3():
     sp_extra = SpeciesRegistry()
     with pytest.raises(Exception):
         # Argument incompatibility
-        ReactionSimulator(reaction_registry=rxns, species_registry=sp_extra)
+        ReactionSimulator(method="forward_euler", reaction_registry=rxns, species_registry=sp_extra)
 
 
 
 def test_CONSTRUCTOR_4():
     # This series of tests focuses on instantiation using arg `species_ids`
     with pytest.raises(Exception):
-        ReactionSimulator(species_ids=123)
+        ReactionSimulator(method="forward_euler", species_ids=123)
 
-    sim = ReactionSimulator(species_ids=["A", "B"])
+    sim = ReactionSimulator(method="forward_euler", species_ids=["A", "B"])
 
     assert type(sim.species_registry) is SpeciesRegistry
     assert sim.species_registry.get_all_species_ids(sort=True) == ['A', 'B']
@@ -250,6 +250,24 @@ def test_specify_steps():
 
 
 def test_single_compartment_react_1():
+    # One-step forward_euler
+    rxns = ReactionRegistry(species_registry=SpeciesRegistry())
+
+    # Reaction A <-> 2C + D , HYPOTHETICALLY with 1st-order kinetics for each species.
+    # Based on experiment "1D/reactions/reaction5"
+    rxns.add_reaction(reactants=["A"], products=[(2, "C") , "D"],
+                      reaction_model="custom",
+                      kinetic_parameters={"kF": 5., "kR": 2.,
+                                          "rate_function": Custom_Model.kinetic_rate_first_order})
+
+    sim = ReactionSimulator(reaction_registry=rxns, method="forward_euler")
+    sim.set_conc(conc={"A": 4., "C": 7., "D": 2.})
+
+    sim.single_compartment_react(n_steps=1, first_step=0.05, variable_steps=False)
+    assert sim.get_all_conc() == {'A': 4.4, 'C': 6.2, 'D': 1.6}
+
+
+def test_single_compartment_react_2():
 
     # TODO: test `self.number_neg_concs` and `self.number_soft_aborts`
 
@@ -271,7 +289,7 @@ def test_single_compartment_react_1():
                       reaction_model="mass action", kinetic_parameters={"kF": 1., "kR": 0.2})
 
 
-    sim = ReactionSimulator(reaction_registry=rxns, enable_diagnostics=True)
+    sim = ReactionSimulator(method="forward_euler", reaction_registry=rxns, enable_diagnostics=True)
 
     assert sim.species_index_map.get_all_species_ids(sort=True) == ['A', 'B', 'C', 'E_high', 'E_low']
     assert sim.reaction_registry.number_of_reactions() == 3
@@ -314,7 +332,7 @@ def test_single_compartment_react_1():
 
     # Now repeat the process, step-by-step
     #print("\n\nNEW RUN:")
-    sim2 = ReactionSimulator(reaction_registry=rxns, enable_diagnostics=True)
+    sim2 = ReactionSimulator(method="forward_euler", reaction_registry=rxns, enable_diagnostics=True)
     assert sim2.system_time == 0
 
     sim2.set_conc(conc=initial_conc, snapshot=True)
@@ -341,7 +359,7 @@ def test_single_compartment_react_1():
 
 
 
-def test_single_compartment_react_2():
+def test_single_compartment_react_3():
 
     species_registry = SpeciesRegistry()
     rxns = ReactionRegistry(species_registry=species_registry)
@@ -471,8 +489,8 @@ def test_single_compartment_react__variable_steps():
     assert sim.species_index_map.species_to_index == {'S': 0, 'U': 1, 'X': 2}
 
 
-    sim.local_solver.adaptive_steps.set_thresholds(norm="norm_A", low=0.25, high=0.64, abort=1.44)
-    sim.local_solver.adaptive_steps.set_step_factors(abort=0.5, downshift=0.5, upshift=2.0)
+    sim.native_solver.adaptive_steps.set_thresholds(norm="norm_A", low=0.25, high=0.64, abort=1.44)
+    sim.native_solver.adaptive_steps.set_step_factors(abort=0.5, downshift=0.5, upshift=2.0)
 
     sim.single_compartment_react(first_step=0.01, target_end_time=0.2,
                                  variable_steps=True)
@@ -1016,143 +1034,6 @@ def test_relative_significance():
     assert rd.relative_significance(19.9, 10) == "C"
     assert rd.relative_significance(20.1, 10) == "L"
     assert rd.relative_significance(137423, 10) == "L"
-
-
-
-
-#################   INDIVIDUAL NORMS   #################
-
-def test_norms():
-    rd = VariableTimeSteps()
-
-    prev =     np.array([1,   8, 8, 10, 10])
-    baseline = np.array([2,   5, 5, 14, 14])
-    delta =    np.array([0.5, 1, 4, -2, -5])
-
-    normA = rd.norm_A(delta_conc=delta)
-    assert np.allclose(normA, 1.85)
-
-    normB = rd.norm_B(baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(normB, 0.8)
-
-    normC = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(normC, 4/3)
-
-    normD = rd.norm_D(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(normD, 0.7833333333333333)
-
-
-
-def test_norm_A():
-    rd = VariableTimeSteps()
-
-    delta_conc = np.array([1, 4])
-    result = rd.norm_A(delta_conc)
-    assert np.allclose(result, 4.25)
-
-    delta_conc = np.array([.5, 2])
-    result = rd.norm_A(delta_conc)
-    assert np.allclose(result, 1.0625)
-
-    delta_conc = np.array([.5, 2, 1])
-    result = rd.norm_A(delta_conc)
-    assert np.allclose(result, 0.5833333333)
-
-    delta_conc = np.array([0.5, 1, 4, -2, -5])
-    result = rd.norm_A(delta_conc)
-    assert np.allclose(result, 1.85)
-
-
-
-def test_norm_B():
-    rd = VariableTimeSteps()
-
-    delta = np.array([4, -1])
-    base = np.array([10, 2])
-    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
-    assert np.allclose(result, 0.5)
-
-    base = np.array([10, 0])
-    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
-    assert np.allclose(result, 0.4)     # The zero baseline concentration is disregarded
-
-    delta = np.array([300,        6, 0, -1])
-    base = np.array([0.00000001, 10, 0,  2])
-    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
-    assert np.allclose(result, 0.6)
-
-    delta = np.array([300,   6, 0, -1])
-    base = np.array([0.001, 10, 0,  2])
-    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
-    assert np.allclose(result, 300000)
-
-    base = np.array([2,   5, 5, 14, 14])
-    delta = np.array([0.5, 1, 4, -2, -5])
-    result = rd.norm_B(baseline_conc=base, delta_conc=delta)
-    assert np.allclose(result, 0.8)
-
-    with pytest.raises(Exception):
-        rd.norm_B(baseline_conc=np.array([1, 2, 3]), delta_conc=delta) # Too many entries in array
-
-    with pytest.raises(Exception):
-        rd.norm_B(baseline_conc=base, delta_conc=np.array([1]))        # Too few entries in array
-
-
-
-def test_norm_C():
-    rd = VariableTimeSteps()
-
-    result = rd.norm_C(prev_conc=np.array([1]), baseline_conc=np.array([2]), delta_conc=np.array([0.5]))
-    assert result == 0
-
-    result = rd.norm_C(prev_conc=np.array([8]), baseline_conc=np.array([5]), delta_conc=np.array([1]))
-    assert result == 0
-
-    result = rd.norm_C(prev_conc=np.array([8]), baseline_conc=np.array([5]), delta_conc=np.array([4]))
-    assert np.allclose(result, 4/3)
-
-    result = rd.norm_C(prev_conc=np.array([10]), baseline_conc=np.array([14]), delta_conc=np.array([-2]))
-    assert result == 0
-
-    result = rd.norm_C(prev_conc=np.array([10]), baseline_conc=np.array([14]), delta_conc=np.array([-5]))
-    assert np.allclose(result, 5/4)
-
-    prev =     np.array([1,   8, 8, 10, 10])
-    baseline = np.array([2,   5, 5, 14, 14])
-    delta =    np.array([0.5, 1, 4, -2, -5])
-    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(result, 4/3)
-
-    # A scenario where the 'prev' and 'baseline' values are almost identical
-    prev = np.append(prev, 3)
-    baseline = np.append(baseline, 2.999999999)
-    delta = np.append(delta, 8)
-    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(result, 4/3)
-
-    # A scenario where the 'delta' dwarfs the change between 'prev' and 'baseline'
-    prev = np.append(prev, 10)
-    baseline = np.append(baseline, 10.05)
-    delta = np.append(delta, -9)
-    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(result, 4/3)
-
-    prev = np.append(prev, 10)
-    baseline = np.append(baseline, 10.2)
-    delta = np.append(delta, -9)
-    result = rd.norm_C(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(result, 45)
-
-
-
-def test_norm_D():
-    rd = VariableTimeSteps()
-
-    prev =     np.array([ 12.96672432,  31.10067726,  55.93259842,  44.72389482, 955.27610518])
-    baseline = np.array([ 12.99244738,  31.04428765,  55.96326497,  43.91117372, 956.08882628])
-    delta =    np.array([-2.56160549,   -0.03542113,   2.59702662,   1.36089356,  -1.36089356])
-    result = rd.norm_D(prev_conc=prev, baseline_conc=baseline, delta_conc=delta)
-    assert np.allclose(result, 37.64942285399873)
 
 
 
