@@ -126,6 +126,11 @@ class UniformCompartment:
 
 
 
+    def get_species_index_map(self):
+        return self.species_index_map
+
+
+
     def number_of_system_species(self) -> int:
         """
         Number of species being simulated (and kept in the system state)
@@ -382,9 +387,9 @@ class UniformCompartment:
 
                                 Note: any previous values will get over-written
 
-        :param allow_growth:
-
         :param snapshot_funct:  [OPTIONAL] A function that accepts an argument called "caption"
+
+        :param allow_growth:    [OPTIONAL]
 
         :return:                None
         """

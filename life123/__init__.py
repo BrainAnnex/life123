@@ -29,12 +29,17 @@ from life123.history import (
     HistoryReactionRate
 )
 from life123.html_log import HtmlLog
+
+from life123.ode_solvers.native_ode_solver import NativeODESolver
+from life123.ode_solvers.scipy_ode_solver import ScipyODESolver
+
 from life123.kinetics.mass_action_model import MassAction_Model
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.kinetics.mass_action_parameter_estimator import MassAction_Parameter_Estimator
 from life123.kinetics.michaelis_menten_model import MichaelisMenten_Model
 from life123.kinetics.ordered_bi_bi_model import OrderedBiBi_Model
 from life123.kinetics.custom_model import Custom_Model
+
 from life123.numerical import Numerical
 from life123.random_reactions import RandomReactionNetwork
 from life123.reaction_registry import ReactionRegistry
@@ -82,8 +87,13 @@ __all__ = [
 
     'MassAction_Model', 'MichaelisMenten_Model', 'Custom_Model',
     'MassAction_Analysis', 'MassAction_Parameter_Estimator', 'OrderedBiBi_Model',
+
     'Membranes1D',
     'Membranes2D',
+
+    'NativeODESolver',
+    'ScipyODESolver',
+
     'Numerical',
     'RandomReactionNetwork',
     'ReactionDefinition',

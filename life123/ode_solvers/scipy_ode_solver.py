@@ -6,7 +6,7 @@ from life123.species_index_map import SpeciesIndexMap
 
 
 
-class Scipy_ODE_Solver:
+class ScipyODESolver:
     """
     Use SciPy's general-purpose ODE integrators to simulate
     a reaction network represented by a ReactionRegistry.

@@ -11,8 +11,8 @@ from life123.diagnostics import Diagnostics
 from life123.history import HistoryUniformConcentration, HistoryReactionRate
 from life123.numerical import Numerical
 from life123.uniform_compartment import UniformCompartment
-from life123.scipy_ode_solver import Scipy_ODE_Solver
-from life123.life123_ode_solver import Life123_ODE_Solver, ReactionStep, VariableTimeSteps
+from life123.ode_solvers.scipy_ode_solver import ScipyODESolver
+from life123.ode_solvers.native_ode_solver import NativeODESolver, ReactionStep, VariableTimeSteps
 
 from life123.visualization.plotly_helper import PlotlyHelper
 
@@ -310,7 +310,7 @@ class ReactionSimulator:
         # IMPORTANT : this object gets instantiated only once,
         #             but generally needs to be updated before every invocation.
         #             The initialization here is for the benefit of pytest (TODO: phase out)
-        self.local_solver = Life123_ODE_Solver(
+        self.local_solver = NativeODESolver(
             system_time=self.system_time,
             system=self.system,
             previous_system=self.previous_system,
@@ -1114,7 +1114,7 @@ class ReactionSimulator:
         self._ensure_synchronized_with_reaction_registry()
 
         # Instantiate a fresh Scipy solver for the current reaction network
-        scipy_solver = Scipy_ODE_Solver(
+        scipy_solver = ScipyODESolver(
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map
         )

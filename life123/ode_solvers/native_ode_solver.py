@@ -74,7 +74,7 @@ class ReactionStep:
 #############################################################################################
 
 
-class Life123_ODE_Solver:
+class NativeODESolver:
     """
     Native Life123 solvers:
         * Forward Euler
@@ -85,10 +85,15 @@ class Life123_ODE_Solver:
     """
 
     def __init__(self,
-                 reaction_registry: ReactionRegistry,
-                 species_index_map: SpeciesIndexMap,
-                 system, method, diagnostics, reaction_step_diagnostics, system_time, diagnostics_enabled,
-                 adaptive_steps, previous_system, conc_history, rate_history):
+                 method :str,
+                 reaction_registry :ReactionRegistry,
+                 species_index_map :SpeciesIndexMap,
+                 system, previous_system,
+                 system_time,
+                 adaptive_steps,
+                 conc_history, rate_history,
+                 diagnostics_enabled, diagnostics, reaction_step_diagnostics
+                 ):
         """
         """
         self.system_time = system_time
@@ -907,9 +912,9 @@ class Life123_ODE_Solver:
         conc_init = self._fetch_concs_for_rxn(rxn=rxn)
         # For the species in this rxn only, including enzymes if applicable.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
 
-        increment_dict_single_rxn, rxn_rate = Life123_ODE_Solver.dispatcher_single_rxn(method=self.method,
-                                                                                       rxn=rxn, conc_init=conc_init,
-                                                                                       delta_time=delta_time)
+        increment_dict_single_rxn, rxn_rate = NativeODESolver.dispatcher_single_rxn(method=self.method,
+                                                                                    rxn=rxn, conc_init=conc_init,
+                                                                                    delta_time=delta_time)
         #print("    rxn_rate: ", rxn_rate)
         #print("    increment_dict_single_rxn: ", increment_dict_single_rxn)
         # EXAMPLE of increment_dict_single_rxn: {"B": -1.3, "F": 2.9, "D": -1.6}
@@ -1096,12 +1101,12 @@ class Life123_ODE_Solver:
 
 
         if method == "forward_euler":
-            increment_dict_single_rxn, rxn_rate = Life123_ODE_Solver.forward_euler_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
+            increment_dict_single_rxn, rxn_rate = NativeODESolver.forward_euler_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
         elif method == "heun":
-            increment_dict_single_rxn, rxn_rate = Life123_ODE_Solver.heun_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
+            increment_dict_single_rxn, rxn_rate = NativeODESolver.heun_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
         elif method == "analytic":
             rxn_rate = rxn.model.rate(conc_dict = conc_init)    # Rate at start of time step
-            increment_dict_single_rxn = Life123_ODE_Solver.analytic_solver_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
+            increment_dict_single_rxn = NativeODESolver.analytic_solver_single_rxn(rxn=rxn, conc_init=conc_init, delta_time=delta_time)
         else:
             raise Exception(f"dispatcher_single_rxn(): Unknown reaction-solver method: '{method}'")
 
