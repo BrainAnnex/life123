@@ -1,5 +1,4 @@
 import math
-import cmath
 import numpy as np
 
 
@@ -8,7 +7,6 @@ class AnalyticReactionSolver:
     """
     For reactions that have known analytical (exact) solutions
     """
-
 
     @staticmethod
     def exact_advance_unimolecular_irreversible(kF, R0, t :float) -> float:

@@ -4,7 +4,7 @@ import pytest
 import numpy as np
 from life123.analytic_reaction_solver import AnalyticReactionSolver
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
-from life123.reaction_simulator import ReactionSimulator, ODESolver
+from life123.reaction_simulator import ReactionSimulator, Life123_ODE_Solver
 
 
 
@@ -342,7 +342,7 @@ def test_exact_advance_synthesis_reversible_4():
     sim.add_reaction( reactants=["F", "A"], products="B",
                       kinetic_parameters={"kF": kF, "kR": kR})
     rxn = sim.get_single_reaction(0)
-    euler_deltas, _ = ODESolver.forward_euler_single_rxn(rxn=rxn, conc_init={"A": A0, "B": B0, "F": F0}, delta_time=delta_t)
+    euler_deltas, _ = Life123_ODE_Solver.forward_euler_single_rxn(rxn=rxn, conc_init={"A": A0, "B": B0, "F": F0}, delta_time=delta_t)
     #print(euler_deltas["B"])    # -7.7888e-10
     assert math.isclose(delta_b, euler_deltas["B"], rel_tol=0, abs_tol=1e-16)
 

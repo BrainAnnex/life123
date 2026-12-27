@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from life123.scipy_ode_solver import ScipyODE_Solver
+from life123.scipy_ode_solver import Scipy_ODE_Solver
 from life123.species_index_map import SpeciesIndexMap
 from life123.reaction_registry import ReactionRegistry
 from life123.reaction_simulator import ReactionSimulator
@@ -47,7 +47,7 @@ def _compare_scipy_against_heun(
     )
 
     # Set up and run SciPy
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -98,7 +98,7 @@ def test_CONSTRUCTOR_1():
     rxn_reg = ReactionRegistry()
     species_map = SpeciesIndexMap()
 
-    solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+    solver = Scipy_ODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
 
     assert solver.reaction_registry is rxn_reg
     assert solver._registry_version == 0
@@ -110,7 +110,7 @@ def test_CONSTRUCTOR_1():
 
     # Add a single species; still no reactions
     species_map.add_single_species("X")
-    solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+    solver = Scipy_ODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
 
     assert solver.reaction_registry is rxn_reg
     assert solver._registry_version == 0
@@ -126,10 +126,10 @@ def test_CONSTRUCTOR_1():
     assert rxn_reg.version == 1     # Adding a reaction causes a "mutation counter update" in the Reaction Registry,
                                     # BUT does noe by itself change the SpeciesIndexMap
     with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
-        ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+        Scipy_ODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
 
     species_map.add_species(species_ids=["A", "B"])     # Manually update the SpeciesIndexMap
-    solver = ScipyODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
+    solver = Scipy_ODE_Solver(reaction_registry=rxn_reg, species_index_map=species_map)
     assert solver.reaction_registry is rxn_reg
     assert solver._registry_version == 1
     assert solver.species_ids == ("X", "A", "B")
@@ -173,7 +173,7 @@ def test_CONSTRUCTOR_multiple_reactions():
         species_ids=["D", "B", "X", "A", "C"]
     )
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -235,7 +235,7 @@ def test_CONSTRUCTOR_catalysts():
     # Include all three species, deliberately in a non-alphabetical order
     species_map = SpeciesIndexMap(species_ids=["E", "B", "A"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -254,7 +254,7 @@ def test_CONSTRUCTOR_catalysts():
     incomplete_map = SpeciesIndexMap(species_ids=["A", "B"])
 
     with pytest.raises(ValueError, match="absent from the SpeciesIndexMap"):
-        ScipyODE_Solver(
+        Scipy_ODE_Solver(
             reaction_registry=rxn_reg,
             species_index_map=incomplete_map
         )
@@ -292,7 +292,7 @@ def test_CONSTRUCTOR_expanded_reaction():
         species_registry=rxn_reg.species_registry
     )
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -334,7 +334,7 @@ def test_compute_derivatives_no_reactions():
     rxn_reg = ReactionRegistry()
     species_map = SpeciesIndexMap(species_ids=["A", "B"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -347,7 +347,7 @@ def test_compute_derivatives_no_reactions():
 
 
     # Completely empty system
-    empty_solver = ScipyODE_Solver(
+    empty_solver = Scipy_ODE_Solver(
         reaction_registry=ReactionRegistry(),
         species_index_map=SpeciesIndexMap()
     )
@@ -376,7 +376,7 @@ def test_compute_derivatives_single_irreversible_reaction():
     # B, X, A -- deliberately non-alphabetical
     species_map = SpeciesIndexMap(species_ids=["B", "X", "A"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -413,7 +413,7 @@ def test_compute_derivatives_single_reversible_reaction():
 
     species_map = SpeciesIndexMap(species_ids=["B", "A"])   # Funky order on purpose
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -460,7 +460,7 @@ def test_compute_derivatives_multiple_reactions():
         species_ids=["D", "B", "X", "A", "C"]
     )
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -499,7 +499,7 @@ def test_compute_derivatives_michaelis_menten():
     # Ordering: P, E, S
     species_map = SpeciesIndexMap(species_ids=["P", "E", "S"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -537,7 +537,7 @@ def test_solve_unimolecular_reversible():
     # Deliberately reverse the alphabetical ordering
     species_map = SpeciesIndexMap(species_ids=["P", "A"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -598,7 +598,7 @@ def test_solve_unimolecular_irreversible():
 
     species_map = SpeciesIndexMap(species_ids=["A", "P"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -655,7 +655,7 @@ def test_solve_synthesis_reversible():
     # Deliberately use an unusual ordering
     species_map = SpeciesIndexMap(species_ids=["P", "B", "A"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )
@@ -741,7 +741,7 @@ def test_solve_homodimerization_irreversible():
     # Deliberately reverse the usual species ordering.
     species_map = SpeciesIndexMap(species_ids=["P", "A"])
 
-    solver = ScipyODE_Solver(
+    solver = Scipy_ODE_Solver(
         reaction_registry=rxn_reg,
         species_index_map=species_map
     )

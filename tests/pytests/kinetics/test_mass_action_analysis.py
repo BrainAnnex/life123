@@ -1,12 +1,9 @@
 import pytest
 import math
-import numpy as np
 from life123.kinetics.mass_action_analysis import MassAction_Analysis
 from life123.thermodynamics import ThermoDynamics
 from life123.stoichiometry import Stoichiometry
-from life123.reaction_simulator import AnalyticReactionSolver
-from life123.reaction_registry import ReactionRegistry
-from life123.reaction_simulator import ReactionSimulator
+from life123.analytic_reaction_solver import AnalyticReactionSolver
 
 
 
