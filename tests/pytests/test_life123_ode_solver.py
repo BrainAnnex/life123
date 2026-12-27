@@ -55,8 +55,8 @@ def test__single_compartment_react_main_loop_1():
     sim.system_time = 8
     sim.local_solver.system_time = sim.system_time
 
-    new_count, recommended_next_step = sim.local_solver._single_compartment_react_main_loop(time_step=0.1, variable_steps=False,
-                                                                               step_count=0, n_steps=1000)
+    new_count, recommended_next_step = sim.local_solver.perform_reaction_step(time_step=0.1, variable_steps=False,
+                                                                              step_count=0, n_steps=1000)
     assert new_count == 1
     assert math.isclose(recommended_next_step, 0.1)
     assert np.allclose(sim.system.system_state, [17., 43.])
@@ -88,8 +88,8 @@ def test__single_compartment_react_main_loop_1():
     sim.local_solver.conc_history = HistoryUniformConcentration(active=True)
     # Pick a time step just below 50/70 (where 70 is the initial reaction rate),
     # to bring the second species concentration to almost zero
-    new_count, recommended_next_step = sim.local_solver._single_compartment_react_main_loop(time_step=0.7142857142, variable_steps=False,
-                                                                               step_count=5, n_steps=1000)
+    new_count, recommended_next_step = sim.local_solver.perform_reaction_step(time_step=0.7142857142, variable_steps=False,
+                                                                              step_count=5, n_steps=1000)
     assert new_count == 6
     assert math.isclose(recommended_next_step, 0.7142857142)
     assert np.allclose(sim.system.system_state, [60., 0.])       # This time step was so large that it converted all B to A !
@@ -119,8 +119,8 @@ def test__single_compartment_react_main_loop_1():
     sim.local_solver.system_time = sim.system_time
     # Pick a time step just above the previous time, to tip [B] into negative values
     with pytest.raises(ExcessiveTimeStepHard) as ex:
-        sim.local_solver._single_compartment_react_main_loop(time_step=0.714285715, variable_steps=False,
-                                                step_count=1, n_steps=1000)
+        sim.local_solver.perform_reaction_step(time_step=0.714285715, variable_steps=False,
+                                               step_count=1, n_steps=1000)
     msg = ex.value.details
     #details = ex.value.details
     #assert details["function"] == "reaction_step_common_fixed_step"
@@ -162,8 +162,8 @@ def test__single_compartment_react_main_loop_2_a():
     sim.system_time = 8
     sim.local_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver._single_compartment_react_main_loop(time_step=0.02, variable_steps=True,
-                                                                          step_count=0, n_steps=1000)
+    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.02, variable_steps=True,
+                                                                         step_count=0, n_steps=1000)
     assert new_count == 1
     assert math.isclose(step_recommended, 0.02)     # "Stay on course" (i.e. keep same step size)
     assert np.allclose(sim.system.system_state, [11.4, 48.6])
@@ -202,8 +202,8 @@ def test__single_compartment_react_main_loop_2_a():
     sim.system_time = 17
     sim.local_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver._single_compartment_react_main_loop(time_step=0.04, variable_steps=True,
-                                                                          step_count=5, n_steps=1000)
+    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.04, variable_steps=True,
+                                                                         step_count=5, n_steps=1000)
     assert new_count == 6
     assert math.isclose(step_recommended, 0.0192)   # "Go smaller" in next round
     assert np.allclose(sim.system.system_state, [11.68, 48.32])
@@ -242,8 +242,8 @@ def test__single_compartment_react_main_loop_2_a():
     sim.system_time = 666
     sim.local_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver._single_compartment_react_main_loop(time_step=0.8, variable_steps=True,
-                                                                          step_count=13, n_steps=1000)  # , explain_variable_steps=(-1, 1000)
+    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
+                                                                         step_count=13, n_steps=1000)  # , explain_variable_steps=(-1, 1000)
 
     assert new_count == 14
     assert math.isclose(step_recommended, 0.0186624)   # "Go much smaller" in next round
@@ -297,8 +297,8 @@ def test__single_compartment_react_main_loop_2_b():
     sim.system_time = 666
     sim.local_solver.system_time = sim.system_time
 
-    new_count, step_recommended = sim.local_solver._single_compartment_react_main_loop(time_step=0.8, variable_steps=True,
-                                                                          step_count=13, n_steps=1000) #, explain_variable_steps=(-1, 1000)
+    new_count, step_recommended = sim.local_solver.perform_reaction_step(time_step=0.8, variable_steps=True,
+                                                                         step_count=13, n_steps=1000) #, explain_variable_steps=(-1, 1000)
 
     assert new_count == 14
     assert math.isclose(step_recommended, 0.0186624)   # "Go much smaller" in next round

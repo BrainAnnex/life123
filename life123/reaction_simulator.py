@@ -306,16 +306,25 @@ class ReactionSimulator:
             self.system.set_conc(initial_conc, allow_growth=True)
 
 
-        # Initialize the Life123 ODE Solver
-
+        # Instantiate the local Life123 ODE Solver.
+        # IMPORTANT : this object gets instantiated only once,
+        #             but generally needs to be updated before every invocation.
+        #             The initialization here is for the benefit of pytest (TODO: phase out)
         self.local_solver = Life123_ODE_Solver(
+            system_time=self.system_time,
+            system=self.system,
+            previous_system=self.previous_system,
+            method=self.method,
+
+            adaptive_steps=self.adaptive_steps,
+
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map,
-            system=self.system, method=self.method,
-            diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
-            system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
-            adaptive_steps=self.adaptive_steps,
-            previous_system=self.previous_system,
+
+            diagnostics=self.diagnostics,
+            reaction_step_diagnostics=self.reaction_step_diagnostics,
+            diagnostics_enabled=self.diagnostics_enabled,
+
             conc_history=self.conc_history,
             rate_history=self.rate_history
         )
@@ -630,61 +639,6 @@ class ReactionSimulator:
 
 
 
-    def _save_hard_abort_diagnostics_single_rxn(self, exception_data :dict):
-        """
-        Save 1 diagnostic entry under "decision data" diagnostics
-        and 1 under "rxn_data" diagnostics
-
-        :param exception_data:
-        :return:
-        """
-        # Save under "decision data"
-        diagnostics_data = {  "action": "ABORT",
-                              "caption": f"neg. conc. in {exception_data['species_id']} from rxn # {exception_data['rxn_index']}",
-                              "time_step": exception_data["delta_time"]}
-        if self.adaptive_steps:     # Add more diagnostics data if available
-            diagnostics_data["step_factor"] = self.adaptive_steps.step_factors.get('error')
-
-        self.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
-                                                        data=diagnostics_data,
-                                                        delta_conc_arr=None)
-
-        # Save under "rxn_data" diagnostics
-        self.diagnostics.rxn_data.save_rxn_data(rxn_index=exception_data["rxn_index"], system_time=self.system_time,
-                                       time_step=exception_data["delta_time"],
-                                       increment_dict_single_rxn=None,
-                                       aborted=True,
-                                       rate=exception_data["rate"], caption=f"aborted: neg. conc. in `{exception_data['species_id']}`")
-
-
-
-    def _save_hard_abort_diagnostics_all_rxns(self, explain_variable_steps, delta_time):
-        """
-
-        :param explain_variable_steps:
-        :param delta_time:
-        :return:
-        """
-        # TODO: maybe this call could wait until the interception of ExcessiveTimeStepHard ?
-        # All this can way until the interception of ExcessiveTimeStepHard
-        if explain_variable_steps and (explain_variable_steps[0] <= self.system_time <= explain_variable_steps[1]):
-            print(f"*** CAUTION: negative concentration resulting from the combined effect of all reactions, "
-                  f"upon advancing reactions from system time t={self.system_time:,.5g}\n"
-                  f"         It'll be AUTOMATICALLY CORRECTED with a reduction in time step size")
-
-        # A type of HARD ABORT is detected and raised (a negative concentration resulting from the combined effect of all reactions)
-        if self.diagnostics_enabled:
-            self.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
-                                                            data={"action": "ABORT",
-                                                                  "step_factor": self.adaptive_steps.step_factors["error"],
-                                                                  "caption": "neg. conc. from combined effect of all rxns",
-                                                                  "time_step": delta_time})
-            # Save up diagnostic data for ALL reactions
-            self.diagnostics.rxn_data.save_diagnostic_aborted_rxns(system_time=self.system_time, time_step=delta_time,
-                                                         caption=f"aborted: neg. conc. from combined multiple rxns")
-    
-
-
     def specify_steps(self, duration=None, initial_step=None, n_steps=None) -> (float, int):
         """
         If either the `first_step` or `n_steps` is not provided (but at least 1 of them must be present),
@@ -970,33 +924,38 @@ class ReactionSimulator:
 
 
         # TODO: turn the remain code of this method into a separate function, parallel to _single_compartment_react_scipy()
-        step_count = 0
 
-        # Reset some diagnostic variables
-        self.adaptive_steps.reset_norm_usage_stats()
 
         # If we get this far, we're using Life123's ODEsolver
-        self.local_solver = Life123_ODE_Solver(
-            reaction_registry=self.reaction_registry,
-            species_index_map=self.species_index_map,
-            system=self.system, method=self.method,
-            diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
-            system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
-            adaptive_steps=self.adaptive_steps,
-            previous_system=self.previous_system,
-            conc_history=self.conc_history,
-            rate_history=self.rate_history
-        )
+        # Update the `local_solver` object
+        self.local_solver.system_time=self.system_time
+        self.local_solver.system=self.system
+        self.local_solver.previous_system=self.previous_system
+        self.local_solver.method=self.method
+        self.local_solver.adaptive_steps=self.adaptive_steps
+        self.local_solver.reaction_registry=self.reaction_registry
+        self.local_solver.species_index_map=self.species_index_map
+        self.local_solver.diagnostics=self.diagnostics
+        self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+        self.local_solver.diagnostics_enabled=self.diagnostics_enabled
+        self.local_solver.conc_history=self.conc_history
+        self.local_solver.rate_history=self.rate_history
+        # Reset some diagnostic variables   TODO: maybe move to self.local_solver.perform_reaction_step()
+        self.adaptive_steps.reset_norm_usage_stats()
+        self.local_solver.number_neg_concs = 0
+        self.local_solver.number_soft_aborts = 0
 
 
-        self._single_compartment_react_internal_ODE_solver(self.local_solver, max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
+        self._single_compartment_react_internal_ODE_solver(max_steps, time_step, target_end_time, stop,
+                                                           variable_steps, n_steps, explain_variable_steps,
                                                            t_report, silent, report_interval, t_start, final_step_caption)
 
 
 
-
-    def _single_compartment_react_internal_ODE_solver(self, local_solver, max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
+    def _single_compartment_react_internal_ODE_solver(self, max_steps :int, time_step, target_end_time, stop,
+                                                      variable_steps :bool, n_steps, explain_variable_steps,
                                                       t_report, silent, report_interval, t_start, final_step_caption):
+        step_count = 0
         try:
             while True:     # Loop until one of various criteria becomes applicable
 
@@ -1026,10 +985,11 @@ class ReactionSimulator:
 
 
                 # ---  CORE OPERATION OF MAIN LOOP  ---
-                step_count, recommended_next_step = self.local_solver._single_compartment_react_main_loop(step_count=step_count, n_steps=n_steps,
-                                                                    variable_steps=variable_steps, time_step=time_step,
-                                                                    explain_variable_steps=explain_variable_steps)
+                step_count, recommended_next_step = self.local_solver.perform_reaction_step(step_count=step_count, n_steps=n_steps,
+                                                                                            variable_steps=variable_steps, time_step=time_step,
+                                                                                            explain_variable_steps=explain_variable_steps)
                 self.system_time = self.local_solver.system_time
+                #self.previous_system = self.local_solver.previous_system   # TODO: look into this
                 #print("Updating system time to : ", self.system_time)
 
                 if self.diagnostics_enabled:
@@ -1082,8 +1042,8 @@ class ReactionSimulator:
             print(f"{n_steps_taken} total {step_type_str}step(s) taken in {display_time_taken}")
 
             if variable_steps:
-                if local_solver.number_neg_concs:
-                    print(f"Number of step re-do's because of negative concentrations: {local_solver.number_neg_concs}")
+                if self.local_solver.number_neg_concs:
+                    print(f"Number of step re-do's because of negative concentrations: {self.local_solver.number_neg_concs}")
                 if self.number_soft_aborts:
                     print(f"Number of step re-do's because of elective soft aborts: {self.number_soft_aborts}")
 
@@ -1100,6 +1060,7 @@ class ReactionSimulator:
 
         if variable_steps:
             return {"recommended_next_step": f"{recommended_next_step:.5g}"}
+
 
 
 
@@ -1311,6 +1272,39 @@ class ReactionSimulator:
 
     def reaction_step_common_fixed_step(self, delta_time: float, conc_array=None,
                                         step_counter=1) -> np.array:
+        """
+        This is the entry point for the react part of react-diffuse methods.
+
+        :param delta_time:
+        :param conc_array:
+        :param step_counter:
+        :return:
+                The increment vector for the concentrations of ALL the species,
+                in their array index order, as a Numpy array.
+                EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
+                    array([7. , -21.])
+
+        """
+        # TODO: switch to using `single_compartment_react()` after a `terminate_exactly` option is made available for variable steps
+
+        # Update the `local_solver` object
+        self.local_solver.system_time=self.system_time
+        self.local_solver.system=self.system
+        self.local_solver.previous_system=self.previous_system
+        self.local_solver.method=self.method
+        self.local_solver.adaptive_steps=self.adaptive_steps
+        self.local_solver.reaction_registry=self.reaction_registry
+        self.local_solver.species_index_map=self.species_index_map
+        self.local_solver.diagnostics=self.diagnostics
+        self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+        self.local_solver.diagnostics_enabled=self.diagnostics_enabled
+        self.local_solver.conc_history=self.conc_history
+        self.local_solver.rate_history=self.rate_history
+        # Reset some diagnostic variables       TODO: maybe move to self.local_solver.perform_reaction_step()
+        self.adaptive_steps.reset_norm_usage_stats()
+        self.local_solver.number_neg_concs = 0
+        self.local_solver.number_soft_aborts = 0
+
         return self.local_solver.reaction_step_common_fixed_step(delta_time=delta_time, conc_array=conc_array,
                                                                  step_counter=step_counter)
 

@@ -1,5 +1,4 @@
 import numpy as np
-import time
 from typing import Any, Tuple
 from dataclasses import dataclass, field
 from life123.analytic_reaction_solver import AnalyticReactionSolver
@@ -34,6 +33,7 @@ class ExcessiveTimeStepSoft(Exception):
     def __init__(self, details):
         super().__init__(details)
         self.details = details
+
 
 
 #############################################################################################
@@ -89,12 +89,13 @@ class Life123_ODE_Solver:
                  adaptive_steps, previous_system, conc_history, rate_history):
         """
         """
+        self.system_time = system_time
+
         self.reaction_registry = reaction_registry
         self.species_index_map = species_index_map
         self.system = system
         self.method = method
         self.reaction_step_diagnostics = reaction_step_diagnostics
-        self.system_time = system_time
         self.diagnostics = diagnostics
         self.diagnostics_enabled = diagnostics_enabled
         self.adaptive_steps = adaptive_steps
@@ -108,37 +109,45 @@ class Life123_ODE_Solver:
 
 
 
-    def _single_compartment_react_main_loop(self, time_step :float, variable_steps :bool,
-                                            step_count :int, n_steps :int,
-                                            explain_variable_steps=None) -> (int, float):
+    def perform_reaction_step(self, time_step :float, variable_steps :bool,
+                              step_count :int, n_steps :int,
+                              explain_variable_steps=None) -> (int, float):
         """
-        Helper function to single_compartment_react(), for its main loop.
-        Perform the reaction step (either fixed or variable step, as appropriate),
-        then UPDATE THE SYSTEM STATE, and preserve the RATES data.
+        Carry out a single reaction step (either fixed or variable step, as requested),
+        for all the reactions in `self.reaction_registry`.
+
+        Upon completing the reaction step,
+        UPDATE THE SYSTEM STATE, and preserve the RATES data.
+
         If the number of steps taken so far is getting excessive, raise an Exception
 
-        :param time_step:               The requested time duration of the reaction step;
-                                            in case of adaptive variable steps, a smaller step might actually get taken
-        :param variable_steps:          If True, the steps sizes will get automatically adjusted, based on thresholds
-        :param step_count:              Step count in the simulation (the initial value at start of simulation should be zero)
-        :param n_steps:                 The desired number of steps;
-                                            the actual number might be considerably higher in case of adaptive variable steps.
-                                            Here it's used purely as a safeguard against infinite loops
-        :param explain_variable_steps:  [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
-                                            a brief explanation will be printed about how the variable step sizes were chosen,
-                                            when the System time inside that range.
-                                            Only applicable if variable_steps is True
-        :return:                        The pair (new step count, recommended next step);
-                                            the latter is only meaningful in case of adaptive variable steps
+        :param time_step:
+                The requested time duration of the reaction step;
+                in case of adaptive variable steps, a smaller step might actually get taken
+        :param variable_steps:
+                If True, the steps sizes will get automatically adjusted, based on thresholds
+        :param step_count:
+                Step count in the simulation (the initial value at start of simulation should be zero)
+        :param n_steps:
+                The desired number of steps;
+                the actual number might be considerably higher in case of adaptive variable steps.
+                Here it's used purely as a safeguard against infinite loops : this function ONLY TAKES 1 STEP
+        :param explain_variable_steps:
+                [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
+                a brief explanation will be printed about how the variable step sizes were chosen,
+                when the System time inside that range.
+                Only applicable if variable_steps is True
+        :return:
+                The pair (new step count, recommended next step);
+                the latter is only meaningful in case of adaptive variable steps
         """
-        # ----------  CORE OPERATION OF MAIN LOOP  ----------
+
         if variable_steps:
             delta_concentrations, step_actually_taken, recommended_next_step = \
                 self.reaction_step_common_variable_step(delta_time=time_step,
                                                         explain_variable_steps=explain_variable_steps,
                                                         step_counter=step_count)
         else:
-
             # Fixed steps
             delta_concentrations = \
                 self.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
@@ -174,10 +183,10 @@ class Life123_ODE_Solver:
                                                           # We use the updated step count because we save the conc. values at the END of the step
 
 
-        # The following is only applicable to variable steps (TODO: maybe move to calling module)
+        # The following is only applicable to variable steps (TODO: move to calling module)
         if variable_steps:
             if (n_steps is not None) and (step_count > 1000 * n_steps):  # Another approach to catch infinite loops
-                raise Exception(f"_single_compartment_react_main_loop(): "
+                raise Exception(f"perform_reaction_step(): "
                                 f"the variable-step computation is taking a very large number of steps (step count {step_count}), "
                                 f"relative to its target number of steps ({n_steps}); \n"
                                 f"probably from automatically trying to correct instability.  "
@@ -452,15 +461,15 @@ class Life123_ODE_Solver:
                 [OPTIONAL] Integer currently only used for diagnostics
 
         :return:
-                The increment vector for the concentrations of ALL the chemical species,
-                in their array index order, as a Numpy array
+                The increment vector for the concentrations of ALL the species,
+                in their array index order, as a Numpy array.
                 EXAMPLE (for a single-reaction reactant and product with a 1:3 stoichiometry):
                     array([7. , -21.])
         """
         #print("MAPPING 3: ", self.species_index_map.index_to_species)
         #print("MAPPING 3 in UC: ", self.system.species_index_map.index_to_species)
         # TODO: no longer pass conc_array .  Use the object variable self.system.system instead
-        #       Determine whether 1 or multiple UC objects are to be used by Bio1D, etc.
+        #       Determine whether 1 or multiple `ReactionSimulator` objects are to be used by Bio1D, etc.
 
         if conc_array is not None:
             self.system.set_system_state(conc_array)    # For historical reasons, as a convenience to Bio1D, etc.
