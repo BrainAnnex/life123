@@ -126,8 +126,6 @@ class ReactionSimulator:
                 [OPTIONAL] A single id, or list or tuple of id's, of the species.
                 (note: providing a list allows one to make the species appear in a particular desired order)
         """
-        self.local_solver = None   # TODO: drop this temp variable
-
         self.species_registry :SpeciesRegistry = species_registry       # Object of with data about all the species
 
         self.reaction_registry :ReactionRegistry = reaction_registry    # Object with data about all the reactions
@@ -308,7 +306,7 @@ class ReactionSimulator:
             self.system.set_conc(initial_conc, allow_growth=True)
 
 
-        # TEMP REDUNDANT SETTINGS
+        # Initialize the Life123 ODE Solver
         self.local_solver = Life123_ODE_Solver(
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map,
@@ -318,6 +316,7 @@ class ReactionSimulator:
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
             conc_history=self.conc_history,
+            rate_history=self.rate_history,
             number_neg_concs=self.number_neg_concs,
             number_soft_aborts=self.number_soft_aborts
         )
@@ -986,6 +985,7 @@ class ReactionSimulator:
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
             conc_history=self.conc_history,
+            rate_history=self.rate_history,
             number_neg_concs=self.number_neg_concs,
             number_soft_aborts=self.number_soft_aborts
         )
@@ -1022,6 +1022,23 @@ class ReactionSimulator:
 
 
                 # ---  CORE OPERATION OF MAIN LOOP  ---
+                # TEMP REDUNDANT SETTINGS
+                self.local_solver.reaction_registry=self.reaction_registry
+                self.local_solver.species_index_map=self.species_index_map
+                self.local_solver.system=self.system
+                self.local_solver.method=self.method
+                self.local_solver.diagnostics=self.diagnostics
+                self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+                self.local_solver.system_time=self.system_time
+                self.local_solver.diagnostics_enabled=self.diagnostics_enabled
+                self.local_solver.adaptive_steps=self.adaptive_steps
+                self.local_solver.previous_system=self.previous_system
+                self.local_solver.conc_history=self.conc_history
+                self.local_solver.rate_history=self.rate_history
+                self.local_solver.number_neg_concs=self.number_neg_concs
+                self.local_solver.number_soft_aborts=self.number_soft_aborts
+
+
                 step_count, recommended_next_step = self._single_compartment_react_main_loop(step_count=step_count, n_steps=n_steps,
                                                                     variable_steps=variable_steps, time_step=time_step,
                                                                     explain_variable_steps=explain_variable_steps)
@@ -1331,18 +1348,21 @@ class ReactionSimulator:
         # ----------  CORE OPERATION OF MAIN LOOP  ----------
         if variable_steps:
             # TEMP REDUNDANT SETTINGS
-            self.local_solver = Life123_ODE_Solver(
-                reaction_registry=self.reaction_registry,
-                species_index_map=self.species_index_map,
-                system=self.system, method=self.method,
-                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
-                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
-                adaptive_steps=self.adaptive_steps,
-                previous_system=self.previous_system,
-                conc_history=self.conc_history,
-                number_neg_concs=self.number_neg_concs,
-                number_soft_aborts=self.number_soft_aborts
-            )
+            self.local_solver.reaction_registry=self.reaction_registry
+            self.local_solver.species_index_map=self.species_index_map
+            self.local_solver.system=self.system
+            self.local_solver.method=self.method
+            self.local_solver.diagnostics=self.diagnostics
+            self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+            self.local_solver.system_time=self.system_time
+            self.local_solver.diagnostics_enabled=self.diagnostics_enabled
+            self.local_solver.adaptive_steps=self.adaptive_steps
+            self.local_solver.previous_system=self.previous_system
+            self.local_solver.conc_history=self.conc_history
+            self.local_solver.rate_history=self.rate_history
+            self.local_solver.number_neg_concs=self.number_neg_concs
+            self.local_solver.number_soft_aborts=self.number_soft_aborts
+
             delta_concentrations, step_actually_taken, recommended_next_step = \
                 self.local_solver.reaction_step_common_variable_step(delta_time=time_step,
                                                         explain_variable_steps=explain_variable_steps,
@@ -1350,18 +1370,20 @@ class ReactionSimulator:
         else:
             # Fixed steps
             # TEMP REDUNDANT SETTINGS
-            self.local_solver = Life123_ODE_Solver(
-                reaction_registry=self.reaction_registry,
-                species_index_map=self.species_index_map,
-                system=self.system, method=self.method,
-                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
-                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
-                adaptive_steps=self.adaptive_steps,
-                previous_system=self.previous_system,
-                conc_history=self.conc_history,
-                number_neg_concs=self.number_neg_concs,
-                number_soft_aborts=self.number_soft_aborts
-            )
+            self.local_solver.reaction_registry=self.reaction_registry
+            self.local_solver.species_index_map=self.species_index_map
+            self.local_solver.system=self.system
+            self.local_solver.method=self.method
+            self.local_solver.diagnostics=self.diagnostics
+            self.local_solver.reaction_step_diagnostics=self.reaction_step_diagnostics
+            self.local_solver.system_time=self.system_time
+            self.local_solver.diagnostics_enabled=self.diagnostics_enabled
+            self.local_solver.adaptive_steps=self.adaptive_steps
+            self.local_solver.previous_system=self.previous_system
+            self.local_solver.conc_history=self.conc_history
+            self.local_solver.rate_history=self.rate_history
+            self.local_solver.number_neg_concs=self.number_neg_concs
+            self.local_solver.number_soft_aborts=self.number_soft_aborts
 
             delta_concentrations = \
                 self.local_solver.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)

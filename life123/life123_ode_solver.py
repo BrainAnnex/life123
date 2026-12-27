@@ -85,12 +85,9 @@ class Life123_ODE_Solver:
                  reaction_registry: ReactionRegistry,
                  species_index_map: SpeciesIndexMap,
                  system, method, diagnostics, reaction_step_diagnostics, system_time, diagnostics_enabled,
-                 adaptive_steps, previous_system, conc_history,
+                 adaptive_steps, previous_system, conc_history, rate_history,
                  number_neg_concs, number_soft_aborts):
         """
-
-        :param reaction_registry:
-        :param species_index_map:
         """
         self.reaction_registry = reaction_registry
         self.species_index_map = species_index_map
@@ -103,11 +100,13 @@ class Life123_ODE_Solver:
         self.adaptive_steps = adaptive_steps
         self.previous_system = previous_system
         self.conc_history = conc_history
+        self.rate_history = rate_history
         self.number_neg_concs = number_neg_concs
         self.number_soft_aborts = number_soft_aborts
 
 
-    def _single_compartment_react_main_loop(self, time_step :float, variable_steps :bool,
+
+    def _single_compartment_react_main_loop_NOT_YET(self, time_step :float, variable_steps :bool,
                                             step_count :int, n_steps :int,
                                             explain_variable_steps=None) -> (int, float):
         """
@@ -131,17 +130,22 @@ class Life123_ODE_Solver:
                                             the latter is only meaningful in case of adaptive variable steps
         """
         # ----------  CORE OPERATION OF MAIN LOOP  ----------
+        print("HERE 1")
         if variable_steps:
+            print("HERE 2 (variable steps)")
             delta_concentrations, step_actually_taken, recommended_next_step = \
                 self.reaction_step_common_variable_step(delta_time=time_step,
                                                         explain_variable_steps=explain_variable_steps,
                                                         step_counter=step_count)
         else:
+            print("HERE 3 (fixed steps)")
+
             # Fixed steps
             delta_concentrations = \
                 self.reaction_step_common_fixed_step(delta_time=time_step, step_counter=step_count)
             step_actually_taken = time_step
             recommended_next_step = time_step
+            print("HERE 4")
 
 
         # Update the System State
@@ -151,6 +155,7 @@ class Life123_ODE_Solver:
             print(f"***********  SYSTEM STATE ERROR: FAILED TO CATCH negative concentration "
                   f"upon advancing reactions from system time t={self.system_time:,.5g}")
 
+        print("HERE 5")
 
         # Preserve the RATES data, as requested ("part1", BEFORE updating the System Time, because reaction rates are
         # based on the *start* time of the simulation step)
@@ -165,6 +170,7 @@ class Life123_ODE_Solver:
         self.system_time += step_actually_taken
         step_count += 1
 
+        print("HERE 6")
 
         # Preserve the CONCENTRATION data, as requested ("part2", AFTER updating the System Time, because current concentrations
         # refer to the System Time at the end of the simulation step)
@@ -182,7 +188,60 @@ class Life123_ODE_Solver:
                                 f"If you passed a value to `first_step`, try reducing it")
 
 
+        print("HERE 7")
+
         return step_count, recommended_next_step
+
+
+
+    def capture_rate_snapshot(self, step_count=None, caption=None,
+                             force=False, system_time=None) -> None:
+        """
+        Take the reaction rates for the last (current) step of all reactions,
+        stored as a dict in the object property `self.reaction_step_diagnostics.system_rxn_rates`,
+        and save them in the ongoing table storing the "rate history".
+
+        The captured data is managed by the "HistoryReactionRate" object stored in `self.rate_history`
+
+        Note: reaction rate history is regarded as akin to concentration history - something to periodically
+              sample and record, separate from diagnostics
+
+        :param step_count:  [OPTIONAL] Step count in the simulation (used as a criterion as to weather
+                                to actually perform this capture,
+                                i.e. to possibly pare down the frequency of snapshot saving)
+        :param caption:     [OPTIONAL] String to save as a "caption" field,
+                                alongside the rate values in the captured record
+        :param force:       [OPTIONAL] If True, take a snapshot regardless of step_count; default is False
+        :param system_time: [OPTIONAL] If not specified, use the current SYSTEM TIME
+        :return:            None
+        """
+        if not force and not self.rate_history.to_capture(step_count):
+            return
+
+        if system_time is None:
+            system_time = self.system_time
+
+        data_snapshot = {}     # rxn_rates_snapshot
+        #if self.solver == "life123":
+        d = self.reaction_step_diagnostics.system_rxn_rates
+        #else:
+        #    d = self.reaction_step_diagnostics.system_rxn_rates
+
+        for k, v in d.items():
+            if type(v) == tuple:
+                # Only pairs are currently used (for sub-reactions of enzymatic reactions) -> TODO: this is being phased out
+                data_snapshot[f"rxn{k}_rate_1"] = v[0]      # EXAMPLE:  "rxn4_rate_1" = 18.2
+                data_snapshot[f"rxn{k}_rate_2"] = v[1]      # EXAMPLE:  "rxn4_rate_2" = 5.52
+            else:
+                data_snapshot[f"rxn{k}_rate"] = v      # EXAMPLE:  "rxn4_rate" = 18.2
+        '''
+           EXAMPLE of data_snapshot:
+                {"rxn1_rate": 6.3, "rxn2_rate": 14.3}        
+        '''
+        self.rate_history.save_snapshot(step_count=step_count, system_time=system_time,
+                                        data_snapshot=data_snapshot,
+                                        caption=caption)
+
 
 
 
