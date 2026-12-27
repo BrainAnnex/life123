@@ -1,4 +1,5 @@
 import numpy as np
+import time
 from typing import Any, Tuple
 from dataclasses import dataclass, field
 from life123.analytic_reaction_solver import AnalyticReactionSolver
@@ -85,8 +86,7 @@ class Life123_ODE_Solver:
                  reaction_registry: ReactionRegistry,
                  species_index_map: SpeciesIndexMap,
                  system, method, diagnostics, reaction_step_diagnostics, system_time, diagnostics_enabled,
-                 adaptive_steps, previous_system, conc_history, rate_history,
-                 number_neg_concs, number_soft_aborts):
+                 adaptive_steps, previous_system, conc_history, rate_history):
         """
         """
         self.reaction_registry = reaction_registry
@@ -101,8 +101,10 @@ class Life123_ODE_Solver:
         self.previous_system = previous_system
         self.conc_history = conc_history
         self.rate_history = rate_history
-        self.number_neg_concs = number_neg_concs
-        self.number_soft_aborts = number_soft_aborts
+
+        # Some diagnostic variables
+        self.number_neg_concs = 0       # Note: this is a cumulative value for an entire run; not just a single step
+        self.number_soft_aborts = 0     #   (ditto)
 
 
 

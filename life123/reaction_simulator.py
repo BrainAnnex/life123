@@ -307,6 +307,7 @@ class ReactionSimulator:
 
 
         # Initialize the Life123 ODE Solver
+
         self.local_solver = Life123_ODE_Solver(
             reaction_registry=self.reaction_registry,
             species_index_map=self.species_index_map,
@@ -316,9 +317,7 @@ class ReactionSimulator:
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
             conc_history=self.conc_history,
-            rate_history=self.rate_history,
-            number_neg_concs=self.number_neg_concs,
-            number_soft_aborts=self.number_soft_aborts
+            rate_history=self.rate_history
         )
 
 
@@ -974,8 +973,6 @@ class ReactionSimulator:
         step_count = 0
 
         # Reset some diagnostic variables
-        self.number_neg_concs = 0       # Note: this is a cumulative value for an entire run; not just a single step
-        self.number_soft_aborts = 0     #   (ditto)
         self.adaptive_steps.reset_norm_usage_stats()
 
         # If we get this far, we're using Life123's ODEsolver
@@ -988,126 +985,18 @@ class ReactionSimulator:
             adaptive_steps=self.adaptive_steps,
             previous_system=self.previous_system,
             conc_history=self.conc_history,
-            rate_history=self.rate_history,
-            number_neg_concs=self.number_neg_concs,
-            number_soft_aborts=self.number_soft_aborts
+            rate_history=self.rate_history
         )
 
 
-        self.foo(max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
-            t_report, silent, report_interval, t_start, final_step_caption)
-
-        """
-        try:
-            while True:     # Loop until one of various criteria becomes applicable
-
-                # Check various criteria for termination
-                if (max_steps is not None) and (step_count >= max_steps):
-                    print(f"single_compartment_react(): computation stopped because max # of steps ({max_steps}) reached")
-                    break       # We have reached the max allowable number of steps
-
-                if (target_end_time is not None) and (self.system_time >= target_end_time):
-                    break       # The system time has reached the target endtime
-
-                if (stop is not None):
-                    (termination_keyword, termination_parameter) = stop
-                    if termination_keyword == "conc_below":
-                        chem_name, conc_threshold = termination_parameter
-                        if self.get_single_conc(chem_name) < conc_threshold:
-                            break   # The concentration of the specified chemical has dropped the requested threshold
-                    elif termination_keyword == "conc_above":
-                        chem_name, conc_threshold = termination_parameter
-                        if self.get_single_conc(chem_name) > conc_threshold:
-                            break   # The concentration of the specified chemical has risen above the requested threshold
-
-                if (not variable_steps) and (step_count == n_steps)\
-                        and (target_end_time is not None) and np.allclose(self.system_time, target_end_time):
-                    break       # When dealing with fixed steps, catch scenarios where after performing n_steps,
-                                #   the System Time is below the target_end_time because of roundoff error
+        self._single_compartment_react_internal_ODE_solver(self.local_solver, max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
+                                                           t_report, silent, report_interval, t_start, final_step_caption)
 
 
-                # ---  CORE OPERATION OF MAIN LOOP  ---
-                step_count, recommended_next_step = self.local_solver._single_compartment_react_main_loop(step_count=step_count, n_steps=n_steps,
-                                                                    variable_steps=variable_steps, time_step=time_step,
-                                                                    explain_variable_steps=explain_variable_steps)
-                self.system_time = self.local_solver.system_time
-                #print("Updating system time to : ", self.system_time)
-
-                if self.diagnostics_enabled:
-                    # Save up the current time and System State as "diagnostic 'concentration' data"
-                    system_data = self.system.get_conc_as_dict()   # The current System State, as a dict
-                    self.diagnostics.conc_data.save_diagnostic_conc_data(system_data=system_data, system_time=self.system_time)
-
-                t_now = time.perf_counter()
-                t_elapsed = t_now - t_report    # Time elapsed since the last report
-                if (not silent) and (t_elapsed > report_interval):
-                    if variable_steps:
-                        info_on_step = f"(doing step size {time_step:,.2g})"
-                    else:
-                        info_on_step = ""
-                    print(f"... running : currently at System Time {self.system_time:,.4g} {info_on_step} after running for {(t_now - t_start)/60:.1f} min")
-                    t_report = t_now            # Reset
-
-                if variable_steps:
-                    time_step = recommended_next_step   # Follow the recommendation of the ODE solver for the next time step to take
-
-        # --- END while ---
-
-        except KeyboardInterrupt:
-            print("\n*** single_compartment_react(): KeyboardInterrupt exception caught")
-
-        
-        
-
-        # We're now at the end of the computation
-        # Report whether extra steps were automatically added
-        n_steps_taken = step_count
 
 
-        if (not variable_steps) and (n_steps is not None):
-            extra_steps = n_steps_taken - n_steps
-            if extra_steps > 0:
-                print(f"The computation took {extra_steps} extra step(s) - "
-                      f"automatically added to prevent negative concentrations")
-
-
-        if not silent:
-            # Print out a summary, at the termination of the run
-            t_now = time.perf_counter()
-            step_type_str = "variable " if variable_steps else "fixed "
-            time_taken = t_now - t_start
-
-            # TODO: turn this converter (appearing in two places) into a function
-            if time_taken < 60:
-                display_time_taken = f"{time_taken:.3f} sec"
-            else:
-                display_time_taken = f"{time_taken/60.:.2f} min"
-            print(f"{n_steps_taken} total {step_type_str}step(s) taken in {display_time_taken}")
-
-            if variable_steps:
-                if self.number_neg_concs:
-                    print(f"Number of step re-do's because of negative concentrations: {self.number_neg_concs}")
-                if self.number_soft_aborts:
-                    print(f"Number of step re-do's because of elective soft aborts: {self.number_soft_aborts}")
-
-                print("Norm usage:", self.adaptive_steps.norm_usage)
-
-            print(f"System Time is now: {self.system_time:,.5g}")
-
-
-        # One final snapshot, unless already taken for the last step done
-        self.capture_conc_snapshot(step_count=step_count, extra=True)       # caption=final_step_caption,
-
-        # Add a caption to the very last entry in the system history
-        self.conc_history.set_caption_last_snapshot(final_step_caption)
-
-        if variable_steps:
-            return {"recommended_next_step": f"{recommended_next_step:.5g}"}
-        """
-
-
-    def foo(self, max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
-            t_report, silent, report_interval, t_start, final_step_caption):
+    def _single_compartment_react_internal_ODE_solver(self, local_solver, max_steps, time_step, step_count, target_end_time, stop, variable_steps, n_steps, explain_variable_steps,
+                                                      t_report, silent, report_interval, t_start, final_step_caption):
         try:
             while True:     # Loop until one of various criteria becomes applicable
 
@@ -1193,8 +1082,8 @@ class ReactionSimulator:
             print(f"{n_steps_taken} total {step_type_str}step(s) taken in {display_time_taken}")
 
             if variable_steps:
-                if self.number_neg_concs:
-                    print(f"Number of step re-do's because of negative concentrations: {self.number_neg_concs}")
+                if local_solver.number_neg_concs:
+                    print(f"Number of step re-do's because of negative concentrations: {local_solver.number_neg_concs}")
                 if self.number_soft_aborts:
                     print(f"Number of step re-do's because of elective soft aborts: {self.number_soft_aborts}")
 
