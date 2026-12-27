@@ -11,8 +11,6 @@ import pandas as pd
 import time
 import plotly.graph_objects as pgo
 import plotly.express as px
-from dataclasses import dataclass, field
-from typing import Any
 from life123.species_registry import SpeciesRegistry
 from life123.species_index_map import SpeciesIndexMap
 from life123.reaction_registry import ReactionRegistry
@@ -21,39 +19,10 @@ from life123.history import HistoryUniformConcentration, HistoryReactionRate
 from life123.numerical import Numerical
 from life123.uniform_compartment import UniformCompartment
 from life123.scipy_ode_solver import Scipy_ODE_Solver
-from life123.life123_ode_solver import Life123_ODE_Solver, ExcessiveTimeStepHard, ExcessiveTimeStepSoft
+from life123.life123_ode_solver import Life123_ODE_Solver, ExcessiveTimeStepHard, ExcessiveTimeStepSoft, ReactionStep
 
 from life123.visualization.plotly_helper import PlotlyHelper
 
-
-
-
-@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
-                            #       and of making the class more efficient
-class ReactionStep:
-    """
-    Diagnostic data for the last reaction step.
-    Note that if an intended step, in variable-step mode, lead to multiple steps,
-    this data gets overwritten at each step
-    """
-    delta_time : float                          # REQUIRED
-                                                # Note: this is the size of the step eventually ACTUALLY taken,
-                                                #       not necessarily what first attempted (in the case of variable steps)
-
-    system_rxn_rates: dict[int, float] | None = field(default_factory=dict)
-                                        # Reaction rates at the start of the last (current) step, for each of the involved reactions
-                                        # Keys are the reaction indexes
-                                        # EXAMPLE: {0: 0.42, 1: 6.2, 2: -3.7}
-
-
-    # All the attributes below are only applicable to variable steps
-
-    norms: dict[str, Any] | None = None         #
-                                                # EXAMPLE: {'norm_A': 0.98, 'norm_B': 0.14}
-    decision_data: dict[str, Any] | None = None #
-                                                # EXAMPLE: {'action': 'stay', 'operation': 'stay',
-                                                #           'step_factor': 1,
-                                                #           'applicable_norms': 'ALL'}
 
 
 
@@ -164,6 +133,8 @@ class ReactionSimulator:
                 [OPTIONAL] A single id, or list or tuple of id's, of the species.
                 (note: providing a list allows one to make the species appear in a particular desired order)
         """
+        self.local_solver = None   # TODO: drop this temp variable
+
         self.species_registry :SpeciesRegistry = species_registry       # Object of with data about all the species
 
         self.reaction_registry :ReactionRegistry = reaction_registry    # Object with data about all the reactions
@@ -344,6 +315,16 @@ class ReactionSimulator:
             self.system.set_conc(initial_conc, allow_growth=True)
 
 
+        # TEMP REDUNDANT SETTINGS
+        self.local_solver = Life123_ODE_Solver(
+            reaction_registry=self.reaction_registry,
+            species_index_map=self.species_index_map,
+            system=self.system, method=self.method,
+            diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+            system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+            adaptive_steps=self.adaptive_steps,
+            previous_system=self.previous_system
+        )
 
 
 
@@ -538,7 +519,12 @@ class ReactionSimulator:
             system_time = self.system_time
 
         data_snapshot = {}     # rxn_rates_snapshot
-        for k, v in self.reaction_step_diagnostics.system_rxn_rates.items():
+        if self.solver == "life123":
+            d = self.local_solver.reaction_step_diagnostics.system_rxn_rates
+        else:
+            d = self.reaction_step_diagnostics.system_rxn_rates
+
+        for k, v in d.items():
             if type(v) == tuple:
                 # Only pairs are currently used (for sub-reactions of enzymatic reactions) -> TODO: this is being phased out
                 data_snapshot[f"rxn{k}_rate_1"] = v[0]      # EXAMPLE:  "rxn4_rate_1" = 18.2
@@ -633,20 +619,20 @@ class ReactionSimulator:
 
         if self.diagnostics_enabled:
             # Define the dict `self.diagnostic_data_snapshot`
-            all_norms = self.reaction_step_diagnostics.norms
+            all_norms = self.local_solver.reaction_step_diagnostics.norms
             self.diagnostic_data_snapshot['norm_A'] = all_norms.get('norm_A')
             self.diagnostic_data_snapshot['norm_B'] = all_norms.get('norm_B')
             self.diagnostic_data_snapshot['norm_C'] = all_norms.get('norm_C')
             self.diagnostic_data_snapshot['norm_D'] = all_norms.get('norm_D')
             self.diagnostic_data_snapshot['action'] = "ABORT"
-            self.diagnostic_data_snapshot['step_factor'] = self.reaction_step_diagnostics.decision_data["step_factor"]
-            self.diagnostic_data_snapshot['time_step'] = self.reaction_step_diagnostics.delta_time
-            self.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
+            self.diagnostic_data_snapshot['step_factor'] = self.local_solver.reaction_step_diagnostics.decision_data["step_factor"]
+            self.diagnostic_data_snapshot['time_step'] = self.local_solver.reaction_step_diagnostics.delta_time
+            self.local_solver.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
                                                 data=self.diagnostic_data_snapshot, delta_conc_arr=delta_concentrations,
                                                 caption="excessive norm value(s)")
 
             # Make a note of the abort action in all the reaction-specific diagnostics
-            self.diagnostics.rxn_data.annotate_abort_rxn_data("aborted: excessive norm value(s)")
+            self.local_solver.diagnostics.rxn_data.annotate_abort_rxn_data("aborted: excessive norm value(s)")
 
 
 
@@ -993,6 +979,18 @@ class ReactionSimulator:
                 start_wall_time=t_start,
                 rtol=rtol, atol=atol
             )
+
+        # If we get this far, we're using Life123's ODEsolver
+        self.local_solver = Life123_ODE_Solver(
+            reaction_registry=self.reaction_registry,
+            species_index_map=self.species_index_map,
+            system=self.system, method=self.method,
+            diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+            system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+            adaptive_steps=self.adaptive_steps,
+            previous_system=self.previous_system
+        )
+
 
 
         # TODO: turn the remain code of this method into a separate function, parallel to _single_compartment_react_scipy()
@@ -1435,8 +1433,18 @@ class ReactionSimulator:
         #print(f"             delta_time={delta_time}, system={self.system}, ")
 
         try:
+            # TEMP REDUNDANT SETTINGS
+            self.local_solver = Life123_ODE_Solver(
+                reaction_registry=self.reaction_registry,
+                species_index_map=self.species_index_map,
+                system=self.system, method=self.method,
+                diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+                system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+                adaptive_steps=self.adaptive_steps,
+                previous_system=self.previous_system
+            )
             delta_concentrations, _  =  \
-                self.attempt_reaction_step(delta_time, variable_steps=False,
+                self.local_solver.attempt_reaction_step(delta_time, variable_steps=False,
                                            explain_variable_steps=None, step_counter=step_counter)
 
         # CATCH any 'ExcessiveTimeStepHard' exception raised in the loop  (i.e. a HARD ABORT),
@@ -1540,8 +1548,19 @@ class ReactionSimulator:
         while delta_time > SMALLEST_VALUE_TO_TRY:
             try:    # We want to catch Exceptions that can arise from excessively large time steps
                     #   that lead to negative concentrations or violation of user-set thresholds ("HARD" or "SOFT" aborts)
+
+                # TEMP REDUNDANT SETTINGS
+                self.local_solver = Life123_ODE_Solver(
+                    reaction_registry=self.reaction_registry,
+                    species_index_map=self.species_index_map,
+                    system=self.system, method=self.method,
+                    diagnostics=self.diagnostics, reaction_step_diagnostics=self.reaction_step_diagnostics,
+                    system_time=self.system_time, diagnostics_enabled=self.diagnostics_enabled,
+                    adaptive_steps=self.adaptive_steps,
+                    previous_system=self.previous_system
+                )
                 (delta_concentrations, recommended_next_step) = \
-                        self.attempt_reaction_step(delta_time=delta_time, variable_steps=True,
+                        self.local_solver.attempt_reaction_step(delta_time=delta_time, variable_steps=True,
                                                    explain_variable_steps=explain_variable_steps, step_counter=step_counter)
                 normal_exit = True
 
@@ -1604,445 +1623,6 @@ class ReactionSimulator:
         return  (delta_concentrations, delta_time, recommended_next_step)     # TODO: consider returning tentative_updated_system , since we already computed it
 
 
-
-    def attempt_reaction_step(self, delta_time :float, variable_steps :bool, explain_variable_steps=None, step_counter=None) -> (np.array, float):
-        """
-        Attempt to perform a single simulation step for ALL reactions - and then raise an Exception if it needs to be aborted,
-        based on various criteria.
-        If variable_steps is True, determine a new value for the "recommended next step"
-
-        :param delta_time:              The requested time duration of the reaction step
-        :param variable_steps:          If True, the step sizes will get automatically adjusted with an adaptive algorithm
-        :param explain_variable_steps:  [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
-                                            a brief explanation will be printed about how the variable step sizes were chosen,
-                                            when the System time inside that range.
-                                            Only applicable if variable_steps is True
-        :param step_counter:            A pair with a time range to show in the explanations about the variable step sizes;
-                                            only applicable if explain_variable_steps is True
-
-        :return:                The pair (delta_concentrations, recommended_next_step)
-                                    If variable_steps is False, recommended_next_step is trivially the same as `delta_time`
-        """
-        # TODO: explain_variable_steps should be a boolean
-
-        # *****  CORE OPERATION  *****
-        delta_concentrations = self.single_step_all_rxns(delta_time=delta_time, rxn_list=None) # ALL reactions
-
-
-        if self.diagnostics_enabled:
-            self.diagnostic_data_snapshot = {}  # Reset
-
-
-        recommended_next_step = delta_time      # (Only applicable if variable_steps is True)
-                                                # Baseline value; no reason yet to suggest a change in step size
-
-        if variable_steps:
-            decision_data = self.adaptive_steps.adjust_timestep(n_chems=self.system.number_of_system_species(),
-                                                                indexes_of_active_chemicals= self.indexes_of_active_species(),
-                                                                delta_conc=delta_concentrations,
-                                                                baseline_conc=self.system.system_state, prev_conc=self.previous_system)
-            #print("decision_data: ", decision_data)
-            # EXAMPLE: {'action': 'stay', 'step_factor': 1, 'norms': {'norm_A': 0.98, 'norm_B': 0.14}, 'applicable_norms': 'ALL'}
-
-            saved_decision_data = {k : v  for k, v in decision_data.items() if k != "norms"}   # Drop the "norms" key
-            self.reaction_step_diagnostics.decision_data = saved_decision_data
-            self.reaction_step_diagnostics.norms = decision_data["norms"]
-
-            step_factor = decision_data['step_factor']
-            action = decision_data['action']
-            applicable_norms = decision_data['applicable_norms']
-
-            self._explain_variable_timestep_prelude(explain_variable_steps=explain_variable_steps,
-                                                    step_counter=step_counter,
-                                                    delta_concentrations=delta_concentrations)
-
-
-            # Abort the current step if some rate of change is deemed excessive.
-            # TODO: maybe ALWAYS check this, regardless of variable-steps option
-            if action == "abort":       # NOTE: this is a "strategic" abort, not a hard one from error
-
-                # TODO: maybe this call could wait until the interception of ExcessiveTimeStepSoft?
-                self._save_soft_abort_diagnostics(delta_concentrations=delta_concentrations)
-
-
-                exception_data = {
-                    "message": f"* INFO: the tentative time step ({delta_time:.5g}) "
-                        f"leads to a value of {applicable_norms} > its ABORT threshold:\n"
-                        f"       -> will backtrack, and re-do step with a SMALLER Δt, x{step_factor:.5g} (now set to {delta_time * step_factor:.5g}) "
-                        f"[Step started at t={self.system_time:.5g}, and will rewind there]",
-                    "delta_time": delta_time
-                }
-                raise ExcessiveTimeStepSoft(exception_data)    # ABORT THE CURRENT STEP
-
-
-            # Put together a recommendation to the higher-level functions, about the next best step size
-            recommended_next_step = delta_time * step_factor
-
-            # Append data to self.diagnostic_data_snapshot
-            self._gather_diagnostics_for_var_step(step_factor=step_factor, delta_time=delta_time, action=action)
-            #print(self.diagnostic_data_snapshot)
-
-            self._explain_variable_timestep_upon_success(step_factor=step_factor, delta_time=delta_time,
-                                                         explain_variable_steps=explain_variable_steps,
-                                                         recommended_next_step=recommended_next_step, applicable_norms=applicable_norms)
-
-        # END if variable_steps
-
-
-        self._save_diagnostics_end_of_step(delta_concentrations=delta_concentrations)    # "diagnostic_decisions_data"
-
-
-        # Check whether the COMBINED delta_concentrations will make any conc negative;
-        # if so, raise an "ExcessiveTimeStepHard" exception (a custom exception)
-        tentative_updated_system = self.system.system_state + delta_concentrations
-        if min(tentative_updated_system) < 0:       # TODO: be more lenient if the min ~ 0
-            #print(f"**** TENTATIVE ERROR: if this step were to be carried out, the minimum concentration would become: {min(tentative_updated_system)}")
-            #if math.isclose(min(tentative_updated_system), 0, abs_tol=1e-10):
-            #    print("     ... well, that value is virtually zero: could be fixed!")
-
-            # TODO: maybe this call could wait until the interception of ExcessiveTimeStepHard ?
-            self._save_hard_abort_diagnostics_all_rxns(explain_variable_steps=explain_variable_steps, delta_time=delta_time)
-
-            neg_indices = np.where(tentative_updated_system < 0)[0]
-            first_neg_index = neg_indices[0]
-            chem_name = self.species_index_map.species_at(int(first_neg_index))  # The int() is to convert the NumPy integer type
-            exception_data = {
-                "message": f"      The attempted time step ({delta_time:.6g}) "
-                                        f"would lead to a NEGATIVE concentration "
-                                        f"\n      in one or more of the species (for instance `{chem_name}`, of index {first_neg_index}), from the COMBINED reactions."
-                                        f"\n      Baseline concentration values: {self.system.system_state} at system time {self.system_time:.5g}; requested changes (NOT carried out): {delta_concentrations}",
-                "function": "attempt_reaction_step",
-                "delta_time": delta_time
-            }
-            raise ExcessiveTimeStepHard(exception_data)
-
-
-        return  (delta_concentrations, recommended_next_step)       # Maybe also return tentative_updated_system
-
-
-
-    def _explain_variable_timestep_prelude(self, explain_variable_steps, step_counter,
-                                           delta_concentrations) -> None:
-        """
-        If requested, print out an explanation for the user about the current variable time step,
-        and the decision made
-
-        :param explain_variable_steps:  [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
-                                            a brief explanation will be printed about how the variable step sizes were chosen,
-                                            when the System time inside that range.
-        :param step_counter:
-        :param delta_concentrations:
-        :return:                        None
-        """
-        if explain_variable_steps \
-                and (explain_variable_steps[0] <= self.system_time <= explain_variable_steps[1]):
-            step_factor = self.reaction_step_diagnostics.decision_data['step_factor']
-            action      = self.reaction_step_diagnostics.decision_data['action']
-            operation   = self.reaction_step_diagnostics.decision_data['operation']
-            all_norms  = self.reaction_step_diagnostics.norms
-            delta_time = self.reaction_step_diagnostics.delta_time
-
-            if action == "abort":
-                step_status = "aborted"
-            else:
-                step_status = "completed"
-
-            print(f"\n(STEP {step_counter} {step_status}) SYSTEM TIME {self.system_time:.5g} : Examining Conc. changes "
-                  f"due to tentative Δt={delta_time:.5g} ...")
-            print("    Previous: ", self.previous_system)
-            print("    Baseline: ", self.system.system_state)
-            print("    Deltas:   ", delta_concentrations)
-
-            if len(self.reaction_registry.active_chemicals) < self.system.number_of_system_species():
-                print(f"    Restricting adaptive time step analysis to {len(self.reaction_registry.active_chemicals)} "
-                f"species only: {self.reaction_registry.get_species_in_any_reaction()} , with indexes: {self.indexes_of_active_species()}")
-
-            self.adaptive_steps.display_overview(action=action, operation=operation, step_factor=step_factor, all_norms=all_norms)
-
-            #print(f"    => Action: '{action.upper()}'  (with step size factor of {step_factor})")
-
-
-    def _explain_variable_timestep_upon_success(self, step_factor, delta_time, explain_variable_steps, recommended_next_step, applicable_norms) -> None:
-        """
-        Print out, if requested, a 2-line wrap-up informational message
-        at the end of a successful variable step of simulation
-
-        :param step_factor:
-        :param delta_time:              The requested time duration of the reaction step
-        :param explain_variable_steps:  [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
-                                            a brief explanation will be printed about how the variable step sizes were chosen,
-                                            when the System time inside that range.
-        :param recommended_next_step:
-        :param applicable_norms:
-        :return:                        None
-        """
-        if explain_variable_steps \
-                and (explain_variable_steps[0] <= self.system_time <= explain_variable_steps[1]):
-            msg = "       "
-
-            if step_factor > 1:         # "INCREASE
-                msg +=  f"INFO: COMPLETED STEP NORMALLY and MADE INTERVAL LARGER, " \
-                        f"multiplied by {step_factor} (set to {recommended_next_step:.5g}) at the next round, because all norms are low"
-            elif step_factor < 1:       # "DECREASE"
-                msg +=  f"INFO: COMPLETED STEP NORMALLY and MADE INTERVAL SMALLER, " \
-                        f"multiplied by {step_factor} (set to {recommended_next_step:.5g}) at the next round, because {applicable_norms} is high"
-            else:                       # "STAY THE COURSE"
-                msg +=  f"INFO: COMPLETED STEP NORMALLY - we're inside the target range of all norms.  No change to step size."
-
-            msg += f"\n    [The current step started at System Time: {self.system_time:.5g} , and will continue to {self.system_time + delta_time:.5g}]"
-            print(msg)
-
-
-
-    def _gather_diagnostics_for_var_step(self, step_factor, delta_time, action) -> None:
-        """
-        Gather diagnostic data, if enabled, about the variable step.
-        Add this data to the dict self.diagnostic_data_snapshot
-
-        :param step_factor:
-        :param delta_time:
-        :param action:
-        :return:            None
-        """
-        if self.diagnostics_enabled:
-            all_norms = self.reaction_step_diagnostics.norms
-            # Populate the dict self.diagnostic_data_snapshot
-            self.diagnostic_data_snapshot['norm_A'] = all_norms.get('norm_A')    # TODO: combine all norms in 1 step
-            self.diagnostic_data_snapshot['norm_B'] = all_norms.get('norm_B')
-            self.diagnostic_data_snapshot['norm_C'] = all_norms.get('norm_C')
-            self.diagnostic_data_snapshot['norm_D'] = all_norms.get('norm_D')
-            self.diagnostic_data_snapshot['action'] = f"OK ({action})"
-            self.diagnostic_data_snapshot['step_factor'] = step_factor
-            self.diagnostic_data_snapshot['time_step'] = delta_time
-
-
-    def _save_diagnostics_end_of_step(self, delta_concentrations):
-        """
-        THIS DATA GETS SAVED INTO  "diagnostic_decisions_data".
-
-        Save diagnostic data, if enabled, at the conclusion of the simulation step
-        (which might be variable or fixed).
-
-        Used to save the diagnostic concentration values, and concentration changes,
-        indexed by the given System Time.
-        Note: if an interval run is aborted, by our convention an entry is STILL created here
-
-        :param delta_concentrations:
-        :return:
-        """
-        # NOTE: self.diagnostic_data_snapshot is only applicable to VARIABLE steps
-        if self.diagnostics_enabled:
-            self.diagnostics.step_decision_data.save_diagnostic_decisions_data(system_time=self.system_time,
-                                                            delta_conc_arr=delta_concentrations,
-                                                            data=self.diagnostic_data_snapshot)
-
-
-
-    def single_step_all_rxns(self, delta_time: float, rxn_list=None) -> np.array:
-        """
-        Using the system concentration data,
-        do the specified SINGLE TIME STEP
-        for ONLY the requested reactions (by default all).
-
-        Return the Numpy increment vector for ALL the species concentrations, in their index order
-        (whether involved in these reactions or not)
-
-        The object variable `self.reaction_step_diagnostics.system_rxn_rates` is also set.
-
-        NOTES:  - the actual System Concentrations
-                    and the System Time (stored in object variables) are NOT changed
-                - if any of the concentrations go negative, an Exception is raised
-
-        :param delta_time:  The time duration of this individual reaction step - assumed to be small enough that the
-                                concentration won't vary significantly during this span.
-        :param rxn_list:    OPTIONAL list of reactions (specified by their indices) to include in this simulation step ;
-                                EXAMPLE: [1, 3, 7]
-                                If None, do all the reactions
-
-        :return:            The increment vector caused by all the specified reactions
-                                for the concentrations of ALL the chemical species,
-                                (whether involved in the reactions or not),
-                                as a Numpy array for all the chemical species, in their index order
-                            EXAMPLE (for a single-reaction reactant and product with a 3:1 stoichiometry):
-                                array([7. , -21.])
-        """
-        assert self.reaction_registry is not None, \
-            "ReactionSimulator.single_step_all_rxns(): Cannot perform simulations because the 'ReactionRegistry' object isn't available;\n" \
-            "    did you pass the argument `reaction_registry` at instantiation time, or set it later?"
-
-        self.reaction_step_diagnostics = ReactionStep(delta_time=delta_time)     # RESET, ahead of this reaction step
-
-        # The increment vector is cumulative for ALL the requested reactions.  Initialize it to all zeros
-        number_species = self.species_index_map.number_of_mapped_species()
-        increment_vector = np.zeros(number_species, dtype=float)       # One element per species
-
-
-        if rxn_list is None:    # Meaning ALL reactions
-            # A list of the reaction indices of all the active reactions
-            rxn_list = self.reaction_registry.get_all_reaction_indexes()
-
-
-        # For each applicable reaction, find the needed adjustments ("deltas")
-        #   to the concentrations of the reactants and products,
-        #   based on the forward and reverse rates of the reaction
-        for rxn_index in rxn_list:      # Consider each reaction in turn
-            rxn = self.reaction_registry.get_reaction(rxn_index)
-            rxn_rate = self.single_step_single_rxn(rxn=rxn, rxn_index=rxn_index, delta_time=delta_time,
-                                                   increment_vector=increment_vector)
-            # Compute and save up the rates ("velocities") of all the reactions we're looking into, as a dict;
-            # the keys are the reaction indexes
-            self.reaction_step_diagnostics.system_rxn_rates[rxn_index] = rxn_rate       # Save the value
-
-        return increment_vector
-
-
-
-    def single_step_single_rxn(self, increment_vector :np.array, delta_time :float,
-                                rxn, rxn_index :int) -> float:
-        """
-        Update the Numpy array passed as the argument `increment_vector`.
-
-        If the object variable `self.diagnostics_enabled` is True,
-        then a variety of routine reaction diagnostics are logged;
-        and addition diagnostics are logged in case of Exceptions
-        resulting from the proposed concentration increments
-
-        :param increment_vector:
-                Numpy array that gets updated in place
-        :param delta_time:
-                The duration of the single time step to take
-        :param rxn:
-                Object of type "SimulationReaction"
-
-        :param rxn_index:
-                The index (0-based) of the above reaction in self.reaction_registry  (ONLY USED for diagnostics and error printing)
-
-        :return:
-                The initial rate of the reaction
-        """
-        conc_init = self._fetch_concs_for_rxn(rxn=rxn)
-        # For the species in this rxn only, including enzymes if applicable.  EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-
-        increment_dict_single_rxn, rxn_rate = Life123_ODE_Solver.dispatcher_single_rxn(method=self.method,
-                                                                                       rxn=rxn, conc_init=conc_init,
-                                                                                       delta_time=delta_time)
-        #print("    rxn_rate: ", rxn_rate)
-        #print("    increment_dict_single_rxn: ", increment_dict_single_rxn)
-        # EXAMPLE of increment_dict_single_rxn: {"B": -1.3, "F": 2.9, "D": -1.6}
-
-        if self.reaction_step_diagnostics is None:  # Typically the case if this function gets directly invoked
-            self.reaction_step_diagnostics = ReactionStep(delta_time=delta_time)
-        self.reaction_step_diagnostics.system_rxn_rates[rxn_index] = rxn_rate
-
-
-        for (species_id, delta_conc) in increment_dict_single_rxn.items():
-            species_index = self.species_index_map.index_of(species_id)
-            # Do a validation check to avoid negative concentrations; an Exception will get raised if that's the case
-            # for any of the proposed concentration changes for this reaction.
-            # Note: it's not enough to detect conc going negative from combined changes from multiple reactions!
-            #       Further testing done upstream
-            self._validate_increment(delta_conc=delta_conc, baseline_conc=self.system.system_state[species_index],
-                                     rxn=rxn, rxn_index=rxn_index, species_id=species_id, rxn_rate=rxn_rate)
-
-            # Accumulate the increment vector from the species in this reaction
-            increment_vector[species_index] += delta_conc  # Accumulate  all the increments from this reaction
-
-
-        if self.diagnostics_enabled:
-            self.diagnostics.rxn_data.save_rxn_data(rxn_index=rxn_index,
-                                           system_time=self.system_time, time_step=delta_time,
-                                           increment_dict_single_rxn=increment_dict_single_rxn,
-                                           rate=rxn_rate)   # Save to "diagnostic_rxn_data"
-
-        return rxn_rate
-
-
-
-    def _validate_increment(self, delta_conc :float, baseline_conc :float,
-                            rxn, rxn_index :int, rxn_rate, species_id: str) -> None:
-        """
-        Examine the single requested concentration change `delta_conc`
-        (typically, as computed by an ODE solver),
-        relative to the baseline (pre-reaction) value `baseline_conc`,
-        for the given SINGLE species and SINGLE reaction.
-
-        If the requested concentration change would render the concentration negative,
-        save diagnostic data if diagnostics are enabled, and then
-        raise an Exception of the custom type "ExcessiveTimeStepHard"
-
-        :param delta_conc:      The change in concentration that we're considering
-                                    for the specified species, in the given reaction
-        :param baseline_conc:   The initial concentration value for that species
-
-        [The remaining arguments are ONLY USED for diagnostics and error printing]
-        :param rxn:
-        :param rxn_index:       The index (0-based) to identify the reaction of interest (ONLY USED for diagnostics and error message)
-        :param rxn_rate:
-        :param species_id:      The id of the species under consideration (ONLY USED for diagnostics and error message)
-
-        :return:                None.  An Exception is raised if a negative new concentration would result
-                                    from the requested concentration change
-        """
-        # TODO: attempt to use more extensively `self.reaction_step_diagnostics`,
-        #       instead of passing a lot of args
-
-        if (baseline_conc + delta_conc) < 0:
-            # If the requested concentration change would lead to a negative concentration
-
-            # A type of HARD ABORT is detected (a single reaction that, by itself, would lead to a negative concentration;
-            #   while it's possible that other coupled reactions might counterbalance this - nonetheless,
-            #   it's taken as a sign of excessive step size)
-
-            delta_time = self.reaction_step_diagnostics.delta_time
-            # After having saved the appropriate diagnostic data, raise the custom Exception "ExcessiveTimeStepHard"
-            exception_data = {
-                "message": f"      The attempted time step ({delta_time:.6g}) "
-                           f"would lead to a NEGATIVE concentration in the species `{species_id}` "
-                           f"from the reaction `{rxn.describe(detail='minimal')}` (rxn # {rxn_index})\n"
-                           f"      Baseline concentration value of `{species_id}` : {baseline_conc:.6g} at system time {self.system_time:.5g}; requested change (NOT carried out): {delta_conc:.6g}, due to a reaction rate of {rxn_rate:.4g}",
-                "function": "_validate_increment",
-                "delta_time": delta_time,
-                #"action": "ABORT",
-                "caption": f"aborted: neg. conc. in `{species_id}` from rxn # {rxn_index}",
-                "system_time":  self.system_time,
-                #"increment_dict_single_rxn": None,
-                #"aborted": True,
-                "rate": rxn_rate,
-                "rxn_index": rxn_index,
-                "species_id": species_id
-            }
-
-            #if self.adaptive_steps:     # Add more diagnostics data if available
-            #    exception_data["step_factor"] = self.adaptive_steps.step_factors.get('error')
-
-
-            if self.diagnostics_enabled:
-                self._save_hard_abort_diagnostics_single_rxn(exception_data)
-
-            # This Exception will get caught by either reaction_step_common_variable_step()
-            # or by reaction_step_common_fixed_step(), leading to different remediation
-            raise ExcessiveTimeStepHard(exception_data)
-
-
-
-    def _fetch_concs_for_rxn(self, rxn) -> dict:
-        """
-        Extract, out of the Numpy array of the system concentrations,
-        just the concentrations of relevance for the specified reaction
-
-        :param rxn:
-                An object of type "SimulationReaction"
-        :return:
-                A dict mapping species id's to their concentrations,
-                for ALL the species involved in the given reaction,
-                including enzymes if applicable
-                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        """
-        # Get the SET of the id's of ALL the species appearing in this reaction
-        species_ids = rxn.stoichiometry.get_all_species_ids()   # EXAMPLE: {"B", "F", "D"}
-        return self.system.get_conc_as_dict(species_ids=species_ids)
-
-        
 
     def set_preset(self, preset :str) -> None:
         """

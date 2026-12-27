@@ -1,12 +1,18 @@
 import pytest
 import numpy as np
+import pandas as pd
+from pandas.testing import assert_frame_equal
 
 from life123.life123_ode_solver import Life123_ODE_Solver
 from life123.reaction_simulator import ReactionSimulator
 from life123.species_registry import SpeciesRegistry
 from life123.reactions import ReactionDefinition
-from life123.life123_ode_solver import ExcessiveTimeStepHard
+from life123.life123_ode_solver import ExcessiveTimeStepHard, ReactionStep
+from life123.species_index_map import SpeciesIndexMap
+from life123.reaction_registry import ReactionRegistry
 from life123.kinetics import Custom_Model
+from life123.diagnostics import Diagnostics
+from life123.collections import CollectionTabular
 from tests.utilities.comparisons import *
 
 
@@ -24,6 +30,639 @@ def update_concentrations(conc, delta_conc) -> None:
     """
     for k in conc:
         conc[k] += delta_conc.get(k, 0)     # Missing values default to zero
+
+
+################################################################################
+
+
+
+def test_attempt_reaction_step(capsys):
+    # NO diagnostics.  Instead, capture informational output
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B  (created thu the ReactionRegistry object)
+    rxns = ReactionRegistry(species_registry=species_registry)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action",
+                      kinetic_parameters={"kF": 3., "kR": 2.})
+
+    ind = SpeciesIndexMap({"A", "B"})
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler")
+
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False) # FIXED steps
+    assert np.allclose(delta_conc, [7, -7])
+    assert math.isclose(rec_next_step, 0.1)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run (this time with "heun")
+    sim.system.set_system_state([10, 50])
+    sim.method = "heun"
+    sim.local_solver.method = sim.method
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)
+    assert np.allclose(delta_conc, [5.25, -5.25])
+    assert math.isclose(rec_next_step, 0.1)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run (back to "forward_euler", but this time with variable step, and a smaller step)
+    sim.system.set_system_state([10, 50])
+    sim.method = "forward_euler"
+    sim.local_solver.method = sim.method
+    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)
+    assert np.allclose(delta_conc, [1.4, -1.4])
+    assert math.isclose(rec_next_step, 0.02)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run (this time with a printed explanation of variable time steps)
+    sim.system.set_system_state([10, 50])
+    sim.method = "forward_euler"
+    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True,
+                                                          explain_variable_steps=(-1, 1), step_counter=1)
+
+    captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
+    assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.02 ..." in captured.out
+    assert "    Previous:  None" in captured.out
+    assert "    Baseline:  [10. 50.]" in captured.out
+    assert "    Deltas:    [ 1.4 -1.4]" in captured.out
+    assert "    Norms:     { 'norm_A': 0.98, 'norm_B': 0.14 }" in captured.out
+    assert "    Thresholds:" in captured.out
+    assert "                   norm_A : low 0.8 | (VALUE 0.98) | high 1.2 | abort 1.7" in captured.out
+    assert "                   norm_B : (VALUE 0.14) | low 0.15 | high 0.8 | abort 1.8" in captured.out
+    assert "    => Action: 'STAY'  (with step size factor of 1)" in captured.out
+    assert "       INFO: COMPLETED STEP NORMALLY - we're inside the target range of all norms.  No change to step size." in captured.out
+    assert "    [The current step started at System Time: 0 , and will continue to 0.02]" in captured.out
+
+    assert np.allclose(delta_conc, [1.4, -1.4])
+    assert math.isclose(rec_next_step, 0.02)    # Stayed on course (no change)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run (again with a printed explanation of variable time steps)
+    sim.system.set_system_state([10, 50])
+    sim.method = "forward_euler"
+    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.025, variable_steps=True,
+                                                          explain_variable_steps=(-1, 1), step_counter=1)
+
+    captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
+    assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.025 ..." in captured.out
+    assert "    Previous:  None" in captured.out
+    assert "    Baseline:  [10. 50.]" in captured.out
+    assert "    Deltas:    [ 1.75 -1.75]" in captured.out
+    assert "    Norms:     { 'norm_A': 1.5312, 'norm_B': 0.175 }" in captured.out
+    assert "    Thresholds:" in captured.out
+    assert "                   norm_A : low 0.8 | high 1.2 | (VALUE 1.5312) | abort 1.7" in captured.out
+    assert "                   norm_B : low 0.15 | (VALUE 0.175) | high 0.8 | abort 1.8" in captured.out
+    assert "    Step Factors:     {'upshift': 1.5, 'downshift': 0.8, 'abort': 0.6, 'error': 0.5}" in captured.out
+    assert "    => Action: 'HIGH'  ('downshift' with step size factor of 0.8)" in captured.out
+    assert "       INFO: COMPLETED STEP NORMALLY and MADE INTERVAL SMALLER, multiplied by 0.8 (set to 0.02) at the next round, because ['norm_A'] is high" in captured.out
+    assert "    [The current step started at System Time: 0 , and will continue to 0.025]" in captured.out
+
+    assert np.allclose(delta_conc, [1.75, -1.75])
+    assert math.isclose(rec_next_step, 0.02)    # Slowed down!
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run (again with a printed explanation of variable time steps)
+    sim.system.set_system_state([10, 50])
+    sim.method = "forward_euler"
+    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.01, variable_steps=True,
+                                                          explain_variable_steps=(-1, 1), step_counter=1)
+
+    captured = capsys.readouterr()  # Capture the standard output and standard error, from the previous function call
+    assert "(STEP 1 completed) SYSTEM TIME 0 : Examining Conc. changes due to tentative Δt=0.01 ..." in captured.out
+    assert "    Previous:  None" in captured.out
+    assert "    Baseline:  [10. 50.]" in captured.out
+    assert "    Deltas:    [ 0.7 -0.7]" in captured.out
+    assert "    Norms:     { 'norm_A': 0.245, 'norm_B': 0.07 }" in captured.out
+    assert "    Thresholds:" in captured.out
+    assert "                   norm_A : (VALUE 0.245) | low 0.8 | high 1.2 | abort 1.7" in captured.out
+    assert "                   norm_B : (VALUE 0.07) | low 0.15 | high 0.8 | abort 1.8" in captured.out
+    assert "    Step Factors:     {'upshift': 1.5, 'downshift': 0.8, 'abort': 0.6, 'error': 0.5}" in captured.out
+    assert "    => Action: 'LOW'  ('upshift' with step size factor of 1.5)" in captured.out
+    assert "       INFO: COMPLETED STEP NORMALLY and MADE INTERVAL LARGER, multiplied by 1.5 (set to 0.015) at the next round, because all norms are low" in captured.out
+    assert "    [The current step started at System Time: 0 , and will continue to 0.01]" in captured.out
+
+    assert np.allclose(delta_conc, [0.7, -0.7])
+    assert math.isclose(rec_next_step, 0.015)    # Speed up (larger step)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+
+def test_attempt_reaction_step_2_a():
+    # With DIAGNOSTICS enabled, for FIXED reaction step
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B  (created thu the ReactionRegistry object)
+    rxns = ReactionRegistry(species_registry=species_registry)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action",
+                      kinetic_parameters={"kF": 3., "kR": 2.})
+
+    ind = SpeciesIndexMap({"A", "B"})
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler",
+                            enable_diagnostics=True)   # Diagnostics are enabled at instantiation time
+    sim.system_time = 88
+    sim.local_solver.system_time = sim.system_time
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.1, variable_steps=False)     # FIXED time step
+    assert np.allclose(delta_conc, [7, -7])
+    assert math.isclose(rec_next_step, 0.1)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Verify the diagnostic data: part 1 - the "diagnostic_rxn_data", created by single_step_single_rxn()
+    assert type(sim.diagnostics.rxn_data.diagnostic_rxn_data) is dict
+    assert len(sim.diagnostics.rxn_data.diagnostic_rxn_data) == 1
+    coll_tab = sim.diagnostics.rxn_data.diagnostic_rxn_data[0]
+    assert type(coll_tab) is CollectionTabular
+    df = coll_tab.get_dataframe()
+    row_expected = {"START_TIME": 88, "time_step": 0.1, "aborted": False, "Delta A": 7.0, "Delta B": -7.0, "rate": -70., "caption": ""}
+    df_expected = pd.DataFrame(row_expected, index=[0])
+    assert compare_pandas(df_expected, df, disregard_order=True)
+
+    # Verify the diagnostic data: part 2 - the "diagnostic_decisions_data", created by attempt_reaction_step()
+    assert type(sim.diagnostics.step_decision_data.diagnostic_decisions_data) is CollectionTabular
+    df = sim.diagnostics.step_decision_data.diagnostic_decisions_data.get_dataframe()
+    assert type(df) is pd.DataFrame
+    assert len(df) == 1
+    row_expected = {"START_TIME": 88, "Delta A": 7.0, "Delta B": -7.0, "caption": ""}
+    df_expected = pd.DataFrame(row_expected, index=[0])
+    assert compare_pandas(df_expected, df, disregard_order=True)
+
+
+
+def test_attempt_reaction_step_2_b():
+    # With DIAGNOSTICS enabled, for VARIABLE reaction step
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B  (created thu the ReactionRegistry object)
+    rxns = ReactionRegistry(species_registry=species_registry)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action",
+                      kinetic_parameters={"kF": 3., "kR": 2.})
+
+    ind = SpeciesIndexMap({"A", "B"})
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(initial_state=system, species_index_map=ind, reaction_registry=rxns, method="forward_euler",
+                            enable_diagnostics=True)   # Diagnostics are enabled at instantiation time
+    sim.system_time = 99
+    sim.local_solver.system_time = sim.system_time
+    sim.adaptive_steps.use_adaptive_preset(preset="fast")
+    delta_conc, rec_next_step = sim.local_solver.attempt_reaction_step(delta_time=0.02, variable_steps=True)     # VARIABLE time step
+    assert np.allclose(delta_conc, [1.4, -1.4])
+    assert math.isclose(rec_next_step, 0.02)
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Verify the diagnostic data: part 1 - the "diagnostic_rxn_data", created by single_step_single_rxn()
+    assert type(sim.diagnostics.rxn_data.diagnostic_rxn_data) is dict
+    assert len(sim.diagnostics.rxn_data.diagnostic_rxn_data) == 1
+    coll_tab = sim.diagnostics.rxn_data.diagnostic_rxn_data[0]
+    assert type(coll_tab) is CollectionTabular
+    df = coll_tab.get_dataframe()
+    row = {"START_TIME": 99, "time_step": 0.02, "aborted": False, "Delta A": 1.4, "Delta B": -1.4, "rate": -70., "caption": ""}
+    df_expected = pd.DataFrame(row, index=[0])
+    assert_frame_equal(df, df_expected)
+
+
+    # Verify the diagnostic data: part 2 - the "diagnostic_decisions_data", created by attempt_reaction_step(), this time with
+    #   extra fields resulting from the VARIABLE step
+    assert type(sim.diagnostics.step_decision_data.diagnostic_decisions_data) is CollectionTabular
+    df = sim.diagnostics.step_decision_data.diagnostic_decisions_data.get_dataframe()
+    assert type(df) is pd.DataFrame
+    assert len(df) == 1
+    # More fields are present now, because of the variable step
+    row = {"START_TIME": 99, "Delta A": 1.4, "Delta B": -1.4,
+           "norm_A": 0.98, "norm_B": 0.14, "norm_C": None, "norm_D": None, "action": "OK (stay)", "step_factor": 1, "time_step": 0.02,
+           "caption": ""}
+    df_expected = pd.DataFrame(row, index=[0])
+    assert_frame_equal(df, df_expected)
+
+
+
+
+
+def test_single_step_all_rxns_1():
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B  (created thu the ReactionRegistry object)
+    rxns = ReactionRegistry(species_registry=species_registry)
+    rxns.add_reaction(reactants="A", products="B", reaction_model="mass action",
+                      kinetic_parameters={"kF": 3., "kR": 2.})
+
+    sim = ReactionSimulator(initial_state=[10, 50], reaction_registry=rxns)
+    assert np.allclose(sim.system.system_state , [10., 50.])
+    assert sim.species_index_map.index_to_species == ["A", "B"]
+    assert sim.species_index_map.species_to_index == {"A": 0, "B": 1}
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    assert np.allclose(result, [7, -7])
+    assert result[0] == - result[1]         # From the stoichiometry
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    # Reset and re-run
+    sim.system.set_system_state([10, 50])
+    sim.method = "heun"
+    sim.local_solver.method = sim.method
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    assert np.allclose(result, [5.25, -5.25])
+    assert compare_dicts(sim.local_solver.reaction_step_diagnostics.system_rxn_rates, {0: -70.0})
+
+
+    rxns.clear_reactions_data()       # Re-start with a blank slate of reactions
+    # Reaction A <-> 3B , hypothetically with 1st-order kinetics for each species
+    # Based on experiment "1D/reactions/reaction2"
+    #rxns = ReactionRegistry(species_registry=species_registry)
+    #sim.reaction_registry = rxns
+    rxns.add_reaction(reactants="A", products=[(3,"B")],
+                      reaction_model="custom",
+                      kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
+    sim.method = "forward_euler"
+    sim.local_solver.method = sim.method
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    assert np.allclose(result, [5. , -15.])
+    assert -3 * result[0] == result[1]      # From the stoichiometry
+
+
+    rxns.clear_reactions_data()       # Re-start with a blank slate of reactions
+    # Reaction 2A <-> 3B ,hypothetically with 1st-order kinetics for each species
+    # Based on experiment "1D/reactions/reaction3"
+    rxns.add_reaction(reactants=[(2,"A")], products=[(3,"B")],
+                      reaction_model="custom",
+                      kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
+    sim.method = "forward_euler"
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    assert np.allclose(result, [10., -15.])
+    assert result[0]/2 == - result[1] /3   # From the stoichiometry
+
+
+
+def test_single_step_all_rxns_2():
+    species_registry = SpeciesRegistry(["A", "B", "C"])
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # Unimolecular elementary reaction A <-> B , with 1st-order kinetics in both directions.
+    # Based on experiment "reactions_single_compartment/react_1"
+    rxns.add_reaction(reactants="A", products="B",
+                      reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 2.})
+
+    sim = ReactionSimulator(initial_state=[10, 50], reaction_registry=rxns, method="forward_euler")
+    assert sim.species_index_map.index_to_species == ["A", "B"]         # Species "C" not participating in this reaction
+    assert sim.species_index_map.species_to_index == {"A": 0, "B": 1}
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.1)
+    assert np.allclose(result, [ 7. , -7.])     # Species "C" not participating in this reaction; not present in system state
+    assert result[0] == - result[1]             # From the stoichiometry
+
+
+    rxns.clear_reactions_data()       # Re-start with a blank slate of reactions
+    # Synthesis reaction A + B <-> C , with 1st-order kinetics for each species.
+    # Based on experiment "1D/reactions/reaction4"
+    rxns.add_reaction(reactants=["A" , "B"], products="C",
+                      reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
+
+    sim.system.set_conc({"A": 10, "B": 50, "C": 20})
+    # The species indexing got expanded, to accommodate `C`
+    assert sim.species_index_map.index_to_species == ['A', 'B', 'C']                     # Notice the reaction-wise sorting
+    assert sim.species_index_map.species_to_index == {'A': 0, 'B': 1, 'C': 2}
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.002)
+    assert np.allclose(result, [-4.92, -4.92, 4.92])
+    assert result[0] == result[1]           # From the stoichiometry
+    assert result[1] == - result[2]         # From the stoichiometry
+
+
+def test_single_step_all_rxns_3():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # Reaction A <-> 2C + D , HYPOTHETICALLY with 1st-order kinetics for each species.
+    # Based on experiment "1D/reactions/reaction5"
+    rxns.add_reaction(reactants=["A"], products=[(2, "C") , ("D")],
+                    reaction_model="custom",
+                    kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
+
+    sim = ReactionSimulator(initial_state=[4., 7., 2.], reaction_registry=rxns, method="forward_euler")
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.05)
+    assert np.allclose(result, [0.4 , -0.8 , -0.4])
+    assert result[0] == - result[1] /2    # From the stoichiometry
+    assert result[0] == - result[2]       # From the stoichiometry
+
+
+def test_single_step_all_rxns_4():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # Reaction 2A + 5B <-> 4C + 3D , HYPOTHETICALLY with 1st-order kinetics for each species.
+    # Based on experiment "1D/reactions/reaction6"
+    rxns.add_reaction(reactants=[(2,"A") , (5,"B")], products=[(4,"C") , (3,"D")],
+                    reaction_model="custom",
+                    kinetic_parameters={"kF": 5., "kR": 2., "rate_function": Custom_Model.kinetic_rate_first_order})
+
+    sim = ReactionSimulator(initial_state=[4., 7., 5., 2.], reaction_registry=rxns, method="forward_euler")
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.001)
+    assert np.allclose(result, [-0.24 , -0.6 , 0.48, 0.36])
+    assert  np.allclose(result[0] /2 , result[1] /5)    # From the stoichiometry
+    assert  np.allclose(result[1] /5 , -result[2] /4)   # From the stoichiometry
+    assert  np.allclose(result[2] /4 , result[3] /3)    # From the stoichiometry
+
+
+def test_single_step_all_rxns_5():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # Reaction  2A <-> B , with mass-action kinetics
+    # Based on experiment "1D/reactions/reaction7"
+    rxns.add_reaction(reactants=[(2, "A")], products="B",
+                    reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
+
+    sim = ReactionSimulator(initial_state=[3., 5.], reaction_registry=rxns, method="forward_euler")
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.02)
+    assert np.allclose(result, [-1.4 , 0.7])
+    assert np.allclose(result[0] /2 , -result[1])      # From the stoichiometry
+
+
+def test_single_step_all_rxns_6():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # Coupled reactions A + B <-> C  and  C + D <-> E , each with mass-action kinetics
+    # Based on experiment "1D/reactions/reaction8"
+    rxns.add_reaction(reactants=["A", "B"], products="C",
+                      reaction_model="mass action", kinetic_parameters={"kF": 5., "kR": 2.})
+
+    rxns.add_reaction(reactants=["C", "D"], products="E",
+                      reaction_model="mass action", kinetic_parameters={"kF": 8., "kR": 4.})
+
+    assert rxns.number_of_reactions() == 2
+
+    sim = ReactionSimulator(initial_state=[3., 5., 1., 0.4, 0.1], reaction_registry=rxns, method="forward_euler")
+
+    result = sim.local_solver.single_step_all_rxns(delta_time=0.02)
+    assert np.allclose(result, [-1.46 , -1.46  , 1.404 , -0.056 ,  0.056])
+    assert np.allclose(result[0] , result[1])                   # From the stoichiometry
+    assert np.allclose(result[3] , -result[4])                  # From the stoichiometry
+    assert np.allclose(result[0] + result[4], -result[2])       # From the stoichiometry
+                                                                # The increase in [A] and [E] combined
+                                                                # must match the decrease in [C]
+
+
+
+def test_single_step_single_rxn_1():
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B  (created as an independent object)
+    rxn_defn = ReactionDefinition(reactants="A", products="B",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 2.})
+    rxn_sim = rxn_defn.sim_reactions[0]
+    assert rxn_sim.analytic_solution_family == "ONE_TO_ONE"
+
+    ind = SpeciesIndexMap()
+    species_id_set =  rxn_sim.stoichiometry.get_all_species_ids()
+    ind.add_species(species_id_set)
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(method="forward_euler", initial_state=system, species_index_map=ind)
+    assert sim.species_index_map.index_to_species == ['A', 'B']
+    assert sim.species_index_map.species_to_index == {'A' :0, 'B' :1}
+    assert np.allclose(sim.system.system_state, [10, 50])
+
+    increment_vector = np.zeros(2, dtype='d')
+    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                        rxn=rxn_sim, rxn_index=0)
+    assert np.allclose(increment_vector, [7, -7])
+    assert math.isclose(result, -70)
+
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(method="heun", initial_state=system, species_index_map=ind)
+
+    increment_vector = np.zeros(2, dtype='d')
+    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                        rxn=rxn_sim, rxn_index=0)
+    assert np.allclose(increment_vector, [5.25, -5.25])
+    assert math.isclose(result, -70)
+
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(method="analytic",
+                            initial_state=system, species_index_map=ind)
+
+    increment_vector = np.zeros(2, dtype='d')
+    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                        rxn=rxn_sim, rxn_index=0)
+    assert np.allclose(increment_vector, [5.508570764023133, -5.508570764023133])
+    assert math.isclose(result, -70)
+
+
+def test_single_step_single_rxn_2():
+    # Here we also test the diagnostics
+
+    species_registry = SpeciesRegistry()
+
+    # Reaction : A <-> B
+    rxn_defn = ReactionDefinition(reactants="A", products="B",
+                                  species_registry=species_registry, autoregister_species=True,
+                                  reaction_model="mass action", kinetic_parameters={"kF": 3., "kR": 2.})
+    rxn_sim = rxn_defn.sim_reactions[0]
+
+    reaction_registry = ReactionRegistry(species_registry=species_registry)
+    reaction_registry.register_reaction(rxn_defn)
+
+    ind = SpeciesIndexMap()
+    species_id_set =  rxn_sim.stoichiometry.get_all_species_ids()
+    ind.add_species(species_id_set)
+
+    diagnostics = Diagnostics(reactions=reaction_registry, species_index_map=ind)
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(method="forward_euler", initial_state=system, species_index_map=ind,
+                            enable_diagnostics=True, diagnostics=diagnostics)
+
+    increment_vector = np.zeros(2, dtype='d')
+    sim.system_time = 123
+    sim.local_solver.system_time = sim.system_time
+    result = sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.1,
+                                        rxn=rxn_sim, rxn_index=0)
+    assert np.allclose(increment_vector, [7, -7])
+    assert math.isclose(result, -70)
+
+    assert len(sim.diagnostics.rxn_data.diagnostic_rxn_data) == 1
+
+    collection = sim.diagnostics.rxn_data.diagnostic_rxn_data[0]
+    assert type(collection) is CollectionTabular
+    df = collection.get_dataframe()
+    assert type(df) is pd.DataFrame
+
+    row = {"START_TIME": 123, "time_step": 0.1, "aborted": False, "Delta A": 7.0, "Delta B": -7.0, "rate": -70.0, "caption": ""}
+    df_expected = pd.DataFrame(row, index=[0])
+
+    assert compare_pandas(df_expected, df)
+
+
+    # Re-start with a fresh Diagnostics object; this time we'll take an EXCESSIVE step size
+    diagnostics = Diagnostics(reactions=reaction_registry, species_index_map=ind)
+
+    system = np.array([10, 50])
+    sim = ReactionSimulator(method="forward_euler", initial_state=system, species_index_map=ind,
+                            enable_diagnostics=True, diagnostics=diagnostics)
+
+    increment_vector = np.zeros(2, dtype='d')
+    sim.system_time = 666
+    sim.local_solver.system_time = sim.system_time
+    with pytest.raises(ExcessiveTimeStepHard) as ex:      # Excessive time step that would make [B] negative
+        sim.local_solver.single_step_single_rxn(increment_vector=increment_vector, delta_time=0.8,
+                                  rxn=rxn_sim, rxn_index=0)
+    details = ex.value.details
+    assert details.get("function") == "_validate_increment"
+    assert details.get("delta_time") == 0.8
+    assert details.get("caption") == "aborted: neg. conc. in `B` from rxn # 0"
+    assert details.get("system_time") == 666
+    assert details.get("rate") == -70
+    assert details.get("rxn_index") == 0
+
+
+    # TODO: move the part commented out below to the higher layer that catches the Exception
+    """
+    #print(sim.diagnostics)
+    # part 1: diagnostic_rxn_data
+    assert type(sim.diagnostics.rxn_data.diagnostic_rxn_data) is dict
+    assert len(sim.diagnostics.rxn_data.diagnostic_rxn_data) == 1
+    collection = sim.diagnostics.rxn_data.diagnostic_rxn_data[0]
+    assert type(collection) is CollectionTabular
+    df = collection.get_dataframe()
+    assert type(df) is pandas.DataFrame
+    row = {"START_TIME": 666, "time_step": 0.8, "aborted": True, "Delta A": np.nan, "Delta B": np.nan,
+           "rate": -70.0, "caption": "aborted: neg. conc. in `B`"}
+    df_expected = pd.DataFrame(row, index=[0])
+    assert compare_pandas(df_expected, df)
+
+    # part 2: diagnostic_decisions_data
+    assert len(sim.diagnostics.step_decision_data.diagnostic_decisions_data) == 1
+    collection = sim.diagnostics.step_decision_data.diagnostic_decisions_data
+    assert type(collection) is CollectionTabular
+    df = collection.get_dataframe()
+    assert type(df) is pandas.DataFrame
+    row = {"START_TIME": 666, "action": "ABORT", "caption": "", "time_step": 0.8}
+    df_expected = pd.DataFrame(row, index=[0])
+    assert compare_pandas(df_expected, df)
+    """
+
+
+
+def test_validate_increment():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # A <-> B
+    rxns.add_reaction(reactants="A", products="B",
+                    reaction_model="mass action", kinetic_parameters={"kF": 1., "kR": 0.2})
+
+    sim = ReactionSimulator(initial_state=np.array([19, 3]), reaction_registry=rxns)
+    sim.reaction_step_diagnostics = ReactionStep(delta_time=0.97)
+    sim.local_solver.reaction_step_diagnostics= sim.reaction_step_diagnostics
+
+    r = rxns.get_reaction(0)
+
+    sim.local_solver._validate_increment(delta_conc=50., baseline_conc=10.,
+                            rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+    sim.local_solver._validate_increment(delta_conc=-9.99, baseline_conc=10.,
+                            rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+
+    with pytest.raises(ExcessiveTimeStepHard) as ex:      # Would lead to a negative concentration
+        sim.local_solver._validate_increment(delta_conc=-10.001, baseline_conc=10.,
+                               rxn=r, rxn_index=0, rxn_rate=123, species_id="B")
+    details = ex.value.details
+    assert details["function"] == "_validate_increment"
+    assert math.isclose(details["delta_time"], 0.97)
+    assert details["caption"] == 'aborted: neg. conc. in `B` from rxn # 0'
+    assert details["system_time"] == 0
+    assert details["rate"] == 123
+    assert details["rxn_index"] == 0
+    assert details["message"] == """      The attempted time step (0.97) would lead to a NEGATIVE concentration in the species `B` from the reaction `A <-> B` (rxn # 0)
+      Baseline concentration value of `B` : 10 at system time 0; requested change (NOT carried out): -10.001, due to a reaction rate of 123"""
+
+    # TODO: test that diagnostic data, if enabled, gets saved as needed
+
+
+
+def test__fetch_concs_for_rxn():
+    species_registry = SpeciesRegistry()
+    rxns = ReactionRegistry(species_registry=species_registry)
+
+    # D -> F
+    rxns.add_reaction(reactants="D", products="F",
+                      reaction_model="mass action")
+
+    sim = ReactionSimulator(initial_state=np.array([19, 3]), reaction_registry=rxns)
+    assert sim.species_index_map.index_to_species == ['D', 'F']
+    assert sim.species_index_map.species_to_index == {'D': 0, 'F': 1}
+
+    r = rxns.get_reaction(0)         # D -> F
+    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    assert result == {"D": 19, "F": 3}
+    assert np.allclose(sim.system.system_state, np.array([19, 3]))
+
+
+    # A + F -> C
+    rxns.add_reaction(reactants=["A", "F"], products="C",
+                      reaction_model="mass action")
+    sim.system.set_conc({"A": 12, "C": 31})
+    assert sim.species_index_map.index_to_species == ['D', 'F', 'A', 'C']   # Notice how 'A' and 'C' got added, in sorted order
+    assert sim.species_index_map.species_to_index == {'D': 0, 'F': 1, 'A': 2, 'C': 3}
+    assert np.allclose(sim.system.system_state, np.array([19, 3, 12, 31]))   # `A` got over-written; system array got expanded
+
+    r = rxns.get_reaction(1)         # A + F -> C
+    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    assert result == {"A": 12, "C": 31, "F": 3}
+
+
+    # C -> A
+    r_uni = ReactionDefinition(reactants="C", products="A",
+                               species_registry=species_registry,
+                               reaction_model="mass action")
+    rxns.register_reaction(r_uni)
+    assert sim.species_index_map.index_to_species == ['D', 'F', 'A', 'C']
+    assert sim.species_index_map.species_to_index == {'D': 0, 'F': 1, 'A': 2, 'C': 3}
+    assert np.allclose(sim.system.system_state, np.array([19, 3, 12, 31]))
+
+    r = rxns.get_reaction(2)        # C -> A
+    result = sim.local_solver._fetch_concs_for_rxn(rxn=r)
+    assert result == {"A": 12, "C": 31}
+
+
+    # C + D -> B
+    r_syn = ReactionDefinition(reactants=["C", "D"], products="B",
+                               species_registry=species_registry,
+                               reaction_model="mass action", autoregister_species=True)
+    rxns.register_reaction(r_syn)
+    assert np.allclose(sim.system.system_state, [19,  3, 12, 31])
+    sim.system.set_conc({"B": 1})
+    assert sim.species_index_map.index_to_species == ['D', 'F', 'A', 'C', 'B']
+    assert sim.species_index_map.species_to_index == {'D': 0, 'F': 1, 'A': 2, 'C': 3, 'B': 4}
+    assert np.allclose(sim.system.system_state, [19,  3, 12, 31, 1])  # The set_system_conc_by_dict() op expanded the system array
+
+    r = rxns.get_reaction(3)        # C + D -> B
+    result = sim.local_solver._fetch_concs_for_rxn(rxn=r, )
+    assert result == {"B": 1, "C": 31, "D": 19}
+
+
 
 
 
