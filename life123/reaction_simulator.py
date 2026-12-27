@@ -12,7 +12,7 @@ from life123.history import HistoryUniformConcentration, HistoryReactionRate
 from life123.numerical import Numerical
 from life123.uniform_compartment import UniformCompartment
 from life123.scipy_ode_solver import Scipy_ODE_Solver
-from life123.life123_ode_solver import Life123_ODE_Solver, ExcessiveTimeStepHard, ReactionStep, VariableTimeSteps
+from life123.life123_ode_solver import Life123_ODE_Solver, ReactionStep, VariableTimeSteps
 
 from life123.visualization.plotly_helper import PlotlyHelper
 
@@ -940,7 +940,7 @@ class ReactionSimulator:
         self.local_solver.diagnostics_enabled=self.diagnostics_enabled
         self.local_solver.conc_history=self.conc_history
         self.local_solver.rate_history=self.rate_history
-        # Reset some diagnostic variables   TODO: maybe move to self.local_solver.perform_reaction_step()
+        # Reset some diagnostic variables
         self.adaptive_steps.reset_norm_usage_stats()
         self.local_solver.number_neg_concs = 0
         self.local_solver.number_soft_aborts = 0
@@ -955,6 +955,8 @@ class ReactionSimulator:
     def _single_compartment_react_internal_ODE_solver(self, max_steps :int, time_step, target_end_time, stop,
                                                       variable_steps :bool, n_steps, explain_variable_steps,
                                                       t_report, silent, report_interval, t_start, final_step_caption):
+        # Helper function to run the internal local Life123 ODE solver
+
         step_count = 0
         try:
             while True:     # Loop until one of various criteria becomes applicable
@@ -983,9 +985,18 @@ class ReactionSimulator:
                     break       # When dealing with fixed steps, catch scenarios where after performing n_steps,
                                 #   the System Time is below the target_end_time because of roundoff error
 
+                if variable_steps:
+                    if (n_steps is not None) and (step_count > 1000 * n_steps):  # Another approach to catch infinite loops
+                        raise Exception(f"_single_compartment_react_internal_ODE_solver(): "
+                                        f"the variable-step computation is taking a very large number of steps (step count {step_count}), "
+                                        f"relative to its target number of steps ({n_steps}); \n"
+                                        f"probably from automatically trying to correct instability.  "
+                                        f"If you passed a value to `first_step`, try reducing it")
+
+
 
                 # ---  CORE OPERATION OF MAIN LOOP  ---
-                step_count, recommended_next_step = self.local_solver.perform_reaction_step(step_count=step_count, n_steps=n_steps,
+                step_count, recommended_next_step = self.local_solver.perform_reaction_step(step_count=step_count,
                                                                                             variable_steps=variable_steps, time_step=time_step,
                                                                                             explain_variable_steps=explain_variable_steps)
                 self.system_time = self.local_solver.system_time
@@ -1300,7 +1311,7 @@ class ReactionSimulator:
         self.local_solver.diagnostics_enabled=self.diagnostics_enabled
         self.local_solver.conc_history=self.conc_history
         self.local_solver.rate_history=self.rate_history
-        # Reset some diagnostic variables       TODO: maybe move to self.local_solver.perform_reaction_step()
+        # Reset some diagnostic variables
         self.adaptive_steps.reset_norm_usage_stats()
         self.local_solver.number_neg_concs = 0
         self.local_solver.number_soft_aborts = 0

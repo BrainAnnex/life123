@@ -77,7 +77,9 @@ class ReactionStep:
 class Life123_ODE_Solver:
     """
     Native Life123 solvers:
-        Forward Euler, Heun, and Analytic,
+        * Forward Euler
+        * Heun
+        * Analytic
     with chemistry-aware time-step handling, including step rejection
     and automatic retry when variable-step operation is enabled.
     """
@@ -110,16 +112,14 @@ class Life123_ODE_Solver:
 
 
     def perform_reaction_step(self, time_step :float, variable_steps :bool,
-                              step_count :int, n_steps :int,
+                              step_count :int,
                               explain_variable_steps=None) -> (int, float):
         """
-        Carry out a single reaction step (either fixed or variable step, as requested),
+        Carry out the specified single reaction step (either fixed or variable step, as requested),
         for all the reactions in `self.reaction_registry`.
 
         Upon completing the reaction step,
         UPDATE THE SYSTEM STATE, and preserve the RATES data.
-
-        If the number of steps taken so far is getting excessive, raise an Exception
 
         :param time_step:
                 The requested time duration of the reaction step;
@@ -128,15 +128,11 @@ class Life123_ODE_Solver:
                 If True, the steps sizes will get automatically adjusted, based on thresholds
         :param step_count:
                 Step count in the simulation (the initial value at start of simulation should be zero)
-        :param n_steps:
-                The desired number of steps;
-                the actual number might be considerably higher in case of adaptive variable steps.
-                Here it's used purely as a safeguard against infinite loops : this function ONLY TAKES 1 STEP
         :param explain_variable_steps:
                 [OPTIONAL] If provided, it must be a pair of numbers of the form [t_start, t_end];
                 a brief explanation will be printed about how the variable step sizes were chosen,
                 when the System time inside that range.
-                Only applicable if variable_steps is True
+                Only applicable if `variable_steps` is True
         :return:
                 The pair (new step count, recommended next step);
                 the latter is only meaningful in case of adaptive variable steps
@@ -181,17 +177,6 @@ class Life123_ODE_Solver:
         # refer to the System Time at the end of the simulation step)
         self.capture_conc_snapshot(step_count=step_count) # Save historical concentration values (if enabled)
                                                           # We use the updated step count because we save the conc. values at the END of the step
-
-
-        # The following is only applicable to variable steps (TODO: move to calling module)
-        if variable_steps:
-            if (n_steps is not None) and (step_count > 1000 * n_steps):  # Another approach to catch infinite loops
-                raise Exception(f"perform_reaction_step(): "
-                                f"the variable-step computation is taking a very large number of steps (step count {step_count}), "
-                                f"relative to its target number of steps ({n_steps}); \n"
-                                f"probably from automatically trying to correct instability.  "
-                                f"If you passed a value to `first_step`, try reducing it")
-
 
         return step_count, recommended_next_step
 
