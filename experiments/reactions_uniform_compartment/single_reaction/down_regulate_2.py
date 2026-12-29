@@ -15,8 +15,8 @@
 
 # %% [markdown]
 # ## `A` down-regulates `B` , 
-# ### by being the *limiting reagent* in a HYPOTHETICAL reaction `A + 2 B <-> Y` with first-order kinetic in all species (mostly forward)   
-# If [A] is low and [B] is high, then [B] remains high.  If [A] goes high, [B] goes low.  However, at that point, A can no longer bring B up to any substantial extent.
+# ### by being the *limiting reagent* in a HYPOTHETICAL reaction `A + 2 B <-> Y` with first-order kinetic in all species.
+# If [A] is low and [B] is high, then [B] remains high.  If [A] goes high, [B] goes low.  However, at that point, `A` can no longer bring `B` up to any substantial extent.
 #
 # This experiment also highlights how to use **custom** kinetic reaction models, since our hypothetical reaction doesn't follow mass-action kinetics.
 

@@ -14,8 +14,8 @@
 
 # %% [markdown]
 # # "Crossing the border in disguise" : a species crosses a membrane impermeable to it,  
-# #### by first undergoing a reaction converting it into a different chemical, to which the membrane is permeable,  
-# #### and then re-constituting the first chemical outside of the membrane, thru the reverse reaction.
+# #### by first undergoing a reaction converting it into a different species, to which the membrane is permeable,  
+# #### and then re-constituting the first species outside of the membrane, thru the reverse reaction.
 # #### Reaction-diffusion `A <-> B` in 1D, in the presence of membranes with selective permeability to passive transport.
 #  
 # Eventually, the reaction, the passive membrane transport and the diffusion all come to an equilibrium.

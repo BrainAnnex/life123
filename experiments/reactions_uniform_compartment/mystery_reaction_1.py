@@ -5,7 +5,7 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.14.1
+#       jupytext_version: 1.15.2
 #   kernelspec:
 #     display_name: Python 3 (ipykernel)
 #     language: python
@@ -34,7 +34,7 @@ LIFE123_VERSION = "1.0.0.rc.0"      # Library version this experiment is based o
 # %%
 #import set_path              # Using MyBinder?  Uncomment this before running the next cell!
 
-# %% tags=[]
+# %%
 #import sys
 #sys.path.append("C:/some_path/my_env_or_install")   # CHANGE to the folder containing your venv or libraries installation!
 # NOTE: If any of the imports below can't find a module, uncomment the lines above, or try:  import set_path   
@@ -56,7 +56,7 @@ check_version(LIFE123_VERSION)
 # # PART 1 - We'll generate the time evolution of [A] and [B] by simulating a reaction of KNOWN rate constants...
 # ## but pretend you don't see this section! (because we later want to estimate those rate constants)
 
-# %% tags=[]
+# %%
 # Instantiate the simulator and specify the accuracy preset
 uc = ReactionSimulator(preset="mid", enable_diagnostics=True)
 
@@ -198,7 +198,7 @@ Deriv_B = np.gradient(B_conc, t_arr, edge_order=2)
 # when [A] increases by a certain amount, [B] decreases by that same amount
 Deriv_A + Deriv_B   # Will be very close to zero throughout
 
-# %% tags=[]
+# %%
 PlotlyHelper.plot_curves(x=t_arr, y=[Deriv_A , Deriv_B], title="d/dt A(t) and d/dt B(t) as a function of time",
                          x_label="t", y_label="Time derivatives", curve_labels=["A'(t)", "B'(t)"],
                          legend_title="Derivative", colors=['aqua', 'greenyellow'])

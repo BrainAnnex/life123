@@ -15,7 +15,7 @@
 
 # %% [markdown]
 # ## `U` ("Up-regulator") up-regulates `X` , by sharing a reaction product `D` ("Drain") across 2 separate reactions:   
-# ### `U <-> 2 D` and `X <-> D` (both mostly forward)
+# ### `U <-> 2 D` and `X <-> D`
 #
 # 1st-order kinetics throughout; i.e. `U <-> 2 D` is a HYPOTHETICAL reaction with first-order kinetic in all species.  
 # This experiment also highlights how to use **custom** kinetic reaction models, since one of our reactions doesn't follow mass-action kinetics.

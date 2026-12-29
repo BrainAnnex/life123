@@ -8,13 +8,45 @@ from life123.species_registry import SpeciesRegistry
 
 @dataclass(frozen=True)
 class Stoichiometry:
+
     """
-    Managing the SIGNED stoichiometric coefficients,
-    for all species in the reaction.
+    This is a frozen dataclass that stores a chemical reaction's
+    SIGNED stoichiometric coefficients (the reaction vector),
+    mapping species IDs to their respective coefficients:
+    negative for reactants (consumed species),
+    and positive for products (produced species).
 
-    Reaction reagents have negative signs, and products have positive signs.
+    CATALYSTS, which have zero net stoichiometric coefficient, are stored
+    separately.
 
-    Catalysts (which would have a net coefficient of zero) are stored separately
+    An optional association to the `SpeciesRegistry` class allows
+    species id's in the stoichiometry to be linked to records of species data,
+    in `Species` data classes.  That link enables, for example,
+    to use custom labels in lieu of species id's
+    in human-readable reaction representations.
+
+    Note: this class describes the quantitative relationships between species
+    participating in a reaction; it does NOT specify the reaction's
+    kinetics (i.e., how quickly the reaction proceeds).
+
+    Beyond storing the reaction's stoichiometric information, this class
+    provides utilities to:
+
+        - Construct a stoichiometry from reactant and product specifications.
+
+        - Retrieve reactants, products, and the corresponding reaction
+          complexes.
+
+        - Generate a human-readable chemical equation.
+
+        - Inspect reaction patterns, including a coarse assessment of
+          whether a reaction is consistent with common elementary-reaction
+          stoichiometries.
+
+        - Check the consistency of observed concentration changes with the
+          reaction's stoichiometry,
+          and calculate concentration increments
+          based on reaction progress or the increment of a selected species.
     """
 
     # EXAMPLES below are for the reaction A + E -> B + E

@@ -15,7 +15,7 @@
 # %% [markdown]
 # ## Reversible Synthesis elementary reaction `A + B <-> P`
 # #### taken to equilibrium.
-# #### Comparison of 2 approximate solutions against the exact solutions.  
+# #### Comparison of 2 approximate solutions against the exact solution.  
 # Both approximate solutions use the "Forward Euler" method, but with different timestep sizes
 #
 # SEE ALSO:  experiment `heun_vs_forward_euler` , to contrast with a different approximate method

@@ -14,7 +14,7 @@
 
 # %% [markdown]
 # ## `A <-> B` elementary unimolecular reaction  
-# with 1st-order kinetics in both directions, taken to equilibrium,
+# taken to equilibrium,
 # using a simple, **coarse fixed-timestep simulation.**  
 #
 # In Part 2, below, we perform some analysis of the results: in particular, we examine the **reaction rates**. 

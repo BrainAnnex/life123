@@ -18,20 +18,32 @@ import pandas as pd
                             #       and of making the class more efficient
 class Species:
     """
-    Data structure (python "dataclass") to contain information about a "species".
+    Represents a chemical species participating in a simulation;
+    it can be thought of as a record of its various properties (id, name, label, charge, diffusion_rate, etc).
 
-    Mutable bundle of knowledge about a species: the field `id` is its identity.
+    Important: NOT to be confused with "biological species" (organisms)!
 
-    A "species" is, broadly speaking, a state variable used in the simulations.
+    `Species` is a mutable dataclass describing an individual chemical entity,
+    identified by its unique `id` within a `SpeciesRegistry`.
+
+    It combines the following broad types of properties:
+        1) data relevant to simulations (such as diffusion_rate, charge, and molecular_weight)
+        2) descriptive and identification information (such as chemical formula,
+           EC number, CAS number, categories, and annotations)
+        3) visualization-related attributes
+
+    The only required field is `id`.
+    The `name` and `label` fields default to `id` when not explicitly provided.
+    Field values are validated both during initialization and when subsequently modified.
+
+    A `Species` object is intended to be a reusable description of a chemical entity,
+    independent of any particular simulation's state.
+
     It can represent:
         molecules
         complexes
         conformations
         etc.
-
-    In Life123, it's currently used only for molecules, and it's sometimes referred to as "a chemical"
-
-    Important: NOT to be confused with "biological species" (organisms)!
 
     EXAMPLE:
         Species(
@@ -46,13 +58,6 @@ class Species:
             metadata={"compartment": "cytosol"},
             annotation="repeated experiment"
         )
-
-    Notes:
-        - The only required field is "id".
-        - If "name" or "label" aren't supplied, they get automatically made equal to the value in the `id` field
-        - The user should set whichever properties are needed for the simulation at hand (for example, `diffusion_rate`);
-          most of the properties (such as `ec_number`, `metadata`, etc) are generally OPTIONAL,
-          and primarily meant for optionally better documenting the species.
     """
     id: str                                         # REQUIRED string
 
@@ -233,15 +238,32 @@ class Species:
 
 class SpeciesRegistry:
     """
-    Repository and management of all the species of interest.
+    Used to maintain a reusable collection of chemical species and their properties.
 
-    It acts as a namespace for the Species id's, and enforces their uniqueness within the collection.
+    `SpeciesRegistry` acts as a central repository (a lightweight database)
+    of `Species` objects, indexed by their unique IDs.
 
-    An object of this class is meant as a general reference (a "mini database") about all the species of interest -
-    and may be used and re-used by various simulation modules.
+    It serves as a namespace for the Species id's, and enforces their uniqueness within the collection.
+    It also provides facilities for registering species,
+    retrieving and searching them, and modifying their properties.
 
-    There is no particular order in the species; simulation modules are responsible for mapping species id's to
-    their system variables
+    Species can be registered individually or in batches, either by
+    supplying Species objects or by providing species IDs.
+
+    This registry also supports convenient initialization of multiple species with
+    common properties, such as automatically generated generic IDs.
+
+    Beyond species registration and lookup, this class provides operations
+    to retrieve and update properties across the collection,
+    inspect missing values,
+    and export the registered information as a list of records or a Pandas DataFrame.
+    It also supports automatic assignment of visualization colors.
+
+    The registry is intended as a reusable reference shared by simulation
+    components.  It describes the species of interest, but does NOT
+    represent their current concentrations,
+    nor maps species IDs to positions in simulation state arrays;
+    simulation modules are responsible for that mapping, and may utilize the class `SpeciesIndexMap`.
     """
 
     def __init__(self, ids=None, species=None, n_species=None,
@@ -258,7 +280,6 @@ class SpeciesRegistry:
 
         :param n_species:   [OPTIONAL] The desired number of species.  Their id's, names and labels are automatically
                                 assigned as: "A", "B", ..., "Z", "Z2", "Z3", ...
-
 
         :param **kwargs:    [OPTIONAL] Only allowed if the argument `id` or `n_species` is passed.
                                 Other named arguments.

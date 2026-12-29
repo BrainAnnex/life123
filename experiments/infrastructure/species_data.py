@@ -20,7 +20,7 @@
 # IMPORTANT: NOT to be confused with ecological species (homo sapiens, etc)!
 
 # %% [markdown]
-# ### TAGS :   "quick-start", "basic", "infrastructure"
+# ### TAGS : "infrastructure"
 
 # %%
 LAST_REVISED = "Dec. 13, 2026"
