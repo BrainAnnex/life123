@@ -6,22 +6,56 @@ import numpy.typing as npt
 
 class SpeciesIndexMap:
     """
-    Manage Species Index for high-level modules
-    that keep a system state that utilizes a subset of the overall species in a registry.
+    Modules that keep a system state involving an array of information about species
+    (such as their concentrations) can use `SpeciesIndexMap` to manage
+    the two-way mapping between a species ID and its index in the array.
 
-    A pair of indexes is used to reconcile the species id's to their index position in the system state array
+    EACH client module should instantiate ITS OWN private copy of this class.
+
+    `SpeciesIndexMap` establishes a local species ordering for a particular
+    simulation, independently of the broader collection maintained by
+    SpeciesRegistry. This allows multiple simulation modules to share
+    a common species registry, while each uses only the subset of species
+    it actually needs, avoiding unnecessary entries in its system-state
+    arrays.
+
+    EXAMPLE:  Two modules that make use of the same species `A` (typically declare in a global SpeciesRegistry)
+        Module 1's system state is  [A|P|Q]         In this module, species `A` will have array index 0
+        Module 2's system state is  [X|Y|Z|A|H]     In this other module,  A` has index 3
+
+    This class maintains two complementary mappings:
+        - `species_to_index`: maps a species ID to its array position.
+        - `index_to_species`: maps an array position back to its species ID.
+
+    Species can be added incrementally, with their order of addition
+    determining their positions in the state array.
+    A list or tuple allows the caller to specify a particular ordering;
+    a set is automatically sorted alphabetically.
+    If a `SpeciesRegistry` is associated with the
+    index map, registered species IDs are checked against it.
+
+    In addition to translating between species IDs and array indices,
+    the class provides utilities to order a collection of species IDs
+    according to the established indexing, and to convert a dictionary
+    of concentrations into a NumPy array in the corresponding order.
+
+    Note that `SpeciesIndexMap` manages the numerical ordering of species within
+    a simulation; it does not define the species themselves, nor hold their
+    concentrations.
     """
 
 
-    def __init__(self, species_ids :set|list|tuple =None, species_registry :SpeciesRegistry =None):
+    def __init__(self, species_ids:set|list|tuple =None, species_registry:SpeciesRegistry =None):
         """
 
-        :param species_ids:         [OPTIONAL] Set, list or tuple of the ID's of species whose indexing needs to be managed;
-                                        more can be added later
-        :param species_registry:    [OPTIONAL] Object of type "SpeciesRegistry";
-                                        if passed, species id's are enforced to exist in it
+        :param species_ids:
+                [OPTIONAL] Set, list or tuple of the ID's of species whose indexing needs to be managed;
+                more can be added later
+        :param species_registry:
+                [OPTIONAL] Object of type "SpeciesRegistry";
+                if passed, species id's are enforced to exist in it
         """
-        # TODO: maybe make `species_registry` required? (or, alternatively, drop it altogether?
+        # TODO: maybe make `species_registry` required? (or, alternatively, drop it altogether?)
 
         # Pair of indexes to reconcile the species id's to their index position in the system state array
         self.index_to_species: list[str] = []           # EXAMPLE: ["Species A", "Species X"]
@@ -136,12 +170,21 @@ class SpeciesIndexMap:
 
     def add_single_species(self, species_id :str) -> int:
         """
+        Add the given species to the index map, assigning it the next available array position.
+
+        Note: the calling module will typically need to set up or expand its system-state array accordingly.
+
+        The order of addition determines the species' position in the simulation's system-state arrays
+        and must remain consistent throughout the simulation.
+
         If the given species already registered, an Exception is raised.
 
-        If `self.species_registry` is set, then the species MUST already be in the registry
+        If `self.species_registry` is set, then the species MUST already be in that registry.
 
         :param species_id:
+                String with the ID of the single species whose indexing needs to be managed
         :return:
+                The newly-assigned index number for that species
         """
         # TODO: pytest
         assert self.species_to_index.get(species_id) is None, \
@@ -163,16 +206,33 @@ class SpeciesIndexMap:
 
     def add_species(self, species_ids : str | set[str] | list[str] | tuple[str, ...]) -> int:
         """
-        Specify that the given group of species id's should be included in the index management
-        Note: the calling module will typically need to expand the system state array accordingly
+        Request that the given species, or group of species, should be included in the index management.
+        Note: the calling module will typically need to set up or expand its system-state array accordingly.
 
-        :param species_ids: String, set, list or tuple of the ID's of species whose indexing needs to be managed;
-                                no harm in also including species that are already managed (they will be ignored).
-                                If a set is passed, it will be sorted in alphabetical order;
-                                if you want a different specific order, pass a list or tuple in the order you want it
-                                (the order has only UX significance, for displays, etc)
+        The order of addition determines the species' position in the simulation's system-state arrays
+        and must remain consistent throughout the simulation.
 
-        :return:            The number of newly-managed species
+        If `self.species_registry` is set, then all the species MUST already be in that registry.
+
+        ~~~
+        EXAMPLE:
+            Your simulator module uses species `A`, `P` and `Q`, and information about them
+            (such as name, diffusion rate constant, etc)
+            was previously added to a - typically global - `SpeciesRegistry`;
+            if your module wants to track some quantity (such as concentration) about`A`, `P` and `Q`
+            in its system-state array, in that order,
+            then it should invoke:     add_species(species_ids = (`A`, `P`, `Q`))
+
+        :param species_ids:
+                String, set, list or tuple of the ID's of the species whose indexing needs to be managed;
+                no harm in also including species that are already managed (they will be ignored).
+                If a set is passed, it will first be sorted in alphabetical order;
+                if you want a different specific order, pass a list or tuple in the order you want it
+                (typically, your preferred order in the client module that uses this instantiation of `SpeciesIndexMap`;
+                 for example, the preferred order, if any, in the state array of a simulator module)
+
+        :return:
+                The number of newly-managed species
         """
         if type(species_ids) is str:
             species_id_list = [species_ids]

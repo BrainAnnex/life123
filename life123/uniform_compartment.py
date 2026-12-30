@@ -10,8 +10,8 @@ class UniformCompartment:
     Represent the chemical state of a single, well-mixed (zero-dimensional) compartment.
 
     `UniformCompartment` maintains the concentrations of the chemical species
-    tracked in that compartment.  It uses a `SpeciesRegistry` and a
-    `SpeciesIndexMap` to associate species IDs with positions in its internal
+    tracked in that compartment.  It uses a `SpeciesRegistry` object and a
+    `SpeciesIndexMap` object to associate species IDs with positions in its internal
     concentration array, and provides methods to add species and retrieve or
     update their concentrations.
 

@@ -877,7 +877,7 @@ class SpeciesRegistry:
 
 class ChemicalAffinity(NamedTuple):
     """
-    Used for binding of ligands to macromolecules (e.g. Transcription Factors to DNA)
+    Experimental class used for binding of ligands to macromolecules (e.g. Transcription Factors to DNA)
     """
     chemical: str   # Name of ligand
     Kd: float       # Dissociation constant; inversely related to binding affinity
@@ -887,9 +887,9 @@ class ChemicalAffinity(NamedTuple):
 
 
 
-class MacroMolecules():
+class MacroMolecules:
     """
-    Manage the modeling of large molecules (such as DNA)
+    Experimental class to manage the modeling of large molecules (such as DNA)
     that have multiple binding sites (for example, for Transcription Factors).
 
     CAUTION: this class is currently in flux, and likely to change.
