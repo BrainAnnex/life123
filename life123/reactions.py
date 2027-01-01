@@ -1380,14 +1380,163 @@ class SimulationReaction:
         i.e. its "forward rate" minus its "reverse rate",
         at the current system state.
 
-        :param conc_dict:   A dict mapping species id's to their concentrations,
-                                for all the chemicals involved in this reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The instantaneous reaction's "rate" (aka "velocity"),
-                                at the above concentration
+        :param conc_dict:
+                A dict mapping species id's to their concentrations,
+                for all the chemicals involved in this reaction
+                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:
+                The instantaneous reaction's "rate" (aka "velocity"),
+                at the above concentration
         """
         return self.model.rate(conc_dict=conc_dict)
 
+
+
+
+
+###################################################################################################################
+
+
+@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
+                            #       and of making the class more efficient
+class ReactionThermodynamics:
+    """
+    Stores the thermodynamic properties associated with an individual
+    `ReactionDefinition` objects.
+
+    This dataclass maintains reaction-specific quantities, including
+    enthalpy change (delta_H), entropy change (delta_S), Gibbs free-energy
+    change (delta_G), standard equilibrium constant (K_standard), and
+    temperature (temp).
+
+    IMPORTANT: `ReactionThermodynamics` is a holder and coordinator of reaction-specific
+    thermodynamic data, rather than a general-purpose thermodynamics engine.
+
+    It uses the general-purpose `ThermoDynamics` class to derive available
+    thermodynamic quantities from the supplied information and temperature,
+    while checking for inconsistencies among the stored values.
+
+    The `derived_pars` attribute tracks which quantities were calculated
+    rather than explicitly supplied, allowing the original and derived
+    information to be distinguished.
+    """
+    delta_H: float | None = None
+    delta_S: float | None = None
+    delta_G: float | None = None
+    K_standard: float | None = None
+    temp: float | None = None
+
+    derived_pars : set = field(default_factory=set) # Set of names of parameters that were DERIVED - i.e.
+                                                    # not directly supplied by the user
+
+    def __post_init__(self) -> None:
+        """
+        Automatically invoked by the constructor, just before it terminates
+
+        :return: None
+        """
+        self.set_temperature(self.temp) # This will raise an Exception if any inconsistency is detected
+
+
+
+    def to_dict(self) -> dict:
+        """
+        Return a dictionary form of the dataclass.
+        Unset (missing) fields are omitted
+
+        :return:    A dictionary populated with the public fields of this data class
+        """
+        d = asdict(self)
+        result = {}
+        for k, v in d.items():
+            if k == "derived_pars":
+                continue
+            if v is not None:
+                result[k] = v    # Only include the fields that were set
+
+        return result
+
+
+
+    def set_thermodynamics_data(self, parameters :dict, temp=None) -> None:
+        """
+        Set all the thermodynamic data; missing values that are already set aren't changed.
+        If the temperature is specified, also set any thermodynamic data derivable from
+        the given temperature and all stored thermodynamic data.
+        Raise an Exception if any inconsistency is detected.
+
+        :param parameters:
+                A dictionary that may contain the keys "delta_H", "delta_S", "delta_G"
+        :param temp:
+        :return:
+                None
+        """
+        if "delta_H" in parameters:
+            self.delta_H = parameters["delta_H"]
+        if "delta_S" in parameters:
+            self.delta_S = parameters["delta_S"]
+        if "delta_G" in parameters:
+            self.delta_G = parameters["delta_G"]
+
+        if (temp is None) and (self.temp is not None):
+            self.set_temperature(self.temp)     # This also acts as a validation
+        elif temp is not None:
+            self.set_temperature(temp)          # This also acts as a validation
+
+
+
+    def set_temperature(self, temp :float) -> None:
+        """
+        Set all the thermodynamic data derivable from
+        the given temperature and all stored thermodynamic data.
+        Raise an Exception if any inconsistency is detected.
+
+        :param temp:    System temperature in Kelvins.  For now, assumed constant everywhere,
+                            and unvarying (or very slowly varying).
+                            If the temp gradually changes, periodically call this method.
+        :return:        None
+        """
+        # TODO: maybe merge with set_thermodynamics_data()
+        #TODO: maybe don't pass `temp` as arg, since available as self.temp
+        #TODO: maybe rename to "apply_temperature()" or "derive_parameters()"
+        # Process the thermodynamic data, and update various object attributes accordingly
+
+        if temp is None:
+            return      # Can't do anything!
+
+        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_standard,
+                                                                delta_H=self.delta_H, delta_S=self.delta_S, delta_G=self.delta_G,
+                                                                temp=temp)
+
+        #print(f"thermo_data : {thermo_data}")
+        if self.K_standard is None and thermo_data["K_standard"] is not None:
+            self.derived_pars.add("K_standard")
+
+        if thermo_data["K_standard"] is not None:
+            if self.K_standard is None:
+                self.derived_pars.add("K_standard")
+
+            self.K_standard = thermo_data["K_standard"]
+
+        if thermo_data["delta_H"] is not None:
+            if self.delta_H is None:
+                self.derived_pars.add("delta_H")
+
+            self.delta_H = thermo_data["delta_H"]
+
+        if thermo_data["delta_S"] is not None:
+            if self.delta_S is None:
+                self.derived_pars.add("delta_S")
+
+        self.delta_S = thermo_data["delta_S"]
+
+        if thermo_data["delta_G"] is not None:
+            if self.delta_G is None:
+                self.derived_pars.add("delta_G")
+
+        self.delta_G = thermo_data["delta_G"]
+
+        self.temp = temp
 
 
 
@@ -1836,151 +1985,3 @@ class ReactionModelRegistry:
             f"get_compiler_class(): no python handler class register for the model name \"{model_name}\""
 
         return cl
-
-
-
-
-
-###################################################################################################################
-
-
-@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
-                            #       and of making the class more efficient
-class ReactionThermodynamics:
-    """
-    Stores the thermodynamic properties associated with an individual
-    `ReactionDefinition` objects.
-
-    This dataclass maintains reaction-specific quantities, including
-    enthalpy change (delta_H), entropy change (delta_S), Gibbs free-energy
-    change (delta_G), standard equilibrium constant (K_standard), and
-    temperature (temp).
-
-    IMPORTANT: `ReactionThermodynamics` is a holder and coordinator of reaction-specific
-    thermodynamic data, rather than a general-purpose thermodynamics engine.
-
-    It uses the general-purpose `ThermoDynamics` class to derive available
-    thermodynamic quantities from the supplied information and temperature,
-    while checking for inconsistencies among the stored values.
-
-    The `derived_pars` attribute tracks which quantities were calculated
-    rather than explicitly supplied, allowing the original and derived
-    information to be distinguished.
-    """
-    delta_H: float | None = None
-    delta_S: float | None = None
-    delta_G: float | None = None
-    K_standard: float | None = None
-    temp: float | None = None
-
-    derived_pars : set = field(default_factory=set) # Set of names of parameters that were DERIVED - i.e.
-                                                    # not directly supplied by the user
-
-    def __post_init__(self) -> None:
-        """
-        Automatically invoked by the constructor, just before it terminates
-
-        :return: None
-        """
-        self.set_temperature(self.temp) # This will raise an Exception if any inconsistency is detected
-
-
-
-    def to_dict(self) -> dict:
-        """
-        Return a dictionary form of the dataclass.
-        Unset (missing) fields are omitted
-
-        :return:    A dictionary populated with the public fields of this data class
-        """
-        d = asdict(self)
-        result = {}
-        for k, v in d.items():
-            if k == "derived_pars":
-                continue
-            if v is not None:
-                result[k] = v    # Only include the fields that were set
-
-        return result
-
-
-
-    def set_thermodynamics_data(self, parameters :dict, temp=None) -> None:
-        """
-        Set all the thermodynamic data; missing values that are already set aren't changed.
-        If the temperature is specified, also set any thermodynamic data derivable from
-        the given temperature and all stored thermodynamic data.
-        Raise an Exception if any inconsistency is detected.
-
-        :param parameters:
-                A dictionary that may contain the keys "delta_H", "delta_S", "delta_G"
-        :param temp:
-        :return:
-                None
-        """
-        if "delta_H" in parameters:
-            self.delta_H = parameters["delta_H"]
-        if "delta_S" in parameters:
-            self.delta_S = parameters["delta_S"]
-        if "delta_G" in parameters:
-            self.delta_G = parameters["delta_G"]
-
-        if (temp is None) and (self.temp is not None):
-            self.set_temperature(self.temp)     # This also acts as a validation
-        elif temp is not None:
-            self.set_temperature(temp)          # This also acts as a validation
-
-
-
-    def set_temperature(self, temp :float) -> None:
-        """
-        Set all the thermodynamic data derivable from
-        the given temperature and all stored thermodynamic data.
-        Raise an Exception if any inconsistency is detected.
-
-        :param temp:    System temperature in Kelvins.  For now, assumed constant everywhere,
-                            and unvarying (or very slowly varying).
-                            If the temp gradually changes, periodically call this method.
-        :return:        None
-        """
-        # TODO: maybe merge with set_thermodynamics_data()
-        #TODO: maybe don't pass `temp` as arg, since available as self.temp
-        #TODO: maybe rename to "apply_temperature()" or "derive_parameters()"
-        # Process the thermodynamic data, and update various object attributes accordingly
-
-        if temp is None:
-            return      # Can't do anything!
-
-        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_standard,
-                                                                delta_H=self.delta_H, delta_S=self.delta_S, delta_G=self.delta_G,
-                                                                temp=temp)
-
-        #print(f"thermo_data : {thermo_data}")
-        if self.K_standard is None and thermo_data["K_standard"] is not None:
-            self.derived_pars.add("K_standard")
-
-        if thermo_data["K_standard"] is not None:
-            if self.K_standard is None:
-                self.derived_pars.add("K_standard")
-
-            self.K_standard = thermo_data["K_standard"]
-
-        if thermo_data["delta_H"] is not None:
-            if self.delta_H is None:
-                self.derived_pars.add("delta_H")
-
-            self.delta_H = thermo_data["delta_H"]
-
-        if thermo_data["delta_S"] is not None:
-            if self.delta_S is None:
-                self.derived_pars.add("delta_S")
-
-        self.delta_S = thermo_data["delta_S"]
-
-        if thermo_data["delta_G"] is not None:
-            if self.delta_G is None:
-                self.derived_pars.add("delta_G")
-
-        self.delta_G = thermo_data["delta_G"]
-
-        self.temp = temp
