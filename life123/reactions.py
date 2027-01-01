@@ -1525,7 +1525,7 @@ class ReactionCompiler_MichaelisMenten:
         ALLOWED_KEYS = {"kM", "kcat", "k1_F", "k1_R", "k2_F", "use_morrison"}
         unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
         if unexpected_keys:
-            raise TypeError(f"set_parameters(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
+            raise TypeError(f"ReactionCompiler_MichaelisMenten.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
 
         if (kinetic_parameters.get("k1_F") is not None) \
             and (kinetic_parameters.get("k1_R") is not None) \

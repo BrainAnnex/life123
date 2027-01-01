@@ -13,21 +13,22 @@ from life123.species_registry import SpeciesRegistry
 class ReactionRegistry:
     """
     Manage a list of reactions, and the reaction-specific objects (defined in reactions.py file),
-    such as ReactionUnimolecular, ReactionSynthesis, ReactionDecomposition, ReactionGeneric, ReactionEnzyme, etc.
+    both `ReactionDefinition` and `SimulationReaction`.
 
-    Instances of this class are typically used by UniformCompartment objects,
+    Instances of this class are typically used by `ReactionSimulator` objects,
     or any other high-level module that needs access to the reactions.
 
-    A ReactionRegistry object may be shared by multiple UniformCompartment objects IF the latter
-    all make use of ALL the registered reactions  (i.e. no "pick and choose" some of the reactions.)
+    A `ReactionRegistry` object may be shared by multiple `ReactionSimulator` objects IF the latter
+    all make use of ALL the registered reactions (i.e. no "pick and choose" some of the reactions.)
     """
 
-    def __init__(self, species_registry=None):
+    def __init__(self, species_registry:SpeciesRegistry|None = None):
 
         """
-        :param species_registry:    [OPTIONAL] Object of type "SpeciesRegistry";
-                                        if not passed, it will get instantiated automatically -
-                                        and then it can be obtained by means of the method get_species_data()
+        :param species_registry:
+                [OPTIONAL] Object of type "SpeciesRegistry";
+                if not passed, it will get instantiated automatically -
+                and then it can be obtained by means of the method get_species_data()
         """
 
         self.version = 0        # A mutation counter used for "lazy synchronization" with higher-level modules using this class.
