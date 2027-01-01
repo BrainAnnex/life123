@@ -13,896 +13,62 @@ from life123.units import show_standard_units, convert, K, C
 
 
 
-@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
-                            #       and of making the class more efficient
-class ReactionThermodynamics:
-    """
-    Thermodynamic data belonging to a particular reaction.
-    More specifically, belonging to an object of type "ReactionDefinition".
-
-    For general thermodynamics knowledge, use the class "ThermoDynamics"
-    """
-    delta_H: float | None = None
-    delta_S: float | None = None
-    delta_G: float | None = None
-    K_standard: float | None = None
-    temp: float | None = None
-
-    derived_pars : set = field(default_factory=set) # Set of names of parameters that were DERIVED - i.e.
-                                                    # not directly supplied by the user
-
-    def __post_init__(self) -> None:
-        """
-        Automatically invoked by the constructor, just before it terminates
-
-        :return: None
-        """
-        self.set_temperature(self.temp) # This will raise an Exception if any inconsistency is detected
-
-
-
-    def to_dict(self) -> dict:
-        """
-        Return a dictionary form of the dataclass.
-        Unset (missing) fields are omitted
-
-        :return:    A dictionary populated with the public fields of this data class
-        """
-        d = asdict(self)
-        result = {}
-        for k, v in d.items():
-            if k == "derived_pars":
-                continue
-            if v is not None:
-                result[k] = v    # Only include the fields that were set
-
-        return result
-
-
-
-    def set_thermodynamics_data(self, parameters :dict, temp=None) -> None:
-        """
-        Set all the thermodynamic data; missing values that are already set aren't changed.
-        If the temperature is specified, also set any thermodynamic data derivable from
-        the given temperature and all stored thermodynamic data.
-        Raise an Exception if any inconsistency is detected.
-
-        :param parameters:
-                A dictionary that may contain the keys "delta_H", "delta_S", "delta_G"
-        :param temp:
-        :return:
-                None
-        """
-        if "delta_H" in parameters:
-            self.delta_H = parameters["delta_H"]
-        if "delta_S" in parameters:
-            self.delta_S = parameters["delta_S"]
-        if "delta_G" in parameters:
-            self.delta_G = parameters["delta_G"]
-
-        if (temp is None) and (self.temp is not None):
-            self.set_temperature(self.temp)     # This also acts as a validation
-        elif temp is not None:
-            self.set_temperature(temp)          # This also acts as a validation
-
-
-
-    def set_temperature(self, temp :float) -> None:
-        """
-        Set all the thermodynamic data derivable from
-        the given temperature and all stored thermodynamic data.
-        Raise an Exception if any inconsistency is detected.
-
-        :param temp:    System temperature in Kelvins.  For now, assumed constant everywhere,
-                            and unvarying (or very slowly varying).
-                            If the temp gradually changes, periodically call this method.
-        :return:        None
-        """
-        # TODO: maybe merge with set_thermodynamics_data()
-        #TODO: maybe don't pass `temp` as arg, since available as self.temp
-        #TODO: maybe rename to "apply_temperature()" or "derive_parameters()"
-        # Process the thermodynamic data, and update various object attributes accordingly
-
-        if temp is None:
-            return      # Can't do anything!
-
-        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_standard,
-                                                                delta_H=self.delta_H, delta_S=self.delta_S, delta_G=self.delta_G,
-                                                                temp=temp)
-
-        #print(f"thermo_data : {thermo_data}")
-        if self.K_standard is None and thermo_data["K_standard"] is not None:
-            self.derived_pars.add("K_standard")
-
-        if thermo_data["K_standard"] is not None:
-            if self.K_standard is None:
-                self.derived_pars.add("K_standard")
-
-            self.K_standard = thermo_data["K_standard"]
-
-        if thermo_data["delta_H"] is not None:
-            if self.delta_H is None:
-                self.derived_pars.add("delta_H")
-
-            self.delta_H = thermo_data["delta_H"]
-
-        if thermo_data["delta_S"] is not None:
-            if self.delta_S is None:
-                self.derived_pars.add("delta_S")
-
-        self.delta_S = thermo_data["delta_S"]
-
-        if thermo_data["delta_G"] is not None:
-            if self.delta_G is None:
-                self.derived_pars.add("delta_G")
-
-        self.delta_G = thermo_data["delta_G"]
-
-        self.temp = temp
-
-
-
-
-
-#############################################################################################
-
-class SimulationReaction:
-    """
-    The reaction object actually handed to the simulation engine.
-
-    The actual chemical reaction, as seen by the simulator.
-
-    It can handle a variety of kinetic laws.
-
-    Note: at a future date, the simulation engine might have things
-          that aren't strictly "kinetic reactions";
-          for example, transport events, membrane events, diffusion operators, binding events, etc.
-    """
-    def __init__(self, model, stoichiometry, source_object :ReactionDefinition, derivation=None,
-                 analytic_solution_family=None):
-        """
-
-        :param model:
-                Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
-        :param stoichiometry:
-                Object of type "Stoichiometry"
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param derivation:
-                [OPTIONAL] To explain how this object came about:
-                either "direct" (essentially just an expansion of the original reaction definition)
-                or "generated" (one of multiple sub-reactions used to model the original reaction)
-        :param analytic_solution_family:
-                [OPTIONAL] If provided, must be one of the following strings:
-                    - "ONE_TO_ONE"
-                    - "TWO_DISTINCT_TO_ONE"
-                    - "TWO_IDENTICAL_TO_ONE"
-                    - "ONE_TO_TWO_DISTINCT"
-                    - "ONE_TO_TWO_IDENTICAL"
-        """
-        # TODO: maybe rename arg `source_object` to `source_defn_object`
-        self.model = model      # Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
-        self.stoichiometry: Stoichiometry|None = stoichiometry
-
-        self.source_definition_object = source_object    # Provenance object (of type ReactionDefinition)
-        self.derivation : str | None = derivation
-
-        self.analytic_solution_family : str|None = analytic_solution_family
-
-        # TODO: maybe add another variable "role", such as "binding", "catalysis", "ES formation"
-        #       "ES breakdown" ("what role this particular generated reaction plays")
-
-
-
-
-    def __repr__(self) -> str:
-        """
-        Provide a string description about this object;
-        automatically invoked when printing it.
-
-        :return:    An informative string
-        """
-        return f'Object "SimulationReaction"\n' \
-               f'    To see its stoichiometry, use: get_stoichiometry()\n' \
-               f'    To see its kinetic parameters, use: get_kinetic_parameters()\n' \
-               f'    To see its thermodynamic parameters, use: get_thermodynamics()\n' \
-               f'    To summarize it, use: describe()'
-
-
-
-    def get_kinetic_parameters(self) -> dict:
-        """
-        Get the reaction's kinetic parameters
-
-        :return:    EXAMPLE: {'kF': 10., 'kR': 2., 'K_c': 5., 'reversible': True}
-        """
-        return self.model.get_parameters()
-
-
-    def get_single_kinetic_parameter(self, name :str):
-        """
-        Get the value of the specified kinetic parameter of the reaction.
-
-        :param name:    The name of the kinetic parameter of interest
-        :return:        The value of the above parameter, if present;
-                        or None if absent
-        """
-        return getattr(self.model, name, None)  # The None default is returned if parameter is missing
-
-
-
-    def get_thermodynamics(self) -> ReactionThermodynamics:
-        """
-        Get the "ReactionThermodynamics" object
-        associated to the source reaction
-
-        :return:    Object of type "ReactionThermodynamics"
-        """
-        return self.source_definition_object.thermodynamics
-
-
-
-    def get_stoichiometry(self) -> Stoichiometry:
-        """
-        Get the reaction's stoichiometry data
-
-        :return:    Object of type "Stoichiometry"
-        """
-        return self.stoichiometry
-
-
-
-    def set_parameters(self, parameters :dict, derived_pars=None) -> None:
-        """
-        Validate and set the passed kinetic parameters,
-        as well as any others derivable from them.
-
-        Any existing values will be updated as applicable.
-        Unaffected values will be left unchanged.
-
-        :param parameters:      # EXAMPLE: {"kF": 1.234}
-        :param derived_pars:
-        :return:                None
-        """
-        # TODO: maybe rename set_kinetic_parameters()
-        self.model.set_parameters(parameters=parameters, derived_pars=derived_pars)
-
-
-
-    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary",
-                 conc_dict :dict = None) -> str | list[str]:
-        """
-        Return, as a string, a user-friendly plain-text form of the reaction,
-        optionally plus additional information.
-
-        NOTE: This is the "SimulationReaction" version of ReactionDefinition.describe()
-
-        ~~~
-        EXAMPLES:
-            "minimal"
-                'R <-> P'
-
-            "summary" or "full" (when conc_dict=None)
-                [   'R <-> P',
-                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
-                ]
-
-            "summary" or "full" (when conc_dict is not none)
-                [   'R <-> P',
-                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec'
-                ]
-
-        :param detail:  [OPTIONAL] Either of "minimal", "summary" or "full".
-                            Default is "summary"
-        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
-                            1) a formula for it is available
-                            2) all the relevant species concentrations are passed
-                            3) the `detail` argument isn't "minimal"
-
-        :return:        A string or list of strings with a description of this "SimulationReaction" object
-        """
-        reversible = getattr(self.model, 'reversible', False)    # Note: the "reversible" attribute may or may not be present
-
-        rxn_description = self.stoichiometry.standard_chemical_formula(reversible=reversible)
-
-        if detail == "minimal":
-            return rxn_description
-
-
-        # If "summary" or "full"
-
-        explanation = f'Type: "{self.model.name}" {self.source_definition_object.format_reaction_details(self.model.get_parameters())}'
-        # EXAMPLE: 'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
-
-        if conc_dict is not None:
-            half_time = self.determine_half_time(conc_dict)
-            if half_time is not None:   # If might be None, if no formula is available to compute it
-                explanation += f"  Half-time: {half_time:.3e} sec"
-
-        rxn_description = [rxn_description, explanation]
-
-        return rxn_description
-
-
-
-    def standard_chemical_formula(self) -> str:
-        """
-        EXAMPLE: "R + S -> P"
-
-        :return:
-        """
-        reversible = getattr(self.model, 'reversible', False)    # Note: the "reversible" attribute may or may not be present
-        return self.stoichiometry.standard_chemical_formula(reversible=reversible)
-
-
-
-    def extract_forward_rate_constant(self) -> float | None:
-        """
-
-        :return:    The value of the forward rate constant for this reaction,
-                        IF it exists for this reaction type, and if it is set
-        """
-        # TODO: see also self.get_single_kinetic_parameter()
-        return getattr(self.model, "kF", None)  # Note: the "kF" attribute may or may not be present,
-                                                #       depending on the reaction type
-
-
-    def extract_reverse_rate_constant(self) -> float | None:
-        """
-
-        :return:    The value of the reverse (back) rate constant for this reaction,
-                        IF it exists for this reaction type, and if it is set
-        """
-        # TODO: see also self.get_single_kinetic_parameter()
-        return getattr(self.model, "kR", None)  # Note: the "kR" attribute may or may not be present,
-                                                #       depending on the reaction type
-
-
-
-    def reaction_quotient(self, conc :dict, explain=False) -> np.double | tuple[np.double, str]:
-        """
-        Compute the "Reaction Quotient" (aka "Mass–action Ratio"),
-        given the concentrations of the species involved in this reaction.
-
-        :param conc:        Dictionary with the concentrations of the species involved in the reaction.
-                            The keys are the species id's
-                                EXAMPLE: {'A': 23.9, 'B': 36.1}
-        :param explain:     If True, it also returns the math formula being used for the computation
-                                EXAMPLES:   "([C][D]) / ([A][B])"
-                                            "[B] / [A]^2"
-
-        :return:            If explain is False, return value for the "Reaction Quotient" (aka "Mass–action Ratio");
-                                if True, return a pair with that quotient and a string with the math formula that was used.
-                                Note that the reaction quotient is a Numpy scalar that might be np.inf or np.nan
-        """
-        return ThermoDynamics.compute_reaction_quotient(reactant_data=self.stoichiometry.get_reactant_list(),
-                                                        product_data=self.stoichiometry.get_product_list(),
-                                                        conc=conc, explain=explain)
-
-
-
-    def determine_reaction_rate(self, conc_dict :dict) -> float:
-        """
-        For the specified concentrations of the species in the reaction,
-        determine its initial reaction's "rate" (aka "velocity"),
-        i.e. its "forward rate" minus its "reverse rate",
-        at the current system state.
-
-        :param conc_dict:   A dict mapping species id's to their concentrations,
-                                for all the chemicals involved in this reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The instantaneous reaction's "rate" (aka "velocity"),
-                                at the above concentration
-        """
-        return self.model.rate(conc_dict=conc_dict)
-
-
-
-    def determine_half_time(self, conc_dict :dict) -> float|None:
-        """
-        Return the time taken for each of the species concentrations to reach halfway to its final value,
-        PROVIDED that an analytic expression is available to compute it.
-
-        :param conc_dict:
-                A dictionary of concentrations for all the species involved
-                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-
-        :return:
-                The time taken for each of the species concentrations to
-                reach halfway to its final value.
-                If no analytic expression is available, return None
-        """
-        if self.model.name != "mass action":
-            return None         # Not currently supported
-
-        stoic = self.stoichiometry
-        reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))
-        products = list(stoic.get_product_ids(exclude_catalysts=True))
-
-        kF = self.model.kF
-        kR = self.model.kR
-
-        match self.analytic_solution_family:
-            case "ONE_TO_ONE":
-                # EXAMPLE:  R <-> P
-                return MassAction_Analysis.half_time_unimolecular(kF=kF, kR=kR)
-
-            case "TWO_DISTINCT_TO_ONE":
-                # EXAMPLE: A + B <-> P (synthesis)
-                A, B = reactants
-                P = products[0]
-                A0 = conc_dict[A]
-                B0 = conc_dict[B]
-                P0 = conc_dict[P]
-                return MassAction_Analysis.half_time_synthesis(kF=kF, kR=kR, A0=A0, B0=B0, P0=P0)
-
-            case "TWO_IDENTICAL_TO_ONE":
-                # EXAMPLE: 2 A <-> P  (homodimerization)
-                A = reactants[0]
-                P = products[0]
-                A0 = conc_dict[A]
-                P0 = conc_dict[P]
-                return MassAction_Analysis.half_time_homodimerization(kF=kF, kR=kR, A0=A0, P0=P0)
-
-            case "ONE_TO_TWO_DISTINCT":
-                # EXAMPLES: R <-> P + Q  or  R -> P + Q   (decomposition)
-                if self.model.reversible:
-                    R = reactants[0]
-                    P = products[0]
-                    R0 = conc_dict[R]
-                    P0 = conc_dict[P]
-                    Q = products[1]
-                    Q0 = conc_dict[Q]
-                    return MassAction_Analysis.half_time_decomposition_reversible(kF=kF, kR=kR, R0=R0, P0=P0, Q0=Q0)
-                else:
-                    return MassAction_Analysis.half_time_decomposition_irreversible(kF=kF)
-
-            case "ONE_TO_TWO_IDENTICAL":
-                # EXAMPLES:  R <-> 2 P  or  R -> 2 P    (homodimer_dissociation)
-                if self.model.reversible:
-                    R = reactants[0]
-                    P = products[0]
-                    R0 = conc_dict[R]
-                    P0 = conc_dict[P]
-                    return MassAction_Analysis.half_time_homodimer_dissociation_reversible(kF=kF, kR=kR, R0=R0, P0=P0)
-                else:
-                    return MassAction_Analysis.half_time_homodimer_dissociation_irreversible(kF=kF)
-
-            case _:
-                return None
-
-
-
-    def rate(self, conc_dict :dict) -> float:
-        """
-        For this reaction and the species concentrations,
-        determine the instantaneous reaction's "rate" (aka "velocity"),
-        i.e. its "forward rate" minus its "reverse rate",
-        at the current system state.
-
-        :param conc_dict:   A dict mapping species id's to their concentrations,
-                                for all the chemicals involved in this reaction
-                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
-        :return:            The instantaneous reaction's "rate" (aka "velocity"),
-                                at the above concentration
-        """
-        return self.model.rate(conc_dict=conc_dict)
-
-
-
-
-
-#############################################################################################
-
-
-class ReactionCompiler_MassAction:
-    @staticmethod
-    def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
-               species_registry=None, analytic_solution_family=None) -> tuple:
-        """
-
-        :param stoichiometry:
-        :param kinetic_parameters:
-        :param thermodynamics_data:
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param species_registry:
-                Object of type "SpeciesRegistry", with info about all the registered species
-        :return:
-        """
-        #print("In compile() method of class 'ReactionCompiler_MassAction'")
-        #print("analytic_solution_family: ", analytic_solution_family)
-
-        ALLOWED_KEYS = {"kR", "kF", "K_c"}
-        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
-
-        if unexpected_keys:
-            raise TypeError(f"ReactionCompiler_MassAction.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
-
-        m = MassAction_Model(stoichiometry)
-
-        pars = kinetic_parameters.copy()    # Clone the dictionary
-        derived_pars = set()
-
-        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
-        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
-            if pars.get("K_c") is not None:
-                # Check for inconsistency
-                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
-                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K_c"
-            else:
-                # Enrich the kinetic data, from thermodynamic values
-                pars["K_c"] =  thermodynamics_data.K_standard
-                derived_pars = {"K_c"}
-
-
-        m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
-        #print(f"    name of model being used: {m.name!r}")
-
-        sim_rxn = SimulationReaction(model=m, stoichiometry=stoichiometry,
-                                     source_object=source_object,
-                                     derivation="direct",
-                                     analytic_solution_family=analytic_solution_family)
-                                     # "Directly modeled as specified by the user"
-                                     # "this simulation reaction corresponds directly to the reaction defined by the user"
-
-        # TODO: try out:
-        #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
-
-        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
-        if m.supports_equilibrium_constant:
-            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
-                #print(m.K)
-                if thermodynamics_data.K_standard:
-                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
-                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
-                else:
-                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
-                    thermodynamics_data.derived_pars.add("K_standard")
-                    thermodynamics_data.set_temperature(thermodynamics_data.temp)
-        # TODO: END of part to replace
-
-        return (sim_rxn,)
-
-
-
-class ReactionCompiler_MichaelisMenten:
-    """
-    Coarse-grained model based on the Michaelis-Menten mechanism:
-        E + S <-> ES* -> E + P
-
-    -- reduced model
-    -- kM + kcat
-    -- ES* intermediate eliminated (i.e. not represented)
-
-    More details under the class `MichaelisMenten_Model`
-
-    SEE ALSO:  class `ReactionCompiler_SingleSubstrateMechanism`
-    """
-    @staticmethod
-    def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
-               species_registry=None, analytic_solution_family=None):
-        """
-
-        :param stoichiometry:
-        :param kinetic_parameters:
-        :param thermodynamics_data:
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param species_registry:
-                Object of type "SpeciesRegistry", with info about all the registered species
-        :param analytic_solution_family:
-        :return:
-        """
-        #print("In compile() method of class 'ReactionCompiler_MichaelisMenten'")
-
-        ALLOWED_KEYS = {"kM", "kcat", "k1_F", "k1_R", "k2_F", "use_morrison"}
-        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
-        if unexpected_keys:
-            raise TypeError(f"set_parameters(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
-
-        if (kinetic_parameters.get("k1_F") is not None) \
-            and (kinetic_parameters.get("k1_R") is not None) \
-            and (kinetic_parameters.get("k2_F") is not None):
-            # Issue advisory
-            advisory = """
-        The supplied parameters (k1_F, k1_R, k2_F) define an explicit single-substrate mechanism. 
-        The requested "michaelis menten" model uses only the derived kM and kcat. 
-        Consider using the model "single substrate mechanism" if transient ES* dynamics or enzyme sequestration are important.
-            """
-            print("INFO: ", advisory)
-
-        m = MichaelisMenten_Model(stoichiometry)
-
-        m.set_parameters(parameters=kinetic_parameters)     # Pass thru the parameters
-        #print(f"    name of model being used: {m.name!r}")
-
-        r1 = SimulationReaction(model=m, stoichiometry=stoichiometry, source_object=source_object)
-        return (r1,)
-
-
-
-class ReactionCompiler_SingleSubstrateMechanism:
-    """
-    Finer-grained model based on the Michaelis-Menten mechanism:
-        E + S <-> ES* -> E + P
-
-    It uses an explicit ES* intermediate.
-
-        -- explicit mechanism
-        -- k1_F + k1_R + k2_F
-        -- ES* represented
-        -- compiles to 2 mass-action reactions
-
-    SEE ALSO:  class ReactionCompiler_MichaelisMenten
-    """
-    @staticmethod
-    def compile(stoichiometry, kinetic_parameters, thermodynamics_data,  source_object,
-               species_registry, analytic_solution_family=None):
-        """
-
-        :param stoichiometry:
-        :param kinetic_parameters:
-        :param thermodynamics_data:
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param species_registry:
-                Object of type "SpeciesRegistry", with info about all the registered species
-        :param analytic_solution_family:
-        :return:
-                A pair of "SimulationReaction" objects
-        """
-        #print("In compile() method of class 'ReactionCompiler_SingleSubstrateMechanism'")
-
-        ALLOWED_KEYS = {"k1_F", "k1_R", "k2_F", "kM", "kcat"}
-        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
-
-        if unexpected_keys:
-            raise TypeError(f"ReactionCompiler_SingleSubstrateMechanism.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
-
-        assert stoichiometry.reaction_pattern() == (1, 1, 1), \
-            "ReactionCompiler_SingleSubstrateMechanism.compile(): reaction stoichiometry " \
-            "isn't compatible with the requested model"
-
-        reactants, products = stoichiometry.get_reaction_complexes()
-
-        S, coeff = next(iter(reactants.items()))    # Unpack the single-element dictionary
-        assert coeff == 1
-
-        P, coeff = next(iter(products.items()))     # Unpack the single-element dictionary
-        assert coeff == 1
-
-        E = stoichiometry.catalysts[0]
-
-        intermediate_species_id = E + S + "*"   # Our naming convention
-        species_registry.add_single_species(species_id=intermediate_species_id,
-                                            annotation="reaction intermediary from single substrate mechanism",
-                                            skip_duplicates=True)
-
-        # Reaction 1:  S + E <-> ES*
-        st = Stoichiometry(vector={S: -1, E: -1, intermediate_species_id: 1},
-                           species_registry=source_object.species_registry)
-        m1 = MassAction_Model(stoichiometry=st)
-        m1.set_parameters(parameters={"kF": kinetic_parameters.get("k1_F"),
-                                      "kR": kinetic_parameters.get("k1_R")})
-        r1 = SimulationReaction(model=m1, stoichiometry=st,
-                                source_object=source_object,
-                                analytic_solution_family="TWO_DISTINCT_TO_ONE")
-
-        # Reaction 2:  ES* -> P + E
-        st = Stoichiometry(vector={intermediate_species_id: -1, P: 1, E: 1},
-                           species_registry=source_object.species_registry)
-        m2 = MassAction_Model(stoichiometry=st)
-        m2.set_parameters(parameters={"kF": kinetic_parameters.get("k2_F")})
-        r2 = SimulationReaction(model=m2, stoichiometry=st,
-                                source_object=source_object,
-                                analytic_solution_family="ONE_TO_TWO_DISTINCT")
-
-        return (r1, r2)
-
-
-
-
-
-class ReactionCompiler_OrderedBiBi:
-    """
-    Compile the experimental coarse-grained ordered Bi-Bi model
-    """
-
-    @staticmethod
-    def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
-               species_registry=None, analytic_solution_family=None)-> tuple:
-        """
-        Build one simulation reaction using `OrderedBiBi_Model`.
-
-        The model accepts exactly two unit-stoichiometry substrates, two
-        unit-stoichiometry products, and one catalyst. Substrate order is
-        inherited from the order of reactants in the parsed stoichiometry.
-
-        This is a direct, coarse-grained model: no enzyme-bound intermediate
-        species are generated. The current rate law is irreversible and does
-        not use `thermodynamics_data` to derive an equilibrium constant.
-
-        :param stoichiometry:
-        :param kinetic_parameters:
-        :param thermodynamics_data:
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param species_registry:
-                Object of type "SpeciesRegistry", with info about all the registered species
-        :return:
-                A one-element tuple containing a `SimulationReaction`
-        """
-        if kinetic_parameters is None:
-            kinetic_parameters = {}
-
-        model = OrderedBiBi_Model(stoichiometry=stoichiometry)
-        model.set_parameters(parameters=kinetic_parameters)
-
-        sim_rxn = SimulationReaction(
-            model=model,
-            stoichiometry=stoichiometry,
-            source_object=source_object,
-            derivation="direct",
-            analytic_solution_family=analytic_solution_family,
-        )
-        return (sim_rxn,)
-
-
-
-
-
-class ReactionCompiler_Custom:
-    @staticmethod
-    def compile(stoichiometry, kinetic_parameters, thermodynamics_data, source_object,
-               species_registry=None, analytic_solution_family=None) -> tuple:
-        """
-
-        :param stoichiometry:
-        :param kinetic_parameters:
-        :param thermodynamics_data:
-        :param source_object:
-                Provenance info: the "ReactionDefinition" source object
-        :param species_registry:
-                Object of type "SpeciesRegistry", with info about all the registered species
-        :return:
-        """
-        #print("In compile() method of class 'ReactionCompiler_Custom'")
-        #print("analytic_solution_family: ", analytic_solution_family)
-
-        ALLOWED_KEYS = {"kR", "kF", "K_c", "rate_function"}
-        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
-
-        if unexpected_keys:
-            raise TypeError(f"ReactionCompiler_Custom.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
-
-        m = Custom_Model(stoichiometry)
-
-        pars = kinetic_parameters.copy()    # Clone the dictionary
-        derived_pars = set()
-
-        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
-        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
-            if pars.get("K_c") is not None:
-                # Check for inconsistency
-                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
-                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
-            else:
-                # Enrich the kinetic data, from thermodynamic values
-                pars["K_c"] =  thermodynamics_data.K_standard
-                derived_pars = {"K_c"}
-
-
-        m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
-        #print(f"    name of model being used: {m.name!r}")
-
-        sim_rxn = SimulationReaction(model=m, stoichiometry=stoichiometry,
-                                     source_object=source_object,
-                                     derivation="direct",
-                                     analytic_solution_family=analytic_solution_family)
-                                     # "Directly modeled as specified by the user"
-                                     # "this simulation reaction corresponds directly to the reaction defined by the user"
-
-        # TODO: try out:
-        #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
-
-        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
-        if m.supports_equilibrium_constant:
-            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
-                #print(m.K)
-                if thermodynamics_data.K_standard:
-                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
-                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
-                else:
-                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
-                    thermodynamics_data.derived_pars.add("K_standard")
-                    thermodynamics_data.set_temperature(thermodynamics_data.temp)
-        # TODO: END of part to replace
-
-        return (sim_rxn,)
-
-
-
-
-
-###########################################################################
-
-class ReactionModelRegistry:
-    """
-    Registry for all the Reaction Models.
-
-    Invoked by ReactionDefinition,
-    to pick and utilize the appropriate reaction "compiler" (model)
-    """
-    REGISTERED_REACTION_MODELS = \
-        {
-            "mass action": ReactionCompiler_MassAction,
-            "single substrate mechanism": ReactionCompiler_SingleSubstrateMechanism,
-            "michaelis menten": ReactionCompiler_MichaelisMenten,
-            "ordered bi-bi": ReactionCompiler_OrderedBiBi,
-            "custom": ReactionCompiler_Custom
-        }
-
-        # "single substrate mechanism" means  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
-        # Note: "single substrate mechanism" isn't merely a kinetic law;
-        #        it is a model specification that happens to compile into kinetic laws.
-        #        That's why we're using the term "reaction_model" rather than "kinetic_law"
-
-
-    @classmethod
-    def get_compiler_class(cls, model_name :str):
-        """
-        EXAMPLE:  get_compiler_class("mass action")
-
-        :param model_name:
-                The name of the desired kinetic model
-        :return:
-                A python class.
-                EXAMPLE: the class `ReactionCompiler_MassAction`
-        """
-        cl = cls.REGISTERED_REACTION_MODELS.get(model_name)
-        assert cl is not None, \
-            f"get_compiler_class(): no python handler class register for the model name \"{model_name}\""
-
-        return cl
-
-
-
-
-
-###################################################################################################################
-
 
 class ReactionDefinition:
     """
-    The user-facing object; what the user specifies as an overall reaction (simple or complex).
-    This is the authoritative biological object at the user/model level.
+    Represents a chemical reaction as specified by the user, independently
+    of its simulation-level implementation.
 
-    The simulation engine never sees this.
+    `ReactionDefinition` is the user-facing object:
+    the authoritative source-level description
+    of the original reaction, retaining its identity
+    independently of how it is represented internally by the simulator.
 
-    A reaction definition is what the modeler specifies;
-    a simulation reaction is what the numerical engine executes.
+    The simulation engine never sees it directly.
 
-    A ReactionDefinition object may expand into one or more SimulationReaction objects.
+    `ReactionDefinition` captures the overall reaction,
+    including its reactants and products,
+    stoichiometry, selected reaction model, kinetic parameters,
+    and thermodynamic properties.
 
-    In other words, some reaction definitions are compound models and expand into multiple simulation reactions.
+    It associates the reaction with objects including:
+        - `SpeciesRegistry`, validating the species involved and optionally
+           registering any that are missing.
+        - `ReactionThermodynamics`, a dataclass storing the thermodynamic parameters
 
-            user-level reaction model --->  simulation-level reaction model
+
+    FROM "DEFINITION" TO SIMULATION:
+
+        user-level reaction model --->  simulation-level reaction model
+
+        A reaction DEFINITION is what the modeler specifies;
+        a SIMULATION reaction is what the numerical engine executes.
+
+        When a reaction model is specified, `ReactionDefinition` delegates its
+        translation into a simulator-ready form, to the appropriate "reaction compiler" object.
+
+        Depending on the model, a single definition may  lead to ONE OR MORE `SimulationReaction` objects.
+        For example, an explicit multi-step biochemical mechanism can be represented by one
+        ReactionDefinition but expanded into several simulation reactions,
+        potentially introducing intermediate species.
+
+        In other words, some reaction definitions are compound models and expand into multiple simulation reactions.
+
 
     EXAMPLES - specific:
-        1) An ordinary mass-action reaction can simply compile as:
+        1) An ordinary mass-action reaction:
 
             ReactionDefinition
                     ↓
-                   [itself / equivalent]
+                generates
                     ↓
             SimulationReaction
 
-        2) A mechanistic enzyme reaction (such as S + E <-> SE -> P + E , when we are given kF_1, kR_1 and kF_2:
+        2) A mechanistic enzyme reaction (such as S + E <-> SE* -> P + E , when we are given kF_1, kR_1 and kF_2):
 
             ReactionDefinition
                     ↓
-              expansion
+                generates
                     ↓
             SimulationReaction A
             SimulationReaction B
@@ -910,13 +76,13 @@ class ReactionDefinition:
 
     EXAMPLES - tabulation:
 
-        | User enters                                | ReactionDefinition | SimulationRepresentation |
-        | -------------------------------------------| ------------------ | ------------------------ |
-        | A + B -> C,   mass action                  | one                | one                      |
-        | S -> P, MM mechanism, with kcat, kM        | one                | one                      |
-        | E+S ⇌ ES -> E+P , with kF_1, kR_1 and kF_2 | one                | two                      |
-        | ordered Bi-Bi (coarse-grained)             | one                | one                      |
-        |*ping-pong Bi-Bi (2 substrates, 2 products) | one                | several                  |
+        | User enters                                | ReactionDefinition | SimulationReaction |
+        | -------------------------------------------| ------------------ | ------------------ |
+        | A + B -> C,   mass action                  | one                | one                |
+        | S -> P, MM mechanism, with kcat, kM        | one                | one                |
+        | E+S ⇌ ES -> E+P , with kF_1, kR_1 and kF_2 | one                | two                |
+        | ordered Bi-Bi (coarse-grained)             | one                | one                |
+        |*ping-pong Bi-Bi (2 substrates, 2 products) | one                | several            |
 
     (*) Not yet implemented
     """
@@ -1853,3 +1019,968 @@ class ReactionDefinition:
             description = "  (" + ' | '.join(details) + ")"   # EXAMPLE: "  (kF = 3 | kR = 2 | delta_G = 1.2345 kJ/mol)"
 
         return description
+
+
+
+
+#############################################################################################
+
+class SimulationReaction:
+    """
+    The reaction object actually handed to the simulation engine.
+
+    It represents an individual reaction in the simulation-level reaction network.
+
+    `SimulationReaction` combines a Stoichiometry object with a kinetic-model instance
+    (such as "MassAction_Model" or "MichaelisMenten_Model")
+    that provides the machinery for evaluating the reaction's
+    rate and managing its kinetic parameters.
+
+    A variety of kinetic laws are currently supported,
+    as python modules with names ending in "_model", in the "kinetics" subfolder.
+
+    Each instance retains a reference to its originating `ReactionDefinition`,
+    providing provenance back to the original user-level reaction.
+
+    Optional derivation information distinguishes reactions modeled directly from
+    the original definition from generated sub-reactions produced when a
+    more complex reaction mechanism is expanded during compilation.
+
+    This class provides a common interface for accessing kinetic parameters,
+    evaluating reaction rates, retrieving associated thermodynamic data,
+    and generating human-readable reaction descriptions.
+
+    A single `ReactionDefinition` may give rise to one or multiple
+    `SimulationReaction` objects, each representing one executable step
+    in the resulting simulation model.
+    """
+    def __init__(self, model, stoichiometry, source_object :ReactionDefinition, derivation=None,
+                 analytic_solution_family=None):
+        """
+
+        :param model:
+                Object of type such as `MassAction_Model` or `MichaelisMenten_Model`
+        :param stoichiometry:
+                Object of type `Stoichiometry`
+        :param source_object:
+                Provenance info: the `ReactionDefinition` source object
+        :param derivation:
+                [OPTIONAL] To explain how this object came about:
+                either "direct" (essentially just an expansion of the original reaction definition)
+                or "generated" (one of multiple sub-reactions used to model the original reaction)
+        :param analytic_solution_family:
+                [OPTIONAL] If provided, must be one of the following strings:
+                    - "ONE_TO_ONE"
+                    - "TWO_DISTINCT_TO_ONE"
+                    - "TWO_IDENTICAL_TO_ONE"
+                    - "ONE_TO_TWO_DISTINCT"
+                    - "ONE_TO_TWO_IDENTICAL"
+        """
+        # TODO: maybe rename arg `source_object` to `source_defn_object`
+
+        # TODO:     at a future date, the simulation engine support things
+        #           that aren't strictly "kinetic reactions";
+        #           for example, transport events, membrane events, diffusion operators, binding events, etc.
+        self.model = model      # Object of type such as "MassAction_Model" or "MichaelisMenten_Model"
+        self.stoichiometry: Stoichiometry|None = stoichiometry
+
+        self.source_definition_object = source_object    # Provenance object (of type ReactionDefinition)
+        self.derivation : str | None = derivation
+
+        self.analytic_solution_family : str|None = analytic_solution_family
+
+        # TODO: maybe add another variable "role", such as "binding", "catalysis", "ES formation"
+        #       "ES breakdown" ("what role this particular generated reaction plays")
+
+
+
+
+    def __repr__(self) -> str:
+        """
+        Provide a string description about this object;
+        automatically invoked when printing it.
+
+        :return:    An informative string
+        """
+        return f'Object "SimulationReaction"\n' \
+               f'    To see its stoichiometry, use: get_stoichiometry()\n' \
+               f'    To see its kinetic parameters, use: get_kinetic_parameters()\n' \
+               f'    To see its thermodynamic parameters, use: get_thermodynamics()\n' \
+               f'    To summarize it, use: describe()'
+
+
+
+    def get_kinetic_parameters(self) -> dict:
+        """
+        Get the reaction's kinetic parameters
+
+        :return:    EXAMPLE: {'kF': 10., 'kR': 2., 'K_c': 5., 'reversible': True}
+        """
+        return self.model.get_parameters()
+
+
+    def get_single_kinetic_parameter(self, name :str):
+        """
+        Get the value of the specified kinetic parameter of the reaction.
+
+        :param name:    The name of the kinetic parameter of interest
+        :return:        The value of the above parameter, if present;
+                        or None if absent
+        """
+        return getattr(self.model, name, None)  # The None default is returned if parameter is missing
+
+
+
+    def get_thermodynamics(self) -> ReactionThermodynamics:
+        """
+        Get the "ReactionThermodynamics" object
+        associated to the source reaction
+
+        :return:    Object of type "ReactionThermodynamics"
+        """
+        return self.source_definition_object.thermodynamics
+
+
+
+    def get_stoichiometry(self) -> Stoichiometry:
+        """
+        Get the reaction's stoichiometry data
+
+        :return:    Object of type "Stoichiometry"
+        """
+        return self.stoichiometry
+
+
+
+    def set_parameters(self, parameters :dict, derived_pars=None) -> None:
+        """
+        Validate and set the passed kinetic parameters,
+        as well as any others derivable from them.
+
+        Any existing values will be updated as applicable.
+        Unaffected values will be left unchanged.
+
+        :param parameters:      # EXAMPLE: {"kF": 1.234}
+        :param derived_pars:
+        :return:                None
+        """
+        # TODO: maybe rename set_kinetic_parameters()
+        self.model.set_parameters(parameters=parameters, derived_pars=derived_pars)
+
+
+
+    def describe(self, detail: Literal["minimal", "summary", "full"] = "summary",
+                 conc_dict :dict = None) -> str | list[str]:
+        """
+        Return, as a string, a user-friendly plain-text form of the reaction,
+        optionally plus additional information.
+
+        NOTE: This is the "SimulationReaction" version of ReactionDefinition.describe()
+
+        ~~~
+        EXAMPLES:
+            "minimal"
+                'R <-> P'
+
+            "summary" or "full" (when conc_dict=None)
+                [   'R <-> P',
+                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
+                ]
+
+            "summary" or "full" (when conc_dict is not none)
+                [   'R <-> P',
+                    'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)  Half-time: 1.916e-02 sec'
+                ]
+
+        :param detail:  [OPTIONAL] Either of "minimal", "summary" or "full".
+                            Default is "summary"
+        :param conc_dict: [OPTIONAL] If not None, then the half-time is reported, provided that:
+                            1) a formula for it is available
+                            2) all the relevant species concentrations are passed
+                            3) the `detail` argument isn't "minimal"
+
+        :return:        A string or list of strings with a description of this "SimulationReaction" object
+        """
+        reversible = getattr(self.model, 'reversible', False)    # Note: the "reversible" attribute may or may not be present
+
+        rxn_description = self.stoichiometry.standard_chemical_formula(reversible=reversible)
+
+        if detail == "minimal":
+            return rxn_description
+
+
+        # If "summary" or "full"
+
+        explanation = f'Type: "{self.model.name}" {self.source_definition_object.format_reaction_details(self.model.get_parameters())}'
+        # EXAMPLE: 'Type: "mass action"   (kF = 10 | kR = 26.174 | K = 0.38206 | reversible = True)'
+
+        if conc_dict is not None:
+            half_time = self.determine_half_time(conc_dict)
+            if half_time is not None:   # If might be None, if no formula is available to compute it
+                explanation += f"  Half-time: {half_time:.3e} sec"
+
+        rxn_description = [rxn_description, explanation]
+
+        return rxn_description
+
+
+
+    def standard_chemical_formula(self) -> str:
+        """
+        EXAMPLE: "R + S -> P"
+
+        :return:
+        """
+        reversible = getattr(self.model, 'reversible', False)    # Note: the "reversible" attribute may or may not be present
+        return self.stoichiometry.standard_chemical_formula(reversible=reversible)
+
+
+
+    def extract_forward_rate_constant(self) -> float | None:
+        """
+
+        :return:    The value of the forward rate constant for this reaction,
+                        IF it exists for this reaction type, and if it is set
+        """
+        # TODO: see also self.get_single_kinetic_parameter()
+        return getattr(self.model, "kF", None)  # Note: the "kF" attribute may or may not be present,
+                                                #       depending on the reaction type
+
+
+    def extract_reverse_rate_constant(self) -> float | None:
+        """
+
+        :return:    The value of the reverse (back) rate constant for this reaction,
+                        IF it exists for this reaction type, and if it is set
+        """
+        # TODO: see also self.get_single_kinetic_parameter()
+        return getattr(self.model, "kR", None)  # Note: the "kR" attribute may or may not be present,
+                                                #       depending on the reaction type
+
+
+
+    def reaction_quotient(self, conc :dict, explain=False) -> np.double | tuple[np.double, str]:
+        """
+        Compute the "Reaction Quotient" (aka "Mass–action Ratio"),
+        given the concentrations of the species involved in this reaction.
+
+        :param conc:        Dictionary with the concentrations of the species involved in the reaction.
+                            The keys are the species id's
+                                EXAMPLE: {'A': 23.9, 'B': 36.1}
+        :param explain:     If True, it also returns the math formula being used for the computation
+                                EXAMPLES:   "([C][D]) / ([A][B])"
+                                            "[B] / [A]^2"
+
+        :return:            If explain is False, return value for the "Reaction Quotient" (aka "Mass–action Ratio");
+                                if True, return a pair with that quotient and a string with the math formula that was used.
+                                Note that the reaction quotient is a Numpy scalar that might be np.inf or np.nan
+        """
+        return ThermoDynamics.compute_reaction_quotient(reactant_data=self.stoichiometry.get_reactant_list(),
+                                                        product_data=self.stoichiometry.get_product_list(),
+                                                        conc=conc, explain=explain)
+
+
+
+    def determine_reaction_rate(self, conc_dict :dict) -> float:
+        """
+        For the specified concentrations of the species in the reaction,
+        determine its initial reaction's "rate" (aka "velocity"),
+        i.e. its "forward rate" minus its "reverse rate",
+        at the current system state.
+
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
+        """
+        return self.model.rate(conc_dict=conc_dict)
+
+
+
+    def determine_half_time(self, conc_dict :dict) -> float|None:
+        """
+        Return the time taken for each of the species concentrations to reach halfway to its final value,
+        PROVIDED that an analytic expression is available to compute it.
+
+        :param conc_dict:
+                A dictionary of concentrations for all the species involved
+                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+
+        :return:
+                The time taken for each of the species concentrations to
+                reach halfway to its final value.
+                If no analytic expression is available, return None
+        """
+        if self.model.name != "mass action":
+            return None         # Not currently supported
+
+        stoic = self.stoichiometry
+        reactants = list(stoic.get_reactant_ids(exclude_catalysts=True))
+        products = list(stoic.get_product_ids(exclude_catalysts=True))
+
+        kF = self.model.kF
+        kR = self.model.kR
+
+        match self.analytic_solution_family:
+            case "ONE_TO_ONE":
+                # EXAMPLE:  R <-> P
+                return MassAction_Analysis.half_time_unimolecular(kF=kF, kR=kR)
+
+            case "TWO_DISTINCT_TO_ONE":
+                # EXAMPLE: A + B <-> P (synthesis)
+                A, B = reactants
+                P = products[0]
+                A0 = conc_dict[A]
+                B0 = conc_dict[B]
+                P0 = conc_dict[P]
+                return MassAction_Analysis.half_time_synthesis(kF=kF, kR=kR, A0=A0, B0=B0, P0=P0)
+
+            case "TWO_IDENTICAL_TO_ONE":
+                # EXAMPLE: 2 A <-> P  (homodimerization)
+                A = reactants[0]
+                P = products[0]
+                A0 = conc_dict[A]
+                P0 = conc_dict[P]
+                return MassAction_Analysis.half_time_homodimerization(kF=kF, kR=kR, A0=A0, P0=P0)
+
+            case "ONE_TO_TWO_DISTINCT":
+                # EXAMPLES: R <-> P + Q  or  R -> P + Q   (decomposition)
+                if self.model.reversible:
+                    R = reactants[0]
+                    P = products[0]
+                    R0 = conc_dict[R]
+                    P0 = conc_dict[P]
+                    Q = products[1]
+                    Q0 = conc_dict[Q]
+                    return MassAction_Analysis.half_time_decomposition_reversible(kF=kF, kR=kR, R0=R0, P0=P0, Q0=Q0)
+                else:
+                    return MassAction_Analysis.half_time_decomposition_irreversible(kF=kF)
+
+            case "ONE_TO_TWO_IDENTICAL":
+                # EXAMPLES:  R <-> 2 P  or  R -> 2 P    (homodimer_dissociation)
+                if self.model.reversible:
+                    R = reactants[0]
+                    P = products[0]
+                    R0 = conc_dict[R]
+                    P0 = conc_dict[P]
+                    return MassAction_Analysis.half_time_homodimer_dissociation_reversible(kF=kF, kR=kR, R0=R0, P0=P0)
+                else:
+                    return MassAction_Analysis.half_time_homodimer_dissociation_irreversible(kF=kF)
+
+            case _:
+                return None
+
+
+
+    def rate(self, conc_dict :dict) -> float:
+        """
+        For this reaction and the species concentrations,
+        determine the instantaneous reaction's "rate" (aka "velocity"),
+        i.e. its "forward rate" minus its "reverse rate",
+        at the current system state.
+
+        :param conc_dict:   A dict mapping species id's to their concentrations,
+                                for all the chemicals involved in this reaction
+                                EXAMPLE:  {"B": 1.5, "F": 31.6, "D": 19.9}
+        :return:            The instantaneous reaction's "rate" (aka "velocity"),
+                                at the above concentration
+        """
+        return self.model.rate(conc_dict=conc_dict)
+
+
+
+
+
+#############################################################################################
+
+
+class ReactionCompiler_MassAction:
+
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters :dict,thermodynamics_data, source_object,
+               species_registry=None, analytic_solution_family=None) -> tuple:
+        """
+        Compile a reaction definition for a mass-action model
+        into a `SimulationReaction` object.
+
+        Constructs a `MassAction_Model` object using the supplied stoichiometry and
+        kinetic parameters, and packages it into a `SimulationReaction` object
+        associated with the original `ReactionDefinition`.
+
+        Where applicable, this compiler also reconciles the equilibrium
+        constant derived from kinetic parameters (K_c) with the
+        thermodynamic standard equilibrium constant (K_standard),
+        deriving missing information when possible, and checking
+        for inconsistencies.
+
+        More details under the class `MassAction_Model`
+
+        The resulting representation consists of a single `SimulationReaction`.
+
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :return:
+                A 1-element tuple of `SimulationReaction` objects
+        """
+        #print("In compile() method of class 'ReactionCompiler_MassAction'")
+        #print("analytic_solution_family: ", analytic_solution_family)
+
+        ALLOWED_KEYS = {"kR", "kF", "K_c"}
+        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
+
+        if unexpected_keys:
+            raise TypeError(f"ReactionCompiler_MassAction.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
+
+        m = MassAction_Model(stoichiometry)
+
+        pars = kinetic_parameters.copy()    # Clone the dictionary
+        derived_pars = set()
+
+        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
+        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
+            if pars.get("K_c") is not None:
+                # Check for inconsistency
+                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K_c"
+            else:
+                # Enrich the kinetic data, from thermodynamic values
+                pars["K_c"] =  thermodynamics_data.K_standard
+                derived_pars = {"K_c"}
+
+
+        m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
+        #print(f"    name of model being used: {m.name!r}")
+
+        sim_rxn = SimulationReaction(model=m, stoichiometry=stoichiometry,
+                                     source_object=source_object,
+                                     derivation="direct",
+                                     analytic_solution_family=analytic_solution_family)
+                                     # "Directly modeled as specified by the user"
+                                     # "this simulation reaction corresponds directly to the reaction defined by the user"
+
+        # TODO: try out:
+        #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
+
+        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
+        if m.supports_equilibrium_constant:
+            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
+                #print(m.K)
+                if thermodynamics_data.K_standard:
+                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
+                else:
+                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.derived_pars.add("K_standard")
+                    thermodynamics_data.set_temperature(thermodynamics_data.temp)
+        # TODO: END of part to replace
+
+        return (sim_rxn,)
+
+
+
+class ReactionCompiler_MichaelisMenten:
+
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters :dict,thermodynamics_data, source_object,
+               species_registry=None, analytic_solution_family=None) -> tuple:
+        """
+        Compile a reaction definition for a coarse-grained Michaelis-Menten reaction model
+        into a `SimulationReaction` object.
+    
+        Constructs a `MichaelisMenten_Model` object representing the overall
+        enzyme-catalyzed conversion of substrate into product, using
+        Michaelis-Menten kinetic parameters.
+    
+        The enzyme-substrate complex intermediate is eliminated from
+        the simulation representation: the overall reaction is modeled
+        without explicitly tracking the intermediate's formation and breakdown.
+    
+        More details under the class `MichaelisMenten_Model`
+    
+        The resulting representation consists of a single SimulationReaction.
+    
+        SEE ALSO:  class `ReactionCompiler_SingleSubstrateMechanism`
+    
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :param analytic_solution_family:
+        :return:
+                A 1-element tuple of `SimulationReaction` objects
+        """
+        #print("In compile() method of class 'ReactionCompiler_MichaelisMenten'")
+
+        ALLOWED_KEYS = {"kM", "kcat", "k1_F", "k1_R", "k2_F", "use_morrison"}
+        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
+        if unexpected_keys:
+            raise TypeError(f"set_parameters(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
+
+        if (kinetic_parameters.get("k1_F") is not None) \
+            and (kinetic_parameters.get("k1_R") is not None) \
+            and (kinetic_parameters.get("k2_F") is not None):
+            # Issue advisory
+            advisory = """
+        The supplied parameters (k1_F, k1_R, k2_F) define an explicit single-substrate mechanism. 
+        The requested "michaelis menten" model uses only the derived kM and kcat. 
+        Consider using the model "single substrate mechanism" if transient ES* dynamics or enzyme sequestration are important.
+            """
+            print("INFO: ", advisory)
+
+        m = MichaelisMenten_Model(stoichiometry)
+
+        m.set_parameters(parameters=kinetic_parameters)     # Pass thru the parameters
+        #print(f"    name of model being used: {m.name!r}")
+
+        r1 = SimulationReaction(model=m, stoichiometry=stoichiometry, source_object=source_object)
+        return (r1,)
+
+
+
+
+class ReactionCompiler_SingleSubstrateMechanism:
+
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters :dict,thermodynamics_data,  source_object,
+               species_registry, analytic_solution_family=None):
+        """
+        Compile a reaction definition for an explicit single-substrate enzyme mechanism 
+        into two `SimulationReaction` objects.
+        
+        Represents the mechanism:
+        
+            E + S <-> ES* -> E + P
+        
+        Unlike the coarse-grained Michaelis-Menten representation,
+        this compiler explicitly introduces the enzyme-substrate
+        intermediate (ES*) and represents the mechanism as two
+        separate mass-action SimulationReaction objects.
+        
+        The intermediate species is registered in the SpeciesRegistry
+        if it does not already exist. 
+        Both generated reactions retain provenance.
+         linking them to the original `ReactionDefinition` object.
+        
+        This representation allows the simulation to track the
+        intermediate's dynamics explicitly, including transient
+        enzyme sequestration.    
+    
+        SEE ALSO:  class `ReactionCompiler_MichaelisMenten`
+    
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :param analytic_solution_family:
+        :return:
+                A pair of "SimulationReaction" objects
+        """
+        #print("In compile() method of class 'ReactionCompiler_SingleSubstrateMechanism'")
+
+        ALLOWED_KEYS = {"k1_F", "k1_R", "k2_F", "kM", "kcat"}
+        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
+
+        if unexpected_keys:
+            raise TypeError(f"ReactionCompiler_SingleSubstrateMechanism.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
+
+        assert stoichiometry.reaction_pattern() == (1, 1, 1), \
+            "ReactionCompiler_SingleSubstrateMechanism.compile(): reaction stoichiometry " \
+            "isn't compatible with the requested model"
+
+        reactants, products = stoichiometry.get_reaction_complexes()
+
+        S, coeff = next(iter(reactants.items()))    # Unpack the single-element dictionary
+        assert coeff == 1
+
+        P, coeff = next(iter(products.items()))     # Unpack the single-element dictionary
+        assert coeff == 1
+
+        E = stoichiometry.catalysts[0]
+
+        intermediate_species_id = E + S + "*"   # Our naming convention
+        species_registry.add_single_species(species_id=intermediate_species_id,
+                                            annotation="reaction intermediary from single substrate mechanism",
+                                            skip_duplicates=True)
+
+        # Reaction 1:  S + E <-> ES*
+        st = Stoichiometry(vector={S: -1, E: -1, intermediate_species_id: 1},
+                           species_registry=source_object.species_registry)
+        m1 = MassAction_Model(stoichiometry=st)
+        m1.set_parameters(parameters={"kF": kinetic_parameters.get("k1_F"),
+                                      "kR": kinetic_parameters.get("k1_R")})
+        r1 = SimulationReaction(model=m1, stoichiometry=st,
+                                source_object=source_object,
+                                analytic_solution_family="TWO_DISTINCT_TO_ONE")
+
+        # Reaction 2:  ES* -> P + E
+        st = Stoichiometry(vector={intermediate_species_id: -1, P: 1, E: 1},
+                           species_registry=source_object.species_registry)
+        m2 = MassAction_Model(stoichiometry=st)
+        m2.set_parameters(parameters={"kF": kinetic_parameters.get("k2_F")})
+        r2 = SimulationReaction(model=m2, stoichiometry=st,
+                                source_object=source_object,
+                                analytic_solution_family="ONE_TO_TWO_DISTINCT")
+
+        return (r1, r2)
+
+
+
+
+
+class ReactionCompiler_OrderedBiBi:
+
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters :dict,thermodynamics_data, source_object,
+               species_registry=None, analytic_solution_family=None)-> tuple:
+        """
+        Compile a reaction definition for the experimental, coarse-grained ordered Bi-Bi reaction model 
+        into a `SimulationReaction` object.
+        
+        Constructs an `OrderedBiBi_Model` object representing an enzyme-catalyzed
+        reaction involving two substrates and two products, with an ordered
+        substrate-binding mechanism.
+        
+        The supported stoichiometry requires two distinct substrates,
+        two distinct products (all with stoichiometric coefficients of 1),
+        and one enzyme catalyst.  The substrate-binding order follows
+        the order of reactants in the original reaction definition.
+        
+        This is a direct, irreversible simulation representation;
+        enzyme-bound intermediates are not explicitly introduced.
+        
+        The resulting representation consists of a single `SimulationReaction` object.
+
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :return:
+                A 1-element tuple containing a `SimulationReaction`
+        """
+        if kinetic_parameters is None:
+            kinetic_parameters = {}
+
+        model = OrderedBiBi_Model(stoichiometry=stoichiometry)
+        model.set_parameters(parameters=kinetic_parameters)
+
+        sim_rxn = SimulationReaction(
+            model=model,
+            stoichiometry=stoichiometry,
+            source_object=source_object,
+            derivation="direct",
+            analytic_solution_family=analytic_solution_family,
+        )
+        return (sim_rxn,)
+
+
+
+
+
+class ReactionCompiler_Custom:
+    @staticmethod
+    def compile(stoichiometry, kinetic_parameters :dict,thermodynamics_data, source_object,
+               species_registry=None, analytic_solution_family=None) -> tuple:
+        """
+        Compile a reaction definition for a custom reaction model 
+        into a `SimulationReaction` object.
+        
+        Constructs a `Custom_Model` object using the reaction's stoichiometry
+        and supplied kinetic parameters, including a user-provided
+        rate function when applicable.
+        
+        The resulting kinetic model is packaged into a SimulationReaction
+        associated with the original ReactionDefinition.
+        
+        Where supported by the custom kinetic model, the compiler also
+        reconciles kinetic and thermodynamic equilibrium-constant information.
+        
+        The resulting representation consists of a single SimulationReaction.
+
+        :param stoichiometry:
+                Object of type "Stoichiometry"
+        :param kinetic_parameters:
+        :param thermodynamics_data:
+        :param source_object:
+                Provenance info: the "ReactionDefinition" source object
+        :param species_registry:
+                Object of type "SpeciesRegistry", with info about all the registered species
+        :return:
+        """
+        #print("In compile() method of class 'ReactionCompiler_Custom'")
+        #print("analytic_solution_family: ", analytic_solution_family)
+
+        ALLOWED_KEYS = {"kR", "kF", "K_c", "rate_function"}
+        unexpected_keys = set(kinetic_parameters.keys()) - ALLOWED_KEYS
+
+        if unexpected_keys:
+            raise TypeError(f"ReactionCompiler_Custom.compile(): Unexpected parameter keys:  {sorted(unexpected_keys)} ")
+
+        m = Custom_Model(stoichiometry)
+
+        pars = kinetic_parameters.copy()    # Clone the dictionary
+        derived_pars = set()
+
+        # If available and feasible, propagate the thermodynamic value K_standard to the kinetic model
+        if (thermodynamics_data.K_standard is not None) and (m.supports_equilibrium_constant):
+            if pars.get("K_c") is not None:
+                # Check for inconsistency
+                assert np.allclose(pars["K_c"], thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between thermodynamic value K_standard and kinetic value K"
+            else:
+                # Enrich the kinetic data, from thermodynamic values
+                pars["K_c"] =  thermodynamics_data.K_standard
+                derived_pars = {"K_c"}
+
+
+        m.set_parameters(parameters=pars, derived_pars=derived_pars)     # Pass thru the parameters (possibly enhanced by additional parameters derived from the thermodynamics)
+        #print(f"    name of model being used: {m.name!r}")
+
+        sim_rxn = SimulationReaction(model=m, stoichiometry=stoichiometry,
+                                     source_object=source_object,
+                                     derivation="direct",
+                                     analytic_solution_family=analytic_solution_family)
+                                     # "Directly modeled as specified by the user"
+                                     # "this simulation reaction corresponds directly to the reaction defined by the user"
+
+        # TODO: try out:
+        #Reconciler.reconcile(thermodynamics_data=thermodynamics_data, model=m)
+
+        # If available and feasible, propagate the kinetic value K to the thermodynamic K_standard
+        if m.supports_equilibrium_constant:
+            if (m.K_c is not None) and (m.K_c != math.inf):     # If the kinetic value K is available
+                #print(m.K)
+                if thermodynamics_data.K_standard:
+                    assert np.allclose(m.K_c, thermodynamics_data.K_standard), \
+                       "ReactionCompiler_MassAction(): conflict between the kinetic value K and the thermodynamic value K_standard"
+                else:
+                    thermodynamics_data.K_standard = m.K_c      # Thermodynamic K_standard can be set from kinetic K
+                    thermodynamics_data.derived_pars.add("K_standard")
+                    thermodynamics_data.set_temperature(thermodynamics_data.temp)
+        # TODO: END of part to replace
+
+        return (sim_rxn,)
+
+
+
+
+
+###########################################################################
+
+class ReactionModelRegistry:
+    """
+    Registry for all the Reaction Models.
+
+    It maintains the registry associating reaction-model names with their
+    corresponding "reaction compiler" classes.
+
+    Invoked by `ReactionDefinition`,
+    to pick and utilize the appropriate reaction "compiler" (model),
+    without the need to embed model-specific compilation logic in the
+    reaction-definition class itself.
+
+    Each registered model name identifies a reaction-model specification
+    and maps to a corresponding ReactionCompiler class. The compiler
+    translates the user-level reaction representation into one or more
+    SimulationReaction objects.
+
+    This separation provides a modular framework for introducing
+    additional reaction models and their associated compilation logic.
+    """
+    REGISTERED_REACTION_MODELS = \
+        {
+            "mass action": ReactionCompiler_MassAction,
+            "single substrate mechanism": ReactionCompiler_SingleSubstrateMechanism,
+            "michaelis menten": ReactionCompiler_MichaelisMenten,
+            "ordered bi-bi": ReactionCompiler_OrderedBiBi,
+            "custom": ReactionCompiler_Custom
+        }
+
+        # EXAMPLE: "single substrate mechanism" means  S + E <-> SE* -> P + E  , modeled as 2 mass-action reactions, with 3 parameters
+        # Note: "single substrate mechanism" isn't merely a kinetic law;
+        #        it is a model specification that happens to compile into kinetic laws.
+        #        That's why we're using the term "reaction_model" rather than "kinetic_law"
+
+
+    @classmethod
+    def get_compiler_class(cls, model_name :str):
+        """
+        EXAMPLE:  get_compiler_class("mass action")
+
+        :param model_name:
+                The name of the desired kinetic model
+        :return:
+                A python class.
+                EXAMPLE: the class `ReactionCompiler_MassAction`
+        """
+        cl = cls.REGISTERED_REACTION_MODELS.get(model_name)
+        assert cl is not None, \
+            f"get_compiler_class(): no python handler class register for the model name \"{model_name}\""
+
+        return cl
+
+
+
+
+
+###################################################################################################################
+
+
+@dataclass(slots=True)      # Note: (slots=True) has the effect of prohibiting non-listed fields,
+                            #       and of making the class more efficient
+class ReactionThermodynamics:
+    """
+    Stores the thermodynamic properties associated with an individual
+    `ReactionDefinition` objects.
+
+    This dataclass maintains reaction-specific quantities, including
+    enthalpy change (delta_H), entropy change (delta_S), Gibbs free-energy
+    change (delta_G), standard equilibrium constant (K_standard), and
+    temperature (temp).
+
+    IMPORTANT: `ReactionThermodynamics` is a holder and coordinator of reaction-specific
+    thermodynamic data, rather than a general-purpose thermodynamics engine.
+
+    It uses the general-purpose `ThermoDynamics` class to derive available
+    thermodynamic quantities from the supplied information and temperature,
+    while checking for inconsistencies among the stored values.
+
+    The `derived_pars` attribute tracks which quantities were calculated
+    rather than explicitly supplied, allowing the original and derived
+    information to be distinguished.
+    """
+    delta_H: float | None = None
+    delta_S: float | None = None
+    delta_G: float | None = None
+    K_standard: float | None = None
+    temp: float | None = None
+
+    derived_pars : set = field(default_factory=set) # Set of names of parameters that were DERIVED - i.e.
+                                                    # not directly supplied by the user
+
+    def __post_init__(self) -> None:
+        """
+        Automatically invoked by the constructor, just before it terminates
+
+        :return: None
+        """
+        self.set_temperature(self.temp) # This will raise an Exception if any inconsistency is detected
+
+
+
+    def to_dict(self) -> dict:
+        """
+        Return a dictionary form of the dataclass.
+        Unset (missing) fields are omitted
+
+        :return:    A dictionary populated with the public fields of this data class
+        """
+        d = asdict(self)
+        result = {}
+        for k, v in d.items():
+            if k == "derived_pars":
+                continue
+            if v is not None:
+                result[k] = v    # Only include the fields that were set
+
+        return result
+
+
+
+    def set_thermodynamics_data(self, parameters :dict, temp=None) -> None:
+        """
+        Set all the thermodynamic data; missing values that are already set aren't changed.
+        If the temperature is specified, also set any thermodynamic data derivable from
+        the given temperature and all stored thermodynamic data.
+        Raise an Exception if any inconsistency is detected.
+
+        :param parameters:
+                A dictionary that may contain the keys "delta_H", "delta_S", "delta_G"
+        :param temp:
+        :return:
+                None
+        """
+        if "delta_H" in parameters:
+            self.delta_H = parameters["delta_H"]
+        if "delta_S" in parameters:
+            self.delta_S = parameters["delta_S"]
+        if "delta_G" in parameters:
+            self.delta_G = parameters["delta_G"]
+
+        if (temp is None) and (self.temp is not None):
+            self.set_temperature(self.temp)     # This also acts as a validation
+        elif temp is not None:
+            self.set_temperature(temp)          # This also acts as a validation
+
+
+
+    def set_temperature(self, temp :float) -> None:
+        """
+        Set all the thermodynamic data derivable from
+        the given temperature and all stored thermodynamic data.
+        Raise an Exception if any inconsistency is detected.
+
+        :param temp:    System temperature in Kelvins.  For now, assumed constant everywhere,
+                            and unvarying (or very slowly varying).
+                            If the temp gradually changes, periodically call this method.
+        :return:        None
+        """
+        # TODO: maybe merge with set_thermodynamics_data()
+        #TODO: maybe don't pass `temp` as arg, since available as self.temp
+        #TODO: maybe rename to "apply_temperature()" or "derive_parameters()"
+        # Process the thermodynamic data, and update various object attributes accordingly
+
+        if temp is None:
+            return      # Can't do anything!
+
+        thermo_data = ThermoDynamics.extract_thermodynamic_data(K_standard=self.K_standard,
+                                                                delta_H=self.delta_H, delta_S=self.delta_S, delta_G=self.delta_G,
+                                                                temp=temp)
+
+        #print(f"thermo_data : {thermo_data}")
+        if self.K_standard is None and thermo_data["K_standard"] is not None:
+            self.derived_pars.add("K_standard")
+
+        if thermo_data["K_standard"] is not None:
+            if self.K_standard is None:
+                self.derived_pars.add("K_standard")
+
+            self.K_standard = thermo_data["K_standard"]
+
+        if thermo_data["delta_H"] is not None:
+            if self.delta_H is None:
+                self.derived_pars.add("delta_H")
+
+            self.delta_H = thermo_data["delta_H"]
+
+        if thermo_data["delta_S"] is not None:
+            if self.delta_S is None:
+                self.derived_pars.add("delta_S")
+
+        self.delta_S = thermo_data["delta_S"]
+
+        if thermo_data["delta_G"] is not None:
+            if self.delta_G is None:
+                self.derived_pars.add("delta_G")
+
+        self.delta_G = thermo_data["delta_G"]
+
+        self.temp = temp
