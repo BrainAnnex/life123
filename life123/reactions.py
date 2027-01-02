@@ -76,13 +76,13 @@ class ReactionDefinition:
 
     EXAMPLES - tabulation:
 
-        | User enters                                | ReactionDefinition | SimulationReaction |
-        | -------------------------------------------| ------------------ | ------------------ |
-        | A + B -> C,   mass action                  | one                | one                |
-        | S -> P, MM mechanism, with kcat, kM        | one                | one                |
-        | E+S ⇌ ES -> E+P , with kF_1, kR_1 and kF_2 | one                | two                |
-        | ordered Bi-Bi (coarse-grained)             | one                | one                |
-        |*ping-pong Bi-Bi (2 substrates, 2 products) | one                | several            |
+        | User enters                                 | ReactionDefinition | SimulationReaction |
+        | --------------------------------------------| ------------------ | ------------------ |
+        | A + B -> C,   mass action                   | one                | one                |
+        | S -> P, MM mechanism, with kcat, kM         | one                | one                |
+        | E+S ⇌ ES* -> E+P , with kF_1, kR_1 and kF_2 | one                | two                |
+        | ordered Bi-Bi (coarse-grained)              | one                | one                |
+        |*ping-pong Bi-Bi (2 substrates, 2 products)  | one                | several            |
 
     (*) Not yet implemented
     """
@@ -375,8 +375,8 @@ class ReactionDefinition:
         (skipping any None values)
         Possible values include:
             - forward and reverse reaction rates (kR and kR, respectively)
-            - ΔH, ΔS, ΔG,
-            - K (equilibrium constant)
+            - delta_H, delta_S, delta_G,
+            - K_standard (equilibrium constant)
 
         :return:    EXAMPLE: {'reaction_model': 'mass action', 'delta_H': -30, 'K_standard': 5.0, 'K_c': 5, 'kF': 10, 'kR': 2, 'reversible': True}
         """
@@ -839,6 +839,60 @@ class ReactionDefinition:
 
 
 
+    def format_reaction_details(self, rxn_properties :dict) -> str:
+        """
+        Format and return a string with some details about the parameters of this reaction,
+        contained in the passed dictionary.
+        Also:
+            - add units of measurements
+            - any property named "temp" gets converted from degree K to C
+
+        :param rxn_properties:  A dictionary with numerical properties of interest for the reaction.
+                                    Any None value will be dropped.
+                                    EXAMPLE: {'kF': 3.0, 'kR': None, 'delta_G': 1.2345, 'K_c': 1.5}
+
+        :return:                A string with some details about the parameters of this reaction
+                                    EXAMPLE: "  (kF = 3 | delta_G = 1.2345 kJ/mol | Temp = 25 C)"
+        """
+        #print("rxn_properties: ", rxn_properties)
+        details = []    # Running list of strings with each of the individual details
+
+        for k,v in rxn_properties.items():
+            if v is None:
+                continue
+
+            if k == "temp":
+                single_detail = f"Temp = {convert(v, from_unit=K, to_unit=C):,.4g} C"
+                # EXAMPLE: "Temp = 25 C"
+                details.append(single_detail)
+                continue
+
+            if type(v) is str:
+                single_detail = f"{k} = '{v}'"
+            elif type(v) is bool:
+                single_detail = f"{k} = {v}"
+            elif callable(v):
+                #single_detail = f'{k} = function "{v.__name__}"'
+                single_detail = f'{k} = {v.__name__}()'
+            else:   # Numeric
+                single_detail = f"{k} = {v:,.5g}"   # EXAMPLES: "kF = 3"
+                                                    #           "delta_G = 1.2345"
+            units = show_standard_units(k)
+            if units is not None:
+                single_detail += " " + units        # EXAMPLE: "delta_G = 1.2345 kJ/mol"
+
+            details.append(single_detail)
+
+
+        description = ""
+
+        if len(details) > 0:     # If any data is present
+            description = "  (" + ' | '.join(details) + ")"   # EXAMPLE: "  (kF = 3 | kR = 2 | delta_G = 1.2345 kJ/mol)"
+
+        return description
+
+
+
 
 
     #####################################################################################################
@@ -966,59 +1020,6 @@ class ReactionDefinition:
         # No matching analytical solution family
         return None
 
-
-
-    def format_reaction_details(self, rxn_properties :dict) -> str:
-        """
-        Format and return a string with some details about the parameters of this reaction,
-        contained in the passed dictionary.
-        Also:
-            - add units of measurements
-            - any property named "temp" gets converted from degree K to C
-
-        :param rxn_properties:  A dictionary with numerical properties of interest for the reaction.
-                                    Any None value will be dropped.
-                                    EXAMPLE: {'kF': 3.0, 'kR': None, 'delta_G': 1.2345, 'K_c': 1.5}
-
-        :return:                A string with some details about the parameters of this reaction
-                                    EXAMPLE: "  (kF = 3 | delta_G = 1.2345 kJ/mol | Temp = 25 C)"
-        """
-        #print("rxn_properties: ", rxn_properties)
-        details = []    # Running list of strings with each of the individual details
-
-        for k,v in rxn_properties.items():
-            if v is None:
-                continue
-
-            if k == "temp":
-                single_detail = f"Temp = {convert(v, from_unit=K, to_unit=C):,.4g} C"
-                # EXAMPLE: "Temp = 25 C"
-                details.append(single_detail)
-                continue
-
-            if type(v) is str:
-                single_detail = f"{k} = '{v}'"
-            elif type(v) is bool:
-                single_detail = f"{k} = {v}"
-            elif callable(v):
-                #single_detail = f'{k} = function "{v.__name__}"'
-                single_detail = f'{k} = {v.__name__}()'
-            else:   # Numeric
-                single_detail = f"{k} = {v:,.5g}"   # EXAMPLES: "kF = 3"
-                                                    #           "delta_G = 1.2345"
-            units = show_standard_units(k)
-            if units is not None:
-                single_detail += " " + units        # EXAMPLE: "delta_G = 1.2345 kJ/mol"
-
-            details.append(single_detail)
-
-
-        description = ""
-
-        if len(details) > 0:     # If any data is present
-            description = "  (" + ' | '.join(details) + ")"   # EXAMPLE: "  (kF = 3 | kR = 2 | delta_G = 1.2345 kJ/mol)"
-
-        return description
 
 
 

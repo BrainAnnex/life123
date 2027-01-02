@@ -12,7 +12,7 @@ from life123.species_registry import SpeciesRegistry
 
 class ReactionRegistry:
     """
-    Manage a list of reactions, and the reaction-specific objects (defined in reactions.py file),
+    Manage a list of reaction-specific objects (defined in reactions.py file),
     both `ReactionDefinition` and `SimulationReaction`.
 
     Instances of this class are typically used by `ReactionSimulator` objects,

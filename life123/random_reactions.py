@@ -11,7 +11,7 @@ import numpy as np
 
 
 class ReactionTerm(NamedTuple):
-    # A Stoichiometric Term that also stores the total atom count
+    # This represents a Stoichiometric Term that also stores the total atom count
     # EXAMPLE: (2, "R", 20)     used to indicate a reaction term 2R , with a total atom count of 20 (each species R contains 10 atoms)
     coeff: int
     species_id: str
@@ -21,20 +21,24 @@ class ReactionTerm(NamedTuple):
 
 class RandomReactionNetwork:
     """
-    Generate and manage random networks of reactions that are thermodynamically possible,
-    and biologically plausible.
+    Generate and manage random networks of reactions that:
+        1) are thermodynamically possible
+        2) possess atom-count satisfiability
+        3) are biologically plausible
 
-    Let h and s be vectors of standard species enthalpies and entropies.
-    Then, for the entire network,
-        Delta h = Transpose(N) h
-        Delta s = Transpose(N) s
-        Delta g = Transpose(N) (h - T s)
+    Thermodynamic considerations:
 
-    where N is the stoichiometric matrix ((Rows: species) x (Columns: reactions))
-    and T is the temperature.
+        Let h and s be vectors of standard species enthalpies and entropies.
+        Then, for the entire network,
+            Delta h = Transpose(N) h
+            Delta s = Transpose(N) s
+            Delta g = Transpose(N) (h - T s)
 
-    This has an important consequence: if a combination of reaction vectors sums to zero,
-    the corresponding combination of reaction enthalpy, entropy, and Gibbs-energy changes must also sum to zero.
+        where N is the stoichiometric matrix ((Rows: species) x (Columns: reactions))
+        and T is the temperature.
+
+        This has an important consequence: if a combination of reaction vectors sums to zero,
+        the corresponding combination of reaction enthalpy, entropy, and Gibbs-energy changes must also sum to zero.
     """
 
     def __init__(self, n_species :int, n_rxns :int, seed=None,
